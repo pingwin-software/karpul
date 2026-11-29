@@ -169,6 +169,9 @@ input[type='checkbox'] {
    the left, the switch on the right, so a long explanation never pushes it
    out of reach. */
 .switch-row {
+  /* Straight in a sheet's scrolling column it must not be squeezed down to
+     its minimum: the row is as tall as its wording. */
+  flex: none;
   display: flex;
   align-items: center;
   gap: 0.9rem;
