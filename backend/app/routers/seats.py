@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, col, select
 
 from .. import audit, geo, notices, ratelimit
-from ..access import get_ride_or_404, is_driver, may_manage_seats, may_run, on_behalf
+from ..access import get_ride_or_404, invited, is_driver, may_enter, may_manage_seats, may_run, on_behalf
 from ..auth import CredsDep, require_user
 from ..database import get_session, get_write_session
 from ..events import request_saved, ride_saved
@@ -72,7 +72,8 @@ def join_ride(ride_id: int, payload: BookingCreate, session: WriteSessionDep, cr
     (`passenger_id`, picked from `GET /api/people`; a name is matched to its
     account, and a name with no account is refused). `pickup` is where they get in: the origin by default, or one of
     the stops. A seat also ends the passenger's wait for the other cars that
-    day and answers their request for it.
+    day and answers their request for it. A private ride (`is_private`) takes
+    only the driver's guests, and whoever the driver puts in (`may_enter`).
     """
     user = require_user(session, creds)
     ride = get_ride_or_404(session, ride_id)
@@ -81,6 +82,8 @@ def join_ride(ride_id: int, payload: BookingCreate, session: WriteSessionDep, cr
     name = payload.passenger_name
     if payload.passenger_id == user.id or (payload.passenger_id is None and norm_name(name) == user.name_key):
         passenger = user
+        if not may_enter(session, ride, user):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This ride is private: only people on the driver's guest list can get in")
     else:
         if not may_manage_seats(ride, user):
             if ride.passengers_manage:
@@ -98,6 +101,9 @@ def join_ride(ride_id: int, payload: BookingCreate, session: WriteSessionDep, cr
         if found is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Only colleagues with an account can be added")
         passenger = found
+        # A passenger with the list in their hands still adds only the driver's guests.
+        if ride.is_private and not may_run(user, ride) and not invited(session, ride, passenger):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This ride is private: only the driver can add someone who is not on their guest list")
     name = passenger.display_name
     if is_driver(passenger, ride) or norm_name(name) == norm_name(ride.driver_name):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{name} is the driver of this ride")

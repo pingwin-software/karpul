@@ -39,6 +39,15 @@
   flex: none;
   color: var(--muted);
 }
+.session-name {
+  overflow-wrap: anywhere;
+}
+/* A private ride's lock, before who drives. */
+.session-lock {
+  display: inline-block;
+  margin-right: 0.25rem;
+  vertical-align: -1px;
+}
 /* What needs someone: a driver, an approval, an answer. */
 .session-flag {
   color: #a15c00;

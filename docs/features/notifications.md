@@ -50,7 +50,15 @@ A calendar app cannot sign in, so `User.calendar_token` in the address is the cr
 A shared car approved past the share (`ride_approved`) is a push that cannot be muted, names the car in its body and
 opens `/ride/{id}?mail=1`: the mail to the office (docs/features/shared-cars.md, *Which mails went out*).
 `/ride/{id}` is the shell with Open Graph tags spliced before `</head>` (`ride_preview_tags` in
-`main.py`); the app reads the path on load, opens the ride and `replaceState`s to `/`.
+`main.py`); the app reads the path on load, opens the ride and `replaceState`s to `/`. A named ride's
+preview leads with the name; a private ride's says only that it is one, since the page answers anyone who
+holds the link. **A copied link carries the ride's key**, `/ride/{id}?k={share_key}` (`services.share_key`,
+`RideRead.share_key`, `lib/share.ts`): SQLite hands a removed ride's id to the next ride added, and a chat app
+keeps the preview it once fetched for an address, so an id alone came to show another ride's preview. The
+key's first six characters are the ride (id and `created_at`): a link whose key says another ride gets no
+preview and the app says the ride is gone (`same_ride`, `sameRide`). The rest follows what the preview says,
+so a link copied after an edit is a new address and gets a fresh preview. A bare `/ride/{id}` (a
+notification's) still opens and previews. It is not a secret and guards nothing.
 `person_stats` and `corporate_usage` in `services.py` are the *Your rides* and admin *Usage*
 figures: "km shared" is the one-way distance of every ride the person was in, a floor not a
 claim, and a car's use rate is days out over the working days in the window plus the weekend days it went out (so never past 100%). **Off the road**: `services.impact` turns rides into the car km a seat saved (each passenger is one car at home for the one-way distance) and, at `CO2_KG_PER_KM` (0.17) and `FUEL_L_PER_KM` (0.07), the CO₂ and fuel; with a person it is half of each trip (driver and passenger share it) so everyone's adds up to the team's, which `corporate_usage` carries as `team` (every car, own ones too) for *Usage*. On screen (`MyRides`, the `.mr-*` styles): the name wears a title earned from the all-time figures (`rideRank` in `lib/rideRank.ts`: *Still in the garage*, *Professional passenger*, *Solo pilot*, *Team chauffeur*, *Part driver, part passenger*, and *A bus line of one* from `BUS_FROM` people carried) over a strip of road a car drives in on once; this month and all time share one switch and four tiles whose numbers count up (`CountUp`), a figure at nothing going grey and a period with nothing at all saying so in a sentence instead of four zeros (`quiet`); *Off the road* leads with the car km and puts them as drives between the offices (`officeRuns`, 90 km each), or says in one line that nothing is saved yet.

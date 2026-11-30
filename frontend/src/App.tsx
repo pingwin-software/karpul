@@ -5,6 +5,7 @@ import { NewRideButton, NewRideFab, NewRideSheet, type NewRideKind } from './com
 import { AdminLog } from './components/AdminLog'
 import { Approvals } from './components/Approvals'
 import { GarageList } from './components/GarageList'
+import { GuestList } from './components/GuestList'
 import { AuthGate } from './components/AuthGate'
 import { SharedCars, type SharedCarsTab } from './components/SharedCars'
 import { CarGuide } from './components/CarGuide'
@@ -64,6 +65,8 @@ import { useCoarsePointer } from './lib/useCoarsePointer'
 import { SeatNotices } from './components/SeatNotices'
 import { Tour } from './components/Tour'
 import { clearNotices } from './lib/notices'
+import { clearGuests, useGuestList } from './lib/guests'
+import { sameRide } from './lib/share'
 
 /** `kind` and `car` are what *New ride* or a car's *Book* already answered: whose car, and which shared one. */
 type FormState = { mode: 'create'; template?: Ride; request?: RideRequest; slot?: Slot; kind?: CarType; car?: number } | { mode: 'edit'; ride: Ride } | null
@@ -84,6 +87,7 @@ type Overlay =
   | 'guide'
   | 'howTo'
   | 'myRides'
+  | 'guests'
   | 'notif'
   | 'support'
   | 'whatsNew'
@@ -115,9 +119,11 @@ function Board({ session }: { session: Session }) {
   const t = useT()
   const user = session.user
   const userName = user.display_name
+  // Whose guest lists this account is on: their private rides are open to it (lib/me.ts `locked`).
+  const { hosts } = useGuestList()
   const me = useMemo<Me>(
-    () => ({ id: user.id, name: user.display_name, admin: user.is_admin }),
-    [user.id, user.display_name, user.is_admin],
+    () => ({ id: user.id, name: user.display_name, admin: user.is_admin, hosts }),
+    [user.id, user.display_name, user.is_admin, hosts],
   )
   const [view, setViewState] = useState<View>(loadView)
   const [touring, setTouring] = useState(() => newAccount(user.created_at) && !tourDone(user.id))
@@ -214,16 +220,21 @@ function Board({ session }: { session: Session }) {
 
   // A shared link, /ride/{id}: open that ride on its day, then tidy the URL so
   // a reload does not replay it. The server sent the shell with a preview.
+  // `?k=` says which ride the link was copied from (lib/share.ts).
   // `?mail=1` is the approval's notification: the mail to the office as well,
   // unless somebody already said it went out.
   useEffect(() => {
     const m = window.location.pathname.match(/^\/ride\/(\d+)\/?$/)
     if (!m) return
-    const wantsMail = new URLSearchParams(window.location.search).has('mail')
+    const query = new URLSearchParams(window.location.search)
+    const wantsMail = query.has('mail')
+    const key = query.get('k')
     window.history.replaceState(null, '', '/')
     api
       .ride(Number(m[1]))
       .then((ride) => {
+        // The link was to a ride that had this id before (lib/share.ts): that one is gone.
+        if (!sameRide(ride, key)) throw new Error('another ride')
         // A ride still ahead opens in the list; one already gone, on its day's plan.
         setViewState(ride.ride_date >= todayISO() ? 'upcoming' : 'day')
         setSelectedDate(ride.ride_date)
@@ -294,6 +305,7 @@ function Board({ session }: { session: Session }) {
   }, [me])
   // Another account signing in here starts with no seat notices of this one's.
   useEffect(() => clearNotices, [])
+  useEffect(() => clearGuests, [])
   const { rides, requests, cars, adminCars, carStates, reloadCarStates, loading, liveStatus, load, upsertRide, removeRides, upsertRequest, removeRequest, reloadCars, resetsTick } = board
   // Back where the page was scrolled, once there is a board to scroll.
   useEffect(() => {
@@ -618,6 +630,7 @@ function Board({ session }: { session: Session }) {
       setTouring(true)
     },
     onMyRides: () => show('myRides'),
+    onGuests: () => show('guests'),
     onNotifications: () => show('notif'),
     onSharedCars: () => openSharedCars(),
     onInstall: installMode
@@ -755,6 +768,7 @@ function Board({ session }: { session: Session }) {
         {is('feedback') && <FeedbackSheet user={`${userName} (@${user.username})`} view={page} onClose={closer('feedback')} />}
 
         {is('myRides') && <MyRides user={user} onNotice={notice} onClose={closer('myRides')} />}
+        {is('guests') && <GuestList onClose={closer('guests')} />}
 
         {is('notif') && (
           <NotificationsSheet admin={isAdmin} onChanged={(on) => setToast({ kind: 'ok', text: on ? t.toasts.notifOn : t.toasts.notifOff })} onClose={closer('notif')} />

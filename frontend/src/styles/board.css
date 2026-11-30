@@ -219,6 +219,13 @@
   font-weight: 600;
   letter-spacing: -0.02em;
 }
+/* What the driver calls the ride, over the way it goes. */
+.ride-head-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
 .ride-head-sub {
   color: var(--muted);
 }

@@ -71,13 +71,18 @@ def ride_event(ride: Ride, now: datetime | None = None, user: User | None = None
     if ride.notes:
         description += f"\n{ride.notes}"
     place, pin = _where(ride, user)
+    way = f"{ride.origin} to {ride.destination} ({ride.driver_name})"
+    # A ride with a name goes by it; the way moves into the description.
+    summary = f"Karpul: {ride.name}" if ride.name else f"Karpul: {way}"
+    if ride.name:
+        description = f"{way}\n{description}"
     return [
         "BEGIN:VEVENT",
         f"UID:karpul-ride-{ride.id}@karpul",
         f"DTSTAMP:{now.strftime('%Y%m%dT%H%M%SZ')}",
         f"DTSTART:{_dt(ride.ride_date, ride.departure_time)}",
         f"DTEND:{_dt(ride.ride_date, end)}",
-        f"SUMMARY:{_escape(f'Karpul: {ride.origin} to {ride.destination} ({ride.driver_name})')}",
+        f"SUMMARY:{_escape(summary)}",
         f"LOCATION:{_escape(place)}",
         *([f"GEO:{pin['lat']:.6f};{pin['lng']:.6f}"] if pin else []),
         f"DESCRIPTION:{_escape(description)}",

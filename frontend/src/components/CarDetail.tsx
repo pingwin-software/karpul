@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { firstName, fmtDayDate, fmtDayLabel, fmtTime, shortCarName } from '../lib/dates'
 import { useT } from '../lib/i18n'
-import { drives, inRide, isMyBooking, myBooking as findMyBooking, myWaitlistEntry, placeInLine, runs, useMe } from '../lib/me'
+import { drives, inRide, isMyBooking, locked, myBooking as findMyBooking, myWaitlistEntry, placeInLine, runs, useMe } from '../lib/me'
 import { hasPins, routeUrl, stopHint } from '../lib/maps'
 import { useArrivals } from '../lib/motion'
 import { keepsKm } from '../lib/odometer'
@@ -35,6 +35,7 @@ import {
   CopyIcon,
   HourglassIcon,
   KebabIcon,
+  LockIcon,
   MapIcon,
   NavigateIcon,
   PencilIcon,
@@ -197,15 +198,18 @@ export function CarDetail({
   // A ride from the paper log takes nobody until its driver confirms it
   // (backend: join_ride); whoever runs it may still put people in.
   const held = ride.unconfirmed && !runsIt
-  const seatOnOffer = !isDriver && !myBooking && !full && !isPast && !held
+  // A private ride takes only its driver's guests (backend: access.may_enter).
+  const shut = locked(ride, me)
+  const seatOnOffer = !isDriver && !myBooking && !full && !isPast && !held && !shut
   // Who may put other people in and take them out: the driver (or an admin)
   // always, the passengers while the driver has switched it on (backend: _may_manage_seats).
   const canManage = !isPast && (runsIt || (ride.passengers_manage && !!myBooking))
-  const canAddOther = canManage && !full
+  // On a private ride the door is the driver's: a passenger with the list in hand does not open it.
+  const canAddOther = canManage && !full && (runsIt || !ride.is_private)
   // A full car has a queue: the first seat that frees up goes to the first in line.
   const myEntry = myWaitlistEntry(ride, me)
   const line = placeInLine(ride, me)
-  const canWait = full && !isDriver && !myBooking && !myEntry && !isPast && ride.seats > 0 && !ride.unconfirmed
+  const canWait = full && !isDriver && !myBooking && !myEntry && !isPast && ride.seats > 0 && !ride.unconfirmed && !shut
 
   // On the day the card looks at the clock: *I'm at the pickup point* comes
   // up half an hour before the ride leaves, *Didn't turn up* once it has.
@@ -261,7 +265,7 @@ export function CarDetail({
   }
   const getInLabel = switching ? t.detail.switchTo : t.detail.getIn
   const model = carModel(ride.car_name)
-  const tagged = ride.needs_driver || ride.unconfirmed || ride.approval === 'pending' || ride.approval === 'approved' || !!ride.series_id
+  const tagged = ride.is_private || ride.needs_driver || ride.unconfirmed || ride.approval === 'pending' || ride.approval === 'approved' || !!ride.series_id
 
 
   function pickPassenger(person: Person) {
@@ -321,8 +325,20 @@ export function CarDetail({
         </div>
         <div className="ride-head-row">
           <span className="ride-head-time">{fmtTime(ride.departure_time)}</span>
-          {model && <CarArt model={model.key} paint={carPaint(ride.car_name)} width={150} className="ride-head-car" />}
+          {/* Still ahead, the car idles at the kerb; already gone, it drives in and stops. */}
+          {model && (
+            <CarArt
+              key={isPast ? 'arrive' : 'idle'}
+              model={model.key}
+              paint={carPaint(ride.car_name)}
+              width={150}
+              className="ride-head-car"
+              motion={isPast ? 'arrive' : 'idle'}
+              exhaust={!model.electric}
+            />
+          )}
         </div>
+        {ride.name && <span className="ride-head-name">{ride.name}</span>}
         <strong className="ride-head-route">
           {ride.origin}
           <ArrowRightIcon size={18} weight="bold" />
@@ -338,6 +354,11 @@ export function CarDetail({
               <span className="ride-chip">
                 <CheckCircleIcon size={18} weight="bold" />
                 {t.upcoming.youreIn} · {myBooking.pickup || ride.origin}
+              </span>
+            )}
+            {ride.is_private && (
+              <span className="tag tag-icon" title={t.detail.privateTitle}>
+                <LockIcon size={12} strokeWidth={2.25} /> {t.detail.privateRide}
               </span>
             )}
             {ride.needs_driver && <span className="tag tag-amber">{t.detail.needsDriver}</span>}
@@ -614,7 +635,12 @@ export function CarDetail({
           <PassengerPicker ride={ride} busy={busy} onPick={pickPassenger} onCancel={() => setAdding(false)} />
         )}
 
-        {full && !myBooking && !isDriver && ride.bookings.length > 0 && !myEntry && <p className="hint">{t.detail.full}</p>}
+        {shut && !myBooking && !isPast && (
+          <p className="hint hint-icon">
+            <LockIcon size={14} /> {t.detail.privateLocked(firstName(ride.driver_name))}
+          </p>
+        )}
+        {full && !shut && !myBooking && !isDriver && ride.bookings.length > 0 && !myEntry && <p className="hint">{t.detail.full}</p>}
 
         {canWait && !choosingPlace && <p className="hint hint-tight">{t.detail.waitHint}</p>}
         {myEntry && !isPast && (

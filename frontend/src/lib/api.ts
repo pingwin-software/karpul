@@ -2,6 +2,7 @@ import { authToken, clearSession, type AuthUser, type Session } from './auth'
 import type { Person } from './people'
 import type { NewStop } from './stops'
 import type {
+  GuestList,
   AdminAction,
   AdminUser,
   AdminUserPatch,
@@ -250,6 +251,10 @@ export const api = {
 
   /** Change your own name, phone or password; a new name follows you onto the board. */
   /** The ride you drove that was added last, or null: what a new ride's form starts from. */
+  /** Your guest list, and whose lists you are on (backend: routers/guests.py). */
+  guests: () => request<GuestList>('/api/guests'),
+  addGuest: (id: number) => request<GuestList>(`/api/guests/${id}`, { method: 'PUT' }),
+  removeGuest: (id: number) => request<GuestList>(`/api/guests/${id}`, { method: 'DELETE' }),
   lastRide: () => request<Ride | null>('/api/rides/last'),
   updateMe: (patch: ProfilePatch) => request<AuthUser>('/api/auth/me', json('PATCH', patch)),
 

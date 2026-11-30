@@ -47,6 +47,12 @@ import { BoltIcon, CarIcon, DropIcon, LeafIcon, PumpIcon } from './icons'
  * cannot draw but whose make it recognises gets the make's logo instead
  * (`BrandLogo`, marks from the `simple-icons` package, in `currentColor`).
  * Anything else keeps the generic car icon.
+ *
+ * On a ride's own screen the car moves (`motion`, the `.car-*` keyframes in
+ * styles/extras.css): a ride still ahead has it idling at the kerb, the body
+ * trembling on its wheels and, unless it is electric, a puff from the
+ * exhaust; a ride already gone has it drive in once, brake and settle. The
+ * base styles are the car at rest, which is what reduced motion shows.
  */
 
 /** The drawings share one box: long and low, like the cars. */
@@ -71,9 +77,16 @@ interface ArtProps {
   /** The paint, as `#rrggbb`; the model's own when left out. */
   paint?: string | null
   className?: string
+  /** `idle`: waiting to leave; `arrive`: drives in once and stops (a ride already gone). */
+  motion?: 'idle' | 'arrive'
+  /** With `idle`: the car burns fuel, so the exhaust puffs. */
+  exhaust?: boolean
 }
 
-export function CarArt({ model, width, paint, className }: ArtProps) {
+/** A moving car's wheels get spokes, or nobody would see them turn. */
+const SPOKES = [0, 60, 120]
+
+export function CarArt({ model, width, paint, className, motion, exhaust = false }: ArtProps) {
   const id = useId()
   const clip = (name: string) => `url(#${CSS.escape(id + name)})`
   const s = carShape(model)
@@ -89,7 +102,7 @@ export function CarArt({ model, width, paint, className }: ArtProps) {
       width={width}
       height={Math.round(width * ART_RATIO)}
       viewBox={`0 0 ${CAR_BOX.width} ${CAR_BOX.height}`}
-      className={className ? `car-art ${className}` : 'car-art'}
+      className={['car-art', motion && `car-art-${motion}`, motion === 'idle' && exhaust && 'car-art-fuel', className].filter(Boolean).join(' ')}
       aria-hidden="true"
       focusable="false"
     >
@@ -101,10 +114,20 @@ export function CarArt({ model, width, paint, className }: ArtProps) {
           <path d={s.glass} />
         </clipPath>
       </defs>
+      {/* The exhaust is at the back, and the cars face left. */}
+      {motion === 'idle' && exhaust && (
+        <g className="car-puffs" fill="#8e8e93">
+          {[0, 1, 2].map((i) => (
+            <circle key={i} className={`car-puff car-puff-${i}`} cx={CAR_BOX.width / 2 + s.halfLength + 2} cy={s.wheels[0].cy + 2} r={9} />
+          ))}
+        </g>
+      )}
+      <g className="car-move">
       <ellipse cx={CAR_BOX.width / 2} cy={s.wheels[0].cy + s.wheels[0].r + 1} rx={s.halfLength * 0.94} ry={3.6} fill="#000" opacity={0.1} />
       {s.wheels.map((w) => (
         <circle key={w.cx} cx={w.cx} cy={w.cy} r={w.arch - 0.6} fill="#1c1c1e" />
       ))}
+      <g className="car-body">
       <path d={s.body} fill={body} />
       <g clipPath={clip('body')}>
         <rect x={0} y={s.bandY} width={CAR_BOX.width} height={CAR_BOX.height - s.bandY} fill={s.cladding ? '#3a3a3c' : band} />
@@ -125,13 +148,28 @@ export function CarArt({ model, width, paint, className }: ArtProps) {
           <path key={d} d={d} />
         ))}
       </g>
+      </g>
       {s.wheels.map((w) => (
-        <g key={w.cx}>
+        <g key={w.cx} className="car-wheel" style={{ transformOrigin: `${w.cx}px ${w.cy}px` }}>
           <circle cx={w.cx} cy={w.cy} r={w.r} fill="#1c1c1e" />
           <circle cx={w.cx} cy={w.cy} r={w.r * 0.6} fill="#d1d1d6" />
+          {motion &&
+            SPOKES.map((deg) => (
+              <line
+                key={deg}
+                x1={w.cx - w.r * 0.56}
+                y1={w.cy}
+                x2={w.cx + w.r * 0.56}
+                y2={w.cy}
+                stroke="#8e8e93"
+                strokeWidth={2.4}
+                transform={`rotate(${deg} ${w.cx} ${w.cy})`}
+              />
+            ))}
           <circle cx={w.cx} cy={w.cy} r={w.r * 0.2} fill="#8e8e93" />
         </g>
       ))}
+      </g>
     </svg>
   )
 }

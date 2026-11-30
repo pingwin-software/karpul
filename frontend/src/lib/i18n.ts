@@ -109,6 +109,11 @@ const en = {
     freeFrom: (time: string) => `Free from ${time}`,
     freeBetween: (from: string, to: string) => `Free ${from}–${to}`,
     from: (time: string) => `from ${time}`,
+    /** A shared car that is out part of the day: when (and with whom, when it is one ride), then when it is free. */
+    taken: (when: string) => `Taken ${when}`,
+    takenBy: (when: string, who: string) => `Taken ${when} (${who})`,
+    until: (time: string) => `until ${time}`,
+    freeToo: (when: string) => `free ${when}`,
     you: 'You',
     pin: (time: string) => `Take it at ${time}`,
     /** On a shared car's row: the ride form on that car. */
@@ -446,6 +451,10 @@ const en = {
     passengersTitle: 'Passengers in this car',
     openListTitle: 'The driver lets passengers add and remove each other',
     openList: 'Open list',
+    /** A private ride: the tag on it, and what its foot says to someone who is not on the driver's guest list. */
+    privateRide: 'Private',
+    privateTitle: "Only the driver's guests get in",
+    privateLocked: (driver: string) => `Private ride. ${driver} picks who rides along.`,
     nobodyRode: 'Nobody rode along.',
     noSeatsOffered: 'No passenger seats offered.',
     noPassengers: 'No passengers yet.',
@@ -617,6 +626,17 @@ const en = {
     sumChipIn: 'chip in',
     sumCoffee: 'coffee',
     sumNotes: 'a note',
+    sumName: 'a name',
+    sumPrivate: 'private',
+    /** What the driver calls the ride: its title, and the name of its link. */
+    name: 'Name',
+    namePlaceholder: 'e.g. Team offsite',
+    private: 'Private ride',
+    privateHint: (guests: number) =>
+      guests === 0
+        ? 'Your guest list is empty, so only people you put in yourself ride along.'
+        : `Only the ${enPlural(guests, 'person', 'people')} on your guest list can get in.`,
+    privateHintFor: (driver: string) => `Only people on the guest list of ${driver} can get in.`,
     car: 'Car',
     companyCar: 'Shared car',
     myOwnCar: 'My own car',
@@ -1022,6 +1042,7 @@ const en = {
       passengers_manage: 'Passengers manage seats',
       passengers_add_stops: 'Passengers add pickup points',
       coffee_please: 'Coffee welcome',
+      is_private: 'Private',
       distance_km: 'Distance (km)',
       chip_in: 'Chip in',
       passenger: 'Passenger',
@@ -1217,6 +1238,7 @@ const en = {
     driving: 'Driving',
     youreIn: "You're in",
     full: 'Full',
+    private: 'Private',
     awaiting: 'Awaiting approval',
     needsDriver: 'Needs a driver',
     unconfirmed: 'Not confirmed',
@@ -1352,6 +1374,17 @@ const en = {
 
   share: {
     title: (driver: string, origin: string, destination: string) => `${driver} drives ${origin} to ${destination}`,
+    /** A named ride: the name leads, the way follows. */
+    named: (name: string, rest: string) => `${name}: ${rest}`,
+  },
+
+  /** Your guest list: who gets into your private rides (components/GuestList.tsx). */
+  guests: {
+    title: 'Guest list',
+    lead: 'They can get into your private rides.',
+    empty: 'Nobody yet.',
+    add: 'Add a person',
+    remove: (name: string) => `Take ${name} off the list`,
   },
 
   powertrain: { electric: 'Electric', hybrid: 'Hybrid', diesel: 'Diesel', petrol: 'Petrol' } as Record<PowertrainKind, string>,
@@ -1634,6 +1667,14 @@ const en = {
     done: 'Got it',
     step: (n: number, of: number) => `${n} of ${of}`,
     entries: {
+      privateRide: {
+        title: 'Guest list only',
+        body: "Some rides are not for the whole office. Switch **Private ride** on in the ride form (under **Advanced**) and only the people on your **Guest list** get in, plus anyone you put in yourself. The list lives under **You**, holds for every private ride you drive, and takes your friend's mechanic as gladly as a colleague, so long as they have an account. Everyone else still sees the ride on the board, with a small lock where **Get in this car** would be. Velvet rope not included.",
+      },
+      rideName: {
+        title: 'Call it something',
+        body: "\"Belgrade Office to NS Office\" describes half the board. Give a ride a **Name** in the ride form (under **Advanced**) and it goes by that everywhere: in the list, on its own screen, in your calendar and in the preview when you share its link. About that link: it now always shows the ride it was copied from, even when a chat app would rather show last week's.",
+      },
       newLook: {
         title: 'Karpul got a haircut',
         body: "Same app, a lot less on screen. Three tabs now: **Rides** (your next one sits on top), **Cars** (each shared car's day as a timetable, with **Book** on its row) and **You** (your rides, settings and help, which used to hide behind the menu). One button adds anything: **New ride** asks who drives first, so nobody books a seat when they meant a car. Opening a ride shows the people before the paperwork, and the button you came for stays put at the bottom. The cars finally look like themselves, too.",
@@ -1829,6 +1870,10 @@ const SR_API_ERRORS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Only the driver or a passenger in this car can add someone$/, () => 'Nekoga može da doda samo vozač ili putnik iz ovog auta'],
   [/^Only the driver can add other passengers to this car$/, () => 'Druge putnike u ovaj auto može da doda samo vozač'],
   [/^Only colleagues with an account can be added$/, () => 'Mogu se dodati samo kolege koje imaju nalog'],
+  [/^This ride is private: only people on the driver's guest list can get in$/, () => 'Ova vožnja je privatna: ulaze samo ljudi sa vozačeve liste gostiju'],
+  [/^This ride is private: only the driver can add someone who is not on their guest list$/, () => 'Ova vožnja je privatna: nekoga ko nije na listi gostiju može da doda samo vozač'],
+  [/^A guest list holds at most (\d+) people$/, (m) => `Na listi gostiju može biti najviše ${m[1]} ljudi`],
+  [/^You are always welcome in your own car$/, () => 'U svoj auto ulaziš i bez liste'],
   [/^Range may not exceed (\d+) days$/, (m) => `Opseg ne može biti duži od ${m[1]} dana`],
   [/^`to` must not be before `from`$/, () => 'Krajnji datum ne može biti pre početnog'],
   [/^(.+) already joined this ride$/, (m) => `${m[1]} već ima mesto u ovoj vožnji`],
@@ -2057,6 +2102,10 @@ const sr: Messages = {
     freeFrom: (time) => `Slobodan od ${time}`,
     freeBetween: (from, to) => `Slobodan ${from}–${to}`,
     from: (time) => `od ${time}`,
+    taken: (when) => `Zauzet ${when}`,
+    takenBy: (when, who) => `Zauzet ${when} (${who})`,
+    until: (time) => `do ${time}`,
+    freeToo: (when) => `slobodan ${when}`,
     you: 'Ti',
     pin: (time) => `Uzmi ga u ${time}`,
     bookCar: 'Rezerviši',
@@ -2388,6 +2437,9 @@ const sr: Messages = {
     passengersTitle: 'Putnici u ovom autu',
     openListTitle: 'Vozač dozvoljava putnicima da dodaju i uklanjaju jedni druge',
     openList: 'Otvorena lista',
+    privateRide: 'Privatna',
+    privateTitle: 'Ulaze samo vozačevi gosti',
+    privateLocked: (driver) => `Privatna vožnja. Putnike bira ${driver}.`,
     nobodyRode: 'Niko se nije vozio.',
     noSeatsOffered: 'Nema ponuđenih mesta za putnike.',
     noPassengers: 'Još nema putnika.',
@@ -2551,6 +2603,16 @@ const sr: Messages = {
     sumChipIn: 'doprinos',
     sumCoffee: 'kafa',
     sumNotes: 'napomena',
+    sumName: 'naziv',
+    sumPrivate: 'privatna',
+    name: 'Naziv',
+    namePlaceholder: 'npr. Timski izlet',
+    private: 'Privatna vožnja',
+    privateHint: (guests) =>
+      guests === 0
+        ? 'Lista gostiju ti je prazna, pa se voze samo oni koje ti dodaš.'
+        : `Ulaze samo ljudi sa tvoje liste gostiju (${guests}).`,
+    privateHintFor: (driver) => `Ulaze samo ljudi sa liste gostiju koju vodi ${driver}.`,
     car: 'Auto',
     companyCar: 'Zajednički auto',
     myOwnCar: 'Moj auto',
@@ -2817,6 +2879,7 @@ const sr: Messages = {
       passengers_manage: 'Putnici uređuju mesta',
       passengers_add_stops: 'Putnici dodaju mesta ulaska',
       coffee_please: 'Kafa dobrodošla',
+      is_private: 'Privatna',
       distance_km: 'Udaljenost (km)',
       chip_in: 'Doprinos',
       passenger: 'Putnik',
@@ -3137,6 +3200,7 @@ const sr: Messages = {
     driving: 'Voziš',
     youreIn: 'Imaš mesto',
     full: 'Puno',
+    private: 'Privatna',
     awaiting: 'Čeka odobrenje',
     needsDriver: 'Traži se vozač',
     unconfirmed: 'Nije potvrđena',
@@ -3267,6 +3331,15 @@ const sr: Messages = {
 
   share: {
     title: (driver, origin, destination) => `${driver} vozi ${origin} do ${destination}`,
+    named: (name, rest) => `${name}: ${rest}`,
+  },
+
+  guests: {
+    title: 'Lista gostiju',
+    lead: 'Oni mogu da uđu u tvoje privatne vožnje.',
+    empty: 'Još nikog.',
+    add: 'Dodaj osobu',
+    remove: (name) => `Skini sa liste: ${name}`,
   },
 
   powertrain: { electric: 'Električni', hybrid: 'Hibrid', diesel: 'Dizel', petrol: 'Benzin' },
@@ -3545,6 +3618,14 @@ const sr: Messages = {
     done: 'Važi',
     step: (n, of) => `${n} od ${of}`,
     entries: {
+      privateRide: {
+        title: 'Samo sa spiska',
+        body: 'Nije svaka vožnja za celu firmu. Uključi **Privatna vožnja** u formi za vožnju (pod **Napredno**) i ulaze samo ljudi sa tvoje **liste gostiju**, plus oni koje ti dodaš. Lista je pod **Ti**, važi za svaku tvoju privatnu vožnju, a na nju može i drugarov majstor, samo da ima nalog. Ostali i dalje vide vožnju na tabli, sa malim katancem tamo gde bi bilo **Uđi u ovaj auto**. Crveni tepih nije u ponudi.',
+      },
+      rideName: {
+        title: 'Daj joj ime',
+        body: '„Beograd do Novog Sada“ opisuje pola table. Upiši **Naziv** u formi za vožnju (pod **Napredno**) i vožnja se svuda zove tako: u listi, na svom ekranu, u kalendaru i u pregledu kad podeliš link. Kad smo kod linka: sad uvek pokazuje vožnju sa koje je kopiran, čak i kad bi chat aplikacija radije pokazala prošlonedeljnu.',
+      },
       newLook: {
         title: 'Karpul se podšišao',
         body: 'Ista aplikacija, mnogo manje toga na ekranu. Sada su tu tri kartice: **Vožnje** (tvoja sledeća je na vrhu), **Automobili** (dan svakog zajedničkog auta kao red vožnje, sa **Rezerviši** u njegovom redu) i **Ti** (tvoje vožnje, podešavanja i pomoć, koji su se krili iza menija). Jedno dugme dodaje sve: **Nova vožnja** prvo pita ko vozi, pa niko ne traži mesto kad je hteo auto. Kad otvoriš vožnju, prvo vidiš ljude, pa tek onda papirologiju, a dugme zbog kog si došao/la stoji na dnu. I automobili konačno liče na sebe.',

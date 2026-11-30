@@ -106,6 +106,28 @@ back). The form's *Start from my last ride* switch fills the form in or empties 
 choice to the account; off, the browser's remembered route (`karpul.lastRoute`) is not used either. Tests:
 `tests/test_prefill.py`.
 
+**A name, and private rides** (`Ride.name`, `Ride.is_private`, both `ADDED_COLUMNS`; `routers/guests.py`,
+`components/GuestList.tsx`, `lib/guests.ts`). A ride may carry a **name** (one line, `MAX_RIDE_NAME` 60, in
+`RideBase` and `RideUpdate`, no consent field): it is the ride's title in the list (`Upcoming`, the way moves
+down beside the driver), on the next-ride card, on the ride's screen (`.ride-head-name`), in the share text,
+the calendar's `SUMMARY` and the link's preview; a duplicate keeps it, a new ride started from your last one
+does not. A **private ride** takes only the people its driver let in: `access.may_enter` is anyone for an
+ordinary ride, and for a private one the driver's **guest list** (`Guest`, `services.guest_ids`) plus whoever
+runs the ride, so the driver (or an admin) still puts anyone in by hand, which is the driver letting them in.
+`join_ride` refuses the rest with a 403; a passenger holding the list (`passengers_manage`) adds only guests
+(the card hides *Add a colleague* from them, `canAddOther`); the queue is guests only
+(`join_waitlist`), and `drop_unlisted_waiters` clears it of the others when a ride goes private or someone
+comes off the list (`promote_waitlist` calls it first). Seats already taken stay: taking one away is the
+passenger list's job. The list is one per driver, for every private ride they drive, so it is filled in once:
+`GET /api/guests` is `{guests, hosts}` (`hosts`: the accounts whose lists you are on), `PUT` / `DELETE
+/api/guests/{id}` change it (an account, never yourself, `MAX_GUESTS` 50), and `guests.changed` goes only to
+the owner and that guest. Nobody reads someone else's list. On the frontend `hosts` rides in `Me`
+(`lib/me.ts` `locked`, which `hasSeatFor` honours): a locked ride shows *Private* where its seats would be and
+one line under the passengers instead of *Get in*. **Everyone still sees a private ride** on the board and in
+the cars' timetable (a shared car is taken whoever may ride in it). A deleted account is off every list and
+its own goes with it (`guests.forget`; ids are handed on). Tests: `tests/test_private_rides.py`,
+`CarDetail.test.tsx`, `me.test.ts`.
+
 **Adding a ride.** `RideForm` is one form at two depths, switched by the segmented control
 stuck to the head of the sheet's body and remembered as `karpul.formMode` (*Simple* is the
 default). Simple asks only what a ride cannot be made without: the car, the seats, the day and

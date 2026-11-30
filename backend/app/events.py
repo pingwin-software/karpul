@@ -19,6 +19,7 @@ Event shapes (JSON):
     {"type": "request.saved", "request": <RideRequestRead>}
     {"type": "request.deleted", "request_id": 4}
     {"type": "photos.changed"}    # a profile photo came, went or changed name
+    {"type": "guests.changed"}    # a guest list you own or are on changed; only those accounts hear
     {"type": "ping"}              # keepalive, sent when nothing else happened
 
 If the app is ever run with several workers this hub has to be replaced by a
@@ -144,3 +145,10 @@ def resets_changed(admin_ids: list[int | None]) -> None:
     for uid in admin_ids:
         if uid is not None:
             hub.publish({"type": "resets.changed"}, user_id=uid)
+
+
+def guests_changed(user_ids: list[int] | set[int]) -> None:
+    """A guest list changed: its owner's other tabs and the guest it is about
+    fetch theirs again (which private rides open for them). Nobody else hears."""
+    for uid in user_ids:
+        hub.publish({"type": "guests.changed"}, user_id=uid)

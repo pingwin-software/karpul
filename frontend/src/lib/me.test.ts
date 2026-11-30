@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { drives, handsOver, inRide, isMe, mayClaim, myBooking, placeInLine, seatedIn, type Me } from './me'
+import { drives, handsOver, hasSeatFor, inRide, isMe, locked, mayClaim, myBooking, placeInLine, seatedIn, type Me } from './me'
 import { similarName } from './dates'
 import type { Ride } from './types'
 
@@ -27,6 +27,9 @@ function ride(overrides: Partial<Ride> = {}): Ride {
     needs_driver: false,
     unconfirmed: false,
     coffee_please: false,
+    name: '',
+    is_private: false,
+    share_key: '',
     added_by_name: '',
     office_mailed_at: null,
     plate: '',
@@ -138,5 +141,33 @@ describe('a shared car the driver cancels', () => {
 
   it('is no longer driven by whoever gave it up', () => {
     expect(drives(mine({ needs_driver: true }), ana)).toBe(false)
+  })
+})
+
+describe('a private ride', () => {
+  // Driven by account 2 (Marko), two seats free.
+  const priv = ride({ is_private: true })
+  const mila: Me = { id: 3, name: 'Mila Milić' }
+
+  it('is closed to whoever is not on its driver\'s guest list', () => {
+    expect(locked(priv, mila)).toBe(true)
+    expect(hasSeatFor(priv, mila)).toBe(false)
+    // Another driver's list opens nothing here.
+    expect(locked(priv, { ...mila, hosts: [8] })).toBe(true)
+  })
+
+  it('is open to a guest, to its driver and to an admin', () => {
+    expect(locked(priv, { ...mila, hosts: [2] })).toBe(false)
+    expect(hasSeatFor(priv, { ...mila, hosts: [2] })).toBe(true)
+    expect(locked(priv, { id: 2, name: 'Marko Jovanović' })).toBe(false)
+    expect(locked(priv, { ...mila, admin: true })).toBe(false)
+  })
+
+  it('has nobody to ask when its driver has no account', () => {
+    expect(locked(ride({ is_private: true, driver_id: null, driver_name: 'Paper Log' }), { ...mila, hosts: [2] })).toBe(true)
+  })
+
+  it('is no lock at all on an ordinary ride', () => {
+    expect(locked(ride(), mila)).toBe(false)
   })
 })

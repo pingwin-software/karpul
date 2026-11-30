@@ -20,7 +20,7 @@ from ..admin import admin_by_config, admin_ids, configured_admins, is_admin, req
 from ..auth import CredsDep, issue_reset, reset_ask_expired
 from ..database import get_session, get_write_session
 from ..driverless import deadline_of
-from ..events import disconnect, photos_changed, request_deleted, request_saved, resets_changed, ride_deleted, ride_saved
+from ..events import disconnect, guests_changed, photos_changed, request_deleted, request_saved, resets_changed, ride_deleted, ride_saved
 from ..models import (
     AdminAction,
     AuthSession,
@@ -54,6 +54,7 @@ from ..schemas import (
     RideRead,
 )
 from ..services import board_extras, promote_waitlist, to_ride_read_dict
+from . import guests
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -288,6 +289,8 @@ def delete_user(user_id: int, session: WriteSessionDep, creds: CredsDep):
     session.exec(delete(PasswordReset).where(col(PasswordReset.user_id) == user.id))
     session.exec(delete(Passkey).where(col(Passkey.user_id) == user.id))
     session.exec(delete(ResetRequest).where(col(ResetRequest.user_id) == user.id))
+    # Off every guest list, and its own list with it (an id may be handed on).
+    hosts = guests.forget(session, user.id)
     had_photo = session.get(ProfilePhoto, user.id) is not None
     session.exec(delete(ProfilePhoto).where(col(ProfilePhoto.user_id) == user.id))
     audit.record(session, admin, "account_deleted", user.display_name)
@@ -295,6 +298,7 @@ def delete_user(user_id: int, session: WriteSessionDep, creds: CredsDep):
     session.commit()
 
     disconnect(user_id)
+    guests_changed(hosts)
     if had_photo:
         photos_changed()
     _publish(session, fallout)

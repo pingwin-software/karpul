@@ -26,6 +26,9 @@ function ride(over: Partial<Ride>): Ride {
     needs_driver: false,
     unconfirmed: false,
     coffee_please: false,
+    name: '',
+    is_private: false,
+    share_key: '',
     added_by_name: '',
     office_mailed_at: null,
     plate: '',
@@ -114,11 +117,26 @@ describe('day plan row status', () => {
       ride({ corporate_car_id: 1, departure_time: '13:00', return_time: '19:00' }),
     ]
     const { pool } = planRows(rides, cars, axis)
-    expect(rowStatus(pool[0], axis)).toEqual({ kind: 'freeBetween', from: 420, to: 480 })
+    // A car out part of the day says who has it before it says when it is free.
+    const mazda = rowStatus(pool[0], axis)
+    expect(mazda.kind).toBe('partly')
+    if (mazda.kind === 'partly') {
+      expect(mazda.taken.map((b) => [b.start, b.end])).toEqual([[480, 720], [780, 1140]])
+      expect(mazda.free).toEqual([{ start: 420, end: 480 }, { start: 720, end: 780 }])
+    }
     expect(rowStatus(pool[1], axis)).toEqual({ kind: 'booked' })
     expect(rowStatus(pool[2], axis)).toEqual({ kind: 'freeAllDay' })
     expect(captionRoom(pool[0].bars, 0, axis)).toBe(300)
     expect(captionRoom(pool[0].bars, 1, axis)).toBe(360)
+  })
+})
+
+describe('a car only waited for', () => {
+  it('is still free: a ride waiting for approval holds no slot', () => {
+    const axis = { from: 420, to: 1140 }
+    const rides = [ride({ corporate_car_id: 1, departure_time: '07:00', return_time: '12:00', approval: 'pending' })]
+    const { pool } = planRows(rides, [car(1, 'Mazda 6e')], axis)
+    expect(rowStatus(pool[0], axis).kind).toBe('freeFrom')
   })
 })
 

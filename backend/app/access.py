@@ -2,7 +2,8 @@
 
 The driver runs their ride, and so does an admin, who schedules the company
 cars for people and fixes what they got wrong (`may_run`). The seat list has
-its own rule (`may_manage_seats`). Each is a plain function on the row and the
+its own rule (`may_manage_seats`), and a private ride its guest list
+(`invited`, `may_enter`). Each is a plain function on the row and the
 account, so the routers (`routers/rides.py`, `routers/odometer.py`,
 `routers/waitlist.py`, `routers/thread.py`) read the same way; the frontend's
 twins are `runs()` in lib/me.ts and `canManage` in CarDetail.tsx.
@@ -13,7 +14,7 @@ from sqlmodel import Session
 
 from .admin import is_admin
 from .models import Booking, Ride, User
-from .services import is_person
+from .services import guest_ids, is_person
 
 
 def get_ride_or_404(session: Session, ride_id: int) -> Ride:
@@ -59,3 +60,16 @@ def may_manage_seats(ride: Ride, user: User) -> bool:
     if may_run(user, ride):
         return True
     return ride.passengers_manage and booking_of(ride, user) is not None
+
+
+def invited(session: Session, ride: Ride, user: User) -> bool:
+    """Whether `user` is on the guest list of whoever drives this ride."""
+    return user.id in guest_ids(session, ride.driver_id)
+
+
+def may_enter(session: Session, ride: Ride, user: User) -> bool:
+    """Who may take a seat in this car themself: anyone, unless the ride is
+    private (`Ride.is_private`); then only the driver's guests, and whoever
+    runs the ride. The driver (or an admin) may still put anyone in by hand:
+    that is the driver letting them in."""
+    return not ride.is_private or may_run(user, ride) or invited(session, ride, user)

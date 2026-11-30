@@ -12,6 +12,7 @@ const NAMES = [
   'chevron-up', 'clipboard-outline', 'close', 'copy-outline', 'download-outline', 'ellipsis-horizontal', 'flame',
   'flash', 'funnel-outline', 'grid-outline', 'hand-left-outline', 'help-buoy-outline', 'hourglass-outline',
   'information-circle-outline', 'key-outline', 'leaf', 'list-outline', 'locate-outline', 'location-outline',
+  'lock-closed-outline',
   'log-out-outline', 'mail-outline', 'map-outline', 'menu', 'moon-outline', 'navigate-outline',
   'notifications-outline', 'options-outline', 'pencil-outline', 'people-outline', 'person-outline', 'remove',
   'reorder-two-outline', 'repeat-outline', 'search-outline', 'send', 'share-outline', 'shield-checkmark-outline',
@@ -21,7 +22,7 @@ const NAMES = [
   'battery-charging', 'book', 'book-outline', 'bug', 'business', 'calendar', 'car-sport', 'clipboard', 'download',
   'grid', 'help-buoy', 'list', 'map', 'notifications', 'people', 'person', 'settings', 'settings-outline', 'shield',
   'sparkles', 'sparkles-outline', 'time', 'trail-sign',
-  'key', 'hand-left', 'search',
+  'key', 'hand-left', 'search', 'lock-closed',
 ]
 
 const dir = new URL('../node_modules/ionicons/dist/svg/', import.meta.url)

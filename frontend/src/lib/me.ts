@@ -17,6 +17,8 @@ export interface Me {
   name: string
   /** An admin may edit and remove anyone's ride and add rides for others (backend: _may_run). */
   admin?: boolean
+  /** The accounts whose guest list this one is on: their private rides are open to it (backend: routers/guests.py). */
+  hosts?: number[]
 }
 
 /** May `me` edit, remove and manage the seats of this ride? Its driver, or an admin. */
@@ -24,10 +26,21 @@ export function runs(ride: Ride, me: Me): boolean {
   return drives(ride, me) || !!me.admin
 }
 
+/**
+ * Is this ride closed to `me`? A private ride takes only the people on its
+ * driver's guest list, and whoever runs it (backend: access.may_enter). Someone
+ * the driver already put in is in, list or no list.
+ */
+export function locked(ride: Ride, me: Me): boolean {
+  if (!ride.is_private || runs(ride, me)) return false
+  return ride.driver_id === null || !(me.hosts ?? []).includes(ride.driver_id)
+}
+
 /** Is there a seat in it that `me` could take? A ride from the paper log its
- *  driver has not confirmed takes nobody (backend: seats.join_ride). */
+ *  driver has not confirmed takes nobody (backend: seats.join_ride), and a
+ *  private one only its driver's guests. */
 export function hasSeatFor(ride: Ride, me: Me): boolean {
-  return ride.free_seats > 0 && (!ride.unconfirmed || runs(ride, me))
+  return ride.free_seats > 0 && (!ride.unconfirmed || runs(ride, me)) && !locked(ride, me)
 }
 
 /** Is a row with this account id and this name `me`? */

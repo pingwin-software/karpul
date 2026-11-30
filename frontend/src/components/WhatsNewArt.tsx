@@ -9,7 +9,7 @@ import type { DemoKey } from '../lib/whatsNew'
 export function WhatsNewArt({ demo }: { demo: DemoKey }) {
   return (
     <div className={`wn-art wn-${demo}`} aria-hidden="true">
-      {demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
+      {demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
     </div>
   )
 }
@@ -40,6 +40,60 @@ function NewLookDemo() {
         </div>
         <span className="wn-look-new">
           <span className="wn-line" />
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** A private ride: the lock closes, the guest's row lights up with a tick, the other one's dims. */
+function PrivateRideDemo() {
+  return (
+    <div className="wn-card wn-private">
+      <div className="wn-here-row">
+        <span className="tag tag-icon wn-private-tag">
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path className="wn-private-shackle" d="M5 7V5a3 3 0 0 1 6 0v2" />
+            <rect x="3.5" y="7" width="9" height="6.5" rx="1.6" fill="currentColor" stroke="none" />
+          </svg>
+          <span className="wn-line" />
+        </span>
+      </div>
+      <div className="wn-here-row wn-private-guest">
+        <span className="wn-pax-avatar">MB</span>
+        <span className="wn-here-text">
+          <span className="wn-line wn-line-label" />
+        </span>
+        <span className="wn-private-tick">
+          <Tick />
+        </span>
+      </div>
+      <div className="wn-here-row wn-private-other">
+        <span className="wn-pax-avatar">ZK</span>
+        <span className="wn-here-text">
+          <span className="wn-line wn-line-label" />
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** A ride's row: the name writes itself in over the way it goes. */
+function RideNameDemo() {
+  return (
+    <div className="wn-card wn-name">
+      <div className="wn-here-row">
+        <span className="wn-name-time">08:30</span>
+        <span className="wn-here-text">
+          <strong className="wn-name-text">Team offsite</strong>
+          <span className="wn-line wn-name-way" />
+        </span>
+      </div>
+      <div className="wn-here-row">
+        <span className="wn-name-time">17:00</span>
+        <span className="wn-here-text">
+          <span className="wn-line wn-line-label" />
+          <span className="wn-line wn-name-way" />
         </span>
       </div>
     </div>

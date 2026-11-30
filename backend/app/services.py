@@ -1,5 +1,6 @@
 """Business rules shared by routers."""
 
+import hashlib
 import json
 import secrets
 import unicodedata
@@ -11,7 +12,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import object_session, selectinload
 from sqlmodel import Session, col, func, or_, select
 
-from .models import Booking, CarType, CorporateCar, PushSubscription, Ride, RideMessage, RideRequest, User, WaitlistEntry
+from .models import Booking, CarType, CorporateCar, Guest, PushSubscription, Ride, RideMessage, RideRequest, User, WaitlistEntry
 from .schemas import MAX_STOPS, Point
 
 
@@ -153,7 +154,56 @@ def to_ride_read_dict(ride: Ride, extras: BoardExtras | None = None) -> dict:
     data["legs"] = ride.legs
     data["points"] = load_points(ride.points)
     data["proposal"] = json.loads(ride.proposal) if ride.proposal else None
+    data["share_key"] = share_key(ride)
     return data
+
+
+# How much of a share key says which ride it is; the rest says what its preview read.
+SHARE_KEY_RIDE = 6
+
+
+def share_key(ride: Ride) -> str:
+    """What a ride's link carries after `?k=` (`/ride/{id}?k=...`).
+
+    SQLite hands the id of a removed ride to the next one added, so an id
+    alone can come to mean another ride, and a chat app keeps the preview it
+    fetched for an address. The first `SHARE_KEY_RIDE` characters are the
+    ride itself (its id and the moment it was added): a link whose key says
+    another ride is a link to a ride that is gone (`same_ride`). The rest
+    follows what the preview says, so a link copied after the ride changed is
+    a new address and gets a new preview. Not a secret: it guards nothing."""
+    made = ride.created_at.replace(tzinfo=None).isoformat()
+    which = hashlib.sha256(f"{ride.id}|{made}".encode()).hexdigest()[:SHARE_KEY_RIDE]
+    said = "|".join(
+        [ride.name, ride.origin, ride.destination, str(ride.ride_date), str(ride.departure_time), ride.driver_name, str(ride.is_private)]
+    )
+    return which + hashlib.sha256(said.encode()).hexdigest()[:4]
+
+
+def same_ride(ride: Ride, key: str | None) -> bool:
+    """Whether a link's key (None: an address without one) still means `ride`."""
+    return key is None or key[:SHARE_KEY_RIDE] == share_key(ride)[:SHARE_KEY_RIDE]
+
+
+def guest_ids(session: Session, owner_id: int | None) -> set[int]:
+    """The accounts on `owner_id`'s guest list: who gets into their private rides."""
+    if owner_id is None:
+        return set()
+    return set(session.exec(select(Guest.guest_id).where(Guest.owner_id == owner_id)).all())
+
+
+def drop_unlisted_waiters(session: Session, ride: Ride) -> bool:
+    """A private ride's queue holds only the driver's guests: whoever queued
+    before the ride went private, or was taken off the list since, stops
+    waiting. Returns whether anyone went."""
+    if not ride.is_private or not ride.waitlist:
+        return False
+    guests = guest_ids(session, ride.driver_id)
+    gone = [e for e in ride.waitlist if e.user_id not in guests]
+    for entry in gone:
+        ride.waitlist.remove(entry)
+        session.delete(entry)
+    return bool(gone)
 
 
 def ride_to_create_dict(ride: Ride) -> dict:
@@ -403,6 +453,9 @@ def promote_waitlist(session: Session, ride: Ride, new_stops: list[Booking] | No
     and tells the people in them.
     """
     promoted: list[Booking] = []
+    # A private ride's queue is the guest list's (it may have gone private, or
+    # the list shorter, since they queued).
+    drop_unlisted_waiters(session, ride)
     while ride.waitlist and len(ride.bookings) < ride.seats:
         entry = ride.waitlist[0]
         ride.waitlist.remove(entry)
