@@ -28,7 +28,7 @@ def join_waitlist(ride_id: int, payload: WaitlistJoin, session: WriteSessionDep,
     frees up is yours without asking, so it is not something to sign anyone
     else up for."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if is_driver(user, ride):
         raise HTTPException(status.HTTP_409_CONFLICT, "You drive this ride")
     if ride.unconfirmed:
@@ -66,7 +66,7 @@ def join_waitlist(ride_id: int, payload: WaitlistJoin, session: WriteSessionDep,
 def leave_waitlist(ride_id: int, entry_id: int, session: WriteSessionDep, creds: CredsDep):
     """Stop waiting; the driver may also take someone off the queue."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     entry = next((e for e in ride.waitlist if e.id == entry_id), None)
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not on the waiting list")

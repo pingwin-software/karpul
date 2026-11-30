@@ -65,7 +65,7 @@ import { useCoarsePointer } from './lib/useCoarsePointer'
 import { SeatNotices } from './components/SeatNotices'
 import { Tour } from './components/Tour'
 import { clearNotices } from './lib/notices'
-import { clearGuests, useGuestList } from './lib/guests'
+import { clearGuests } from './lib/guests'
 import { sameRide } from './lib/share'
 
 /** `kind` and `car` are what *New ride* or a car's *Book* already answered: whose car, and which shared one. */
@@ -119,11 +119,9 @@ function Board({ session }: { session: Session }) {
   const t = useT()
   const user = session.user
   const userName = user.display_name
-  // Whose guest lists this account is on: their private rides are open to it (lib/me.ts `locked`).
-  const { hosts } = useGuestList()
   const me = useMemo<Me>(
-    () => ({ id: user.id, name: user.display_name, admin: user.is_admin, hosts }),
-    [user.id, user.display_name, user.is_admin, hosts],
+    () => ({ id: user.id, name: user.display_name, admin: user.is_admin }),
+    [user.id, user.display_name, user.is_admin],
   )
   const [view, setViewState] = useState<View>(loadView)
   const [touring, setTouring] = useState(() => newAccount(user.created_at) && !tourDone(user.id))

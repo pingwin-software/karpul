@@ -882,7 +882,8 @@ class RideBase(BaseModel):
     notes: str = Field(default="", max_length=500)
     # What the driver calls the ride; "" for none.
     name: str = Field(default="", max_length=MAX_RIDE_NAME)
-    # Only the driver's guest list gets in (access.may_enter).
+    # Only the driver's guest list gets in (access.may_enter) or sees it at
+    # all (access.may_see). Own cars only.
     is_private: bool = False
     passengers_manage: bool = False
     passengers_add_stops: bool = True
@@ -920,6 +921,9 @@ class RideBase(BaseModel):
             self.plate = ""
         if self.car_type == CarType.corporate and self.corporate_car_id is None:
             raise ValueError("corporate_car_id is required for a corporate car")
+        # A shared car is everyone's: its rides are on the board for all, with a seat for whoever asks.
+        if self.car_type == CarType.corporate and self.is_private:
+            raise ValueError("A ride in a shared car cannot be private")
         if self.car_type == CarType.own:
             self.corporate_car_id = None
             if not self.car_name:
@@ -1106,11 +1110,9 @@ class GuestRead(BaseModel):
 
 
 class GuestListRead(BaseModel):
-    """Your guest list, and whose lists you are on: `hosts` are the accounts
-    whose private rides you may get into."""
+    """Your guest list: who sees and gets into your private rides."""
 
     guests: list[GuestRead]
-    hosts: list[int]
 
 
 # --- ride requests ------------------------------------------------------------

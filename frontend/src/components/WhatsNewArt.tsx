@@ -46,7 +46,7 @@ function NewLookDemo() {
   )
 }
 
-/** A private ride: the lock closes, the guest's row lights up with a tick, the other one's dims. */
+/** A private ride: the lock closes, the guest's row lights up with a tick, the other one's fades away. */
 function PrivateRideDemo() {
   return (
     <div className="wn-card wn-private">

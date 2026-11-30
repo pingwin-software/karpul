@@ -15,6 +15,7 @@ Event shapes (JSON):
 
     {"type": "ride.created" | "ride.updated", "ride": <RideRead>}
     {"type": "ride.deleted", "ride_id": 12, "ride_date": "2026-09-10"}
+                                  # a private ride's three go only to those who may see it (`ride_saved`)
     {"type": "cars.changed"}      # pool edited; rides may have been relabelled
     {"type": "request.saved", "request": <RideRequestRead>}
     {"type": "request.deleted", "request_id": 4}
@@ -37,6 +38,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
+from sqlalchemy.orm import object_session
+
+from .access import audience
 from .models import Ride, RideRequest
 from .schemas import RideRead, RideRequestRead
 from .services import to_ride_read_dict
@@ -76,11 +80,20 @@ class Hub:
             with self._lock:
                 self._subs.pop(key, None)
 
-    def publish(self, event: Event, *, user_id: int | None = None) -> None:
-        """Queue `event` for every connection, or only for `user_id`'s. Safe to
-        call from any thread."""
+    def publish(
+        self, event: Event, *, user_id: int | None = None, only: set[int] | None = None, skip: set[int] | None = None
+    ) -> None:
+        """Queue `event` for every connection, or only for `user_id`'s, or only
+        for the accounts in `only`, or for everyone but those in `skip`. Safe
+        to call from any thread."""
         with self._lock:
-            subs = [s for s in self._subs.values() if user_id is None or s.user_id == user_id]
+            subs = [
+                s
+                for s in self._subs.values()
+                if (user_id is None or s.user_id == user_id)
+                and (only is None or s.user_id in only)
+                and (skip is None or s.user_id not in skip)
+            ]
         for sub in subs:
             try:
                 sub.loop.call_soon_threadsafe(sub.queue.put_nowait, event)
@@ -105,12 +118,45 @@ def ride_payload(ride: Ride) -> dict[str, Any]:
     return RideRead.model_validate(to_ride_read_dict(ride)).model_dump(mode="json")
 
 
+# Who was last sent each private ride (by ride id), so that whoever stops
+# seeing one (taken off the guest list or out of the car, or the ride just
+# went private) is told it is gone from their board, and nobody else hears a
+# word of it. In memory, like the hub: after a restart the first news of a
+# private ride takes it off every other board once.
+_shown: dict[int, set[int]] = {}
+_shown_lock = threading.Lock()
+
+
 def ride_saved(ride: Ride, *, created: bool) -> None:
-    hub.publish({"type": "ride.created" if created else "ride.updated", "ride": ride_payload(ride)})
+    """A ride for everyone goes to every tab. A private one goes only to the
+    people who may see it (`access.audience`); to whoever saw it until now
+    and no longer may, it is a ride that went."""
+    event = {"type": "ride.created" if created else "ride.updated", "ride": ride_payload(ride)}
+    session = object_session(ride)
+    seen = audience(session, ride) if session is not None else None
+    with _shown_lock:
+        before = _shown.pop(ride.id, None)  # type: ignore[arg-type]
+        if seen is not None:
+            _shown[ride.id] = seen  # type: ignore[index]
+    if seen is None:
+        hub.publish(event)
+        return
+    hub.publish(event, only=seen)
+    if created:
+        return
+    gone = {"type": "ride.deleted", "ride_id": ride.id, "ride_date": str(ride.ride_date)}
+    if before is None:
+        hub.publish(gone, skip=seen)
+    elif before - seen:
+        hub.publish(gone, only=before - seen)
 
 
-def ride_deleted(ride_id: int, ride_date: Any) -> None:
-    hub.publish({"type": "ride.deleted", "ride_id": ride_id, "ride_date": str(ride_date)})
+def ride_deleted(ride_id: int, ride_date: Any, only: set[int] | None = None) -> None:
+    """`only`: the ride was private, and these were the people who saw it
+    (`access.audience`, asked before it was deleted)."""
+    with _shown_lock:
+        _shown.pop(ride_id, None)
+    hub.publish({"type": "ride.deleted", "ride_id": ride_id, "ride_date": str(ride_date)}, only=only)
 
 
 def cars_changed() -> None:

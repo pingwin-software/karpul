@@ -324,18 +324,8 @@ describe('CarDetail: a private ride', () => {
     expect(view.text()).toContain(t().privateRide)
   })
 
-  it('offers no seat and no queue to someone off the guest list, and says whose call it is', () => {
-    const view = card(priv(), MILA)
-    expect(view.button(t().getIn)).toBeNull()
-    expect(view.text()).toContain(t().privateLocked('Ana'))
-    const full = card(priv({ free_seats: 0, seats: 1, bookings: [{ id: 11, passenger_id: 2, passenger_name: 'Bojan Bojić', pickup: '', created_at: '' }] }), MILA)
-    expect(full.button(t().waitFor)).toBeNull()
-  })
-
-  it('lets a guest of the driver get in', () => {
-    const view = card(priv(), { ...MILA, hosts: [1] })
-    expect(view.button(t().getIn)).not.toBeNull()
-    expect(view.text()).not.toContain(t().privateLocked('Ana'))
+  it('offers the seat to whoever has it on their board: only the driver\'s guests are sent it', () => {
+    expect(card(priv(), MILA).button(t().getIn)).not.toBeNull()
   })
 
   it('keeps the door with the driver: a passenger with the list in hand adds nobody', () => {

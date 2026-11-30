@@ -17,7 +17,7 @@ from sqlalchemy.orm import selectinload
 from sqlmodel import Session, col, select
 
 from .. import audit, geo, ratelimit
-from ..access import get_ride_or_404, is_driver, may_run
+from ..access import get_ride_or_404, is_driver, may_run, visible_to
 from ..admin import admin_ids, is_admin
 from ..auth import CredsDep, require_user
 from ..calendar import ride_ics
@@ -31,7 +31,7 @@ from ..push import notify
 from ..ride_edits import CONSENT_FIELDS, apply_edit, approval_for, consenting, plan, prepare, tell_applied
 from ..ride_removal import hands_over, remove_rides
 from ..schemas import RideCreate, RideRead, RideUpdate
-from ..services import board_extras, to_ride_read_dict, weekly_dates
+from ..services import board_extras, host_ids, to_ride_read_dict, weekly_dates
 from .seats import seated
 
 router = APIRouter(prefix="/api/rides", tags=["rides"])
@@ -52,9 +52,10 @@ def list_rides(
 ):
     """List rides for a single day (`date`) or an inclusive range (`from`/`to`).
 
-    Without parameters the current week (Mon-Sun) is returned.
+    Without parameters the current week (Mon-Sun) is returned. A private
+    ride is listed only for those who may see it (`access.visible_to`).
     """
-    require_user(session, creds)
+    user = require_user(session, creds)
     if ride_date is not None:
         date_from = date_to = ride_date
     elif date_from is None and date_to is None:
@@ -78,7 +79,8 @@ def list_rides(
         .options(selectinload(Ride.bookings), selectinload(Ride.waitlist), selectinload(Ride.legs))  # type: ignore[arg-type]
         .order_by(Ride.ride_date, Ride.departure_time, Ride.id)
     )
-    rides = session.exec(stmt).all()
+    hosts = host_ids(session, user.id)
+    rides = [r for r in session.exec(stmt).all() if visible_to(r, user, hosts)]
     extras = board_extras(session, list(rides))
     return [to_ride_read_dict(r, extras) for r in rides]
 
@@ -148,8 +150,10 @@ def create_ride(payload: RideCreate, session: WriteSessionDep, creds: CredsDep):
         # Flush so the next occurrence's availability check sees this one.
         session.flush()
         rides.append(ride)
-    # The places someone pinned become suggestions for the next ride.
-    geo.learn(session, geo.route_places(payload), geo.folded(payload.points))
+    # The places someone pinned become suggestions for the next ride; a
+    # private ride's stay its own.
+    if not payload.is_private:
+        geo.learn(session, geo.route_places(payload), geo.folded(payload.points))
     if driver is not user:
         weeks = [("weeks", None, len(rides))] if len(rides) > 1 else []
         audit.record(session, user, "ride_added", driver.display_name, ride=rides[0], changes=weeks)
@@ -194,15 +198,15 @@ def last_ride(session: SessionDep, creds: CredsDep):
 
 @router.get("/{ride_id}", response_model=RideRead)
 def get_ride(ride_id: int, session: SessionDep, creds: CredsDep):
-    require_user(session, creds)
-    return to_ride_read_dict(get_ride_or_404(session, ride_id))
+    user = require_user(session, creds)
+    return to_ride_read_dict(get_ride_or_404(session, ride_id, user))
 
 
 @router.get("/{ride_id}/calendar.ics", include_in_schema=True)
 def ride_calendar(ride_id: int, session: SessionDep, creds: CredsDep):
     """The ride as a calendar file, for "Add to calendar"."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     return Response(
         ride_ics(ride, user),
         media_type="text/calendar; charset=utf-8",
@@ -219,7 +223,7 @@ def update_ride(ride_id: int, payload: RideUpdate, session: WriteSessionDep, cre
     rest of the edit is made at once. An admin's change to someone else's
     ride is made at once, all of it."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if not may_run(user, ride):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can edit this ride")
 
@@ -276,7 +280,7 @@ def delete_ride(
     same weekly series (the earlier ones, already gone or not, stay). A
     request the ride answered is open again."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if not may_run(user, ride):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can cancel this ride")
     doomed = [ride]

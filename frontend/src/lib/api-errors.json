@@ -7,6 +7,7 @@
   "A photo has to be a JPEG, PNG or WebP image",
   "A pickup point cannot be the destination",
   "A ride can only run late on its own day",
+  "A ride in a shared car cannot be private",
   "A road needs 2 to 3 points",
   "Account not found",
   "An account holds 3 passkeys at most; remove one first",

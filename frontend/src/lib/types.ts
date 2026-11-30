@@ -115,7 +115,7 @@ export interface Ride {
   notes: string
   /** What the driver calls the ride ("" for none): its title, and the name of its link. */
   name: string
-  /** Driver's switch: only the people on the driver's guest list get in (lib/me.ts `locked`). */
+  /** Driver's switch, own cars only: the ride is for the driver's guest list. Nobody else is sent it at all (backend: access.may_see). */
   is_private: boolean
   /** What the ride's link carries after `?k=` (backend: services.share_key). */
   share_key: string
@@ -734,9 +734,7 @@ export interface WaitingResetAsk {
   created_at: string
 }
 
-/** Your guest list (backend: routers/guests.py): who gets into your private
- *  rides, and `hosts`, the accounts whose private rides you get into. */
+/** Your guest list (backend: routers/guests.py): who sees and gets into your private rides. */
 export interface GuestList {
   guests: { id: number; display_name: string }[]
-  hosts: number[]
 }

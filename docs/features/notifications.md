@@ -52,7 +52,7 @@ opens `/ride/{id}?mail=1`: the mail to the office (docs/features/shared-cars.md,
 `/ride/{id}` is the shell with Open Graph tags spliced before `</head>` (`ride_preview_tags` in
 `main.py`); the app reads the path on load, opens the ride and `replaceState`s to `/`. A named ride's
 preview leads with the name; a private ride's says only that it is one, since the page answers anyone who
-holds the link. **A copied link carries the ride's key**, `/ride/{id}?k={share_key}` (`services.share_key`,
+holds the link (the app itself then tells a non-guest the ride is gone: for them it is a 404). **A copied link carries the ride's key**, `/ride/{id}?k={share_key}` (`services.share_key`,
 `RideRead.share_key`, `lib/share.ts`): SQLite hands a removed ride's id to the next ride added, and a chat app
 keeps the preview it once fetched for an address, so an id alone came to show another ride's preview. The
 key's first six characters are the ride (id and `created_at`): a link whose key says another ride gets no

@@ -3,14 +3,14 @@ import { api } from './api'
 import type { GuestList } from './types'
 
 /**
- * Your guest list (backend: routers/guests.py): the people who get into your
- * private rides, and `hosts`, the accounts whose private rides you get into
- * (what `Me.hosts` is made of, lib/me.ts `locked`). An external store like the
- * notices: `useBoard` loads it on every (re)connect, when the app comes back
- * to the foreground and on `guests.changed`, which only the list's owner and
- * the guest it is about hear. A change made here comes back as the new list.
+ * Your guest list (backend: routers/guests.py): the people who see and get
+ * into your private rides. An external store like the notices: `useBoard`
+ * loads it on every (re)connect, when the app comes back to the foreground
+ * and on `guests.changed`, which only the list's owner and the guest it is
+ * about hear (the guest's board is fetched again then: a private ride turned
+ * up on it, or went). A change made here comes back as the new list.
  */
-const NONE: GuestList = { guests: [], hosts: [] }
+const NONE: GuestList = { guests: [] }
 
 let current: GuestList = NONE
 let seq = 0

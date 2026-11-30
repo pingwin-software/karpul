@@ -111,22 +111,38 @@ choice to the account; off, the browser's remembered route (`karpul.lastRoute`) 
 `RideBase` and `RideUpdate`, no consent field): it is the ride's title in the list (`Upcoming`, the way moves
 down beside the driver), on the next-ride card, on the ride's screen (`.ride-head-name`), in the share text,
 the calendar's `SUMMARY` and the link's preview; a duplicate keeps it, a new ride started from your last one
-does not. A **private ride** takes only the people its driver let in: `access.may_enter` is anyone for an
-ordinary ride, and for a private one the driver's **guest list** (`Guest`, `services.guest_ids`) plus whoever
-runs the ride, so the driver (or an admin) still puts anyone in by hand, which is the driver letting them in.
-`join_ride` refuses the rest with a 403; a passenger holding the list (`passengers_manage`) adds only guests
-(the card hides *Add a colleague* from them, `canAddOther`); the queue is guests only
-(`join_waitlist`), and `drop_unlisted_waiters` clears it of the others when a ride goes private or someone
-comes off the list (`promote_waitlist` calls it first). Seats already taken stay: taking one away is the
-passenger list's job. The list is one per driver, for every private ride they drive, so it is filled in once:
-`GET /api/guests` is `{guests, hosts}` (`hosts`: the accounts whose lists you are on), `PUT` / `DELETE
-/api/guests/{id}` change it (an account, never yourself, `MAX_GUESTS` 50), and `guests.changed` goes only to
-the owner and that guest. Nobody reads someone else's list. On the frontend `hosts` rides in `Me`
-(`lib/me.ts` `locked`, which `hasSeatFor` honours): a locked ride shows *Private* where its seats would be and
-one line under the passengers instead of *Get in*. **Everyone still sees a private ride** on the board and in
-the cars' timetable (a shared car is taken whoever may ride in it). A deleted account is off every list and
-its own goes with it (`guests.forget`; ids are handed on). Tests: `tests/test_private_rides.py`,
-`CarDetail.test.tsx`, `me.test.ts`.
+does not. A **private ride** is for the people its driver let in, and **only they see it**. Own cars only: a
+shared car is everyone's, so `RideBase` refuses `is_private` with a corporate car (422, on a PATCH that moves a
+private ride into one too) and the form shows the switch for an own car alone.
+
+*Who sees it* (`access.may_see`, `visible_to` for a list, `audience` for the socket): the driver, the driver's
+**guest list** (`Guest`, `services.guest_ids` / `host_ids`), whoever is in the car or in its queue, and the
+admins, who run every ride. To anyone else the ride does not exist: `GET /api/rides` leaves it out,
+`get_ride_or_404(session, id, user)` answers 404 in the words of a ride that never was (so every route under
+`/api/rides/{id}` does: the ride, its seats, queue, thread, calendar file), and the live socket sends its
+`ride.created` / `ride.updated` / `ride.deleted` only to its audience. `events.ride_saved` remembers who was
+last sent each private ride (`_shown`, in memory like the hub), so whoever stops seeing one (off the list, out
+of the car, or the ride just went private) gets a `ride.deleted` for it and nobody else hears anything; a
+removed ride's audience is asked before it is deleted (`ride_removal`, the admin's `Fallout`). **A new route
+that takes a ride id passes `user` to `get_ride_or_404`**, or it leaks private rides. A private ride's pinned
+places are not learned as suggestions (`geo.learn` is skipped), and its link's preview says only that it is a
+private ride.
+
+*Who gets in* (`access.may_enter`): the guests, and whoever runs the ride, so the driver (or an admin) still
+puts anyone in by hand, which is the driver letting them in (that passenger then sees the ride while they have
+the seat). A passenger holding the list (`passengers_manage`) adds only guests (the card hides *Add a
+colleague* from them, `canAddOther`); the queue is guests only, and `drop_unlisted_waiters` clears it of the
+others when a ride goes private or someone comes off the list (`promote_waitlist` calls it first). Seats
+already taken stay: taking one away is the passenger list's job.
+
+The list is one per driver, for every private ride they drive, so it is filled in once: `GET /api/guests` is
+`{guests}`, `PUT` / `DELETE /api/guests/{id}` change it (an account, never yourself, `MAX_GUESTS` 50). Nobody
+reads someone else's list, and a guest is not told whose lists they are on: what they get is the rides.
+`guests.changed` goes only to the owner and that guest, whose board is fetched again (`useBoard`), which is
+how a private ride turns up on it or goes. So the frontend has no rule of its own for a private ride: the board
+only ever holds the ones meant for you, and they wear a lock (`LockIcon`, the *Private* tag). A deleted account
+is off every list and its own goes with it (`guests.forget`; ids are handed on). Tests:
+`tests/test_private_rides.py`, `CarDetail.test.tsx`, `e2e/private.spec.ts`.
 
 **Adding a ride.** `RideForm` is one form at two depths, switched by the segmented control
 stuck to the head of the sheet's body and remembered as `karpul.formMode` (*Simple* is the

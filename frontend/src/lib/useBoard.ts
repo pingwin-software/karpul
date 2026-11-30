@@ -225,8 +225,10 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
     loadGuests().catch(() => undefined)
           break
         case 'guests.changed':
-          // Your own list from another tab, or someone put you on (or took you off) theirs.
+          // Your own list from another tab, or someone put you on (or took you
+          // off) theirs: their private rides turn up on your board, or go.
           loadGuests().catch(() => undefined)
+          void load()
           break
         case 'resets.changed':
           // Only admins hear it: a "forgot password" ask came, went or was decided.

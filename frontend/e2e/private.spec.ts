@@ -2,9 +2,9 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 
 /**
  * A named, private ride: the driver gives it a name and switches it private
- * in the form, a colleague sees it on the board with no way in, and the
- * moment the driver puts them on the guest list the same screen offers the
- * seat, live. The link the app would copy carries the ride's key.
+ * in the form, and for a colleague it does not exist until the driver puts
+ * them on the guest list, when it turns up on their board, live, with a seat
+ * for them. The link the app would copy carries the ride's key.
  */
 
 function toast(page: Page, text: string) {
@@ -26,7 +26,7 @@ async function register(browser: Browser, who: { username: string; first: string
   return page
 }
 
-test('a private ride opens for whoever the driver puts on the guest list', async ({ browser }, info) => {
+test('a private ride is there only for whoever the driver puts on the guest list', async ({ browser }, info) => {
   const options = info.project.use
   const tag = info.project.name === 'phone' ? 'P' : 'D'
   const zora = await register(browser, { username: `zora.priv.${tag.toLowerCase()}`, first: 'Zora', last: `Lazić ${tag}` }, options)
@@ -45,28 +45,26 @@ test('a private ride opens for whoever the driver puts on the guest list', async
   await form.getByLabel('Pickup location').fill('Novi Sad')
   await form.getByLabel('Drop-off location').fill('Garage')
   await form.getByText('Private ride', { exact: true }).click()
-  await expect(form.getByText('Your guest list is empty')).toBeVisible()
+  await expect(form.getByText('Your guest list is empty', { exact: false })).toBeVisible()
   await form.getByRole('button', { name: 'Add ride' }).click()
   await expect(toast(zora, 'Ride added.')).toBeAttached()
 
-  // Luka sees it arrive under its name, with a lock where the seats would be and no way in.
-  const row = luka.getByRole('button', { name: new RegExp(`^${rideName},`) })
-  await expect(row).toBeVisible()
-  await expect(row).toContainText('Private')
-  await row.click()
-  await expect(luka.getByText('Private ride. Zora picks who rides along.').first()).toBeVisible()
-  await expect(luka.getByRole('button', { name: 'Get in this car' })).toHaveCount(0)
-  // The server says the same to anyone who tries anyway.
-  const token = await luka.evaluate(() => JSON.parse(localStorage.getItem('karpul.auth') ?? '{}').token as string)
-  const rides = await (await luka.request.get('/api/rides', { headers: { Authorization: `Bearer ${token}` }, params: { from: isoDay(0), to: isoDay(7) } })).json()
-  const ride = rides.find((r: { name: string }) => r.name === rideName)
-  const refused = await luka.request.post(`/api/rides/${ride.id}/bookings`, {
-    headers: { Authorization: `Bearer ${token}` },
-    data: { passenger_name: lukaName },
-  })
-  expect(refused.status()).toBe(403)
-  // The link the app copies names this very ride.
+  // Zora has it on her board. For Luka it does not exist: not in the list the
+  // server gives him, not by its id, and not on his screen.
+  const tokenOf = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('karpul.auth') ?? '{}').token as string)
+  const boardOf = async (page: Page) => {
+    const res = await page.request.get('/api/rides', { headers: { Authorization: `Bearer ${await tokenOf(page)}` }, params: { from: isoDay(0), to: isoDay(7) } })
+    return (await res.json()) as { id: number; name: string; share_key: string }[]
+  }
+  const ride = (await boardOf(zora)).find((r) => r.name === rideName)!
   expect(ride.share_key).toMatch(/^[0-9a-f]{10}$/)
+  expect((await boardOf(luka)).some((r) => r.name === rideName)).toBe(false)
+  const lukaAuth = { Authorization: `Bearer ${await tokenOf(luka)}` }
+  expect((await luka.request.get(`/api/rides/${ride.id}`, { headers: lukaAuth })).status()).toBe(404)
+  expect((await luka.request.post(`/api/rides/${ride.id}/bookings`, { headers: lukaAuth, data: { passenger_name: lukaName } })).status()).toBe(404)
+  const row = luka.getByRole('button', { name: new RegExp(`^${rideName},`) })
+  await expect(row).toHaveCount(0)
+  // Its link's preview says only that it is a private ride.
   const preview = await (await luka.request.get(`/ride/${ride.id}?k=${ride.share_key}`)).text()
   expect(preview).toContain('og:title" content="A private ride"')
   expect(preview).not.toContain(rideName)
@@ -86,10 +84,10 @@ test('a private ride opens for whoever the driver puts on the guest list', async
   await guests.getByRole('option', { name: lukaName }).click()
   await expect(guests.getByText(lukaName)).toBeVisible()
 
-  // Luka's open ride offers the seat without a reload, and takes him.
-  const getIn = luka.getByRole('button', { name: 'Get in this car' }).first()
-  await expect(getIn).toBeVisible()
-  await getIn.click()
+  // The ride turns up on Luka's board without a reload, and takes him.
+  await expect(row).toBeVisible()
+  await row.click()
+  await luka.getByRole('button', { name: 'Get in this car' }).first().click()
   await luka.getByRole('dialog', { name: 'Where do you get in?' }).getByRole('button', { name: /Start/ }).click()
   await expect(toast(luka, "You're in with Zora")).toBeAttached()
 })

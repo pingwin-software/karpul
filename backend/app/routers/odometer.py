@@ -37,6 +37,7 @@ def _open_leg(ride: Ride) -> DriveLeg | None:
 def _odometer_ride(session: Session, ride_id: int) -> Ride:
     """The ride, if its odometer can be noted at all: a shared car, let
     through, on its day or after."""
+    # No account to ask for: a shared car's ride is never private, so there is nothing to hide.
     ride = get_ride_or_404(session, ride_id)
     if ride.car_type != CarType.corporate:
         raise HTTPException(status.HTTP_409_CONFLICT, "Kilometres are only kept for the shared cars")
@@ -135,7 +136,7 @@ def undo_leg(ride_id: int, session: WriteSessionDep, creds: CredsDep):
     noted as back is out again, else the newest stretch goes and the one before
     it (a handover) is being driven again."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if not may_run(user, ride):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can undo the odometer")
     if not ride.legs:

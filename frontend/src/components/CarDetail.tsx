@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { firstName, fmtDayDate, fmtDayLabel, fmtTime, shortCarName } from '../lib/dates'
 import { useT } from '../lib/i18n'
-import { drives, inRide, isMyBooking, locked, myBooking as findMyBooking, myWaitlistEntry, placeInLine, runs, useMe } from '../lib/me'
+import { drives, inRide, isMyBooking, myBooking as findMyBooking, myWaitlistEntry, placeInLine, runs, useMe } from '../lib/me'
 import { hasPins, routeUrl, stopHint } from '../lib/maps'
 import { useArrivals } from '../lib/motion'
 import { keepsKm } from '../lib/odometer'
@@ -198,18 +198,17 @@ export function CarDetail({
   // A ride from the paper log takes nobody until its driver confirms it
   // (backend: join_ride); whoever runs it may still put people in.
   const held = ride.unconfirmed && !runsIt
-  // A private ride takes only its driver's guests (backend: access.may_enter).
-  const shut = locked(ride, me)
-  const seatOnOffer = !isDriver && !myBooking && !full && !isPast && !held && !shut
+  const seatOnOffer = !isDriver && !myBooking && !full && !isPast && !held
   // Who may put other people in and take them out: the driver (or an admin)
   // always, the passengers while the driver has switched it on (backend: _may_manage_seats).
   const canManage = !isPast && (runsIt || (ride.passengers_manage && !!myBooking))
-  // On a private ride the door is the driver's: a passenger with the list in hand does not open it.
+  // On a private ride the door is the driver's: a passenger with the list in hand does not open it
+  // (the server takes only the driver's guests from them, and the list is not theirs to see).
   const canAddOther = canManage && !full && (runsIt || !ride.is_private)
   // A full car has a queue: the first seat that frees up goes to the first in line.
   const myEntry = myWaitlistEntry(ride, me)
   const line = placeInLine(ride, me)
-  const canWait = full && !isDriver && !myBooking && !myEntry && !isPast && ride.seats > 0 && !ride.unconfirmed && !shut
+  const canWait = full && !isDriver && !myBooking && !myEntry && !isPast && ride.seats > 0 && !ride.unconfirmed
 
   // On the day the card looks at the clock: *I'm at the pickup point* comes
   // up half an hour before the ride leaves, *Didn't turn up* once it has.
@@ -635,12 +634,7 @@ export function CarDetail({
           <PassengerPicker ride={ride} busy={busy} onPick={pickPassenger} onCancel={() => setAdding(false)} />
         )}
 
-        {shut && !myBooking && !isPast && (
-          <p className="hint hint-icon">
-            <LockIcon size={14} /> {t.detail.privateLocked(firstName(ride.driver_name))}
-          </p>
-        )}
-        {full && !shut && !myBooking && !isDriver && ride.bookings.length > 0 && !myEntry && <p className="hint">{t.detail.full}</p>}
+        {full && !myBooking && !isDriver && ride.bookings.length > 0 && !myEntry && <p className="hint">{t.detail.full}</p>}
 
         {canWait && !choosingPlace && <p className="hint hint-tight">{t.detail.waitHint}</p>}
         {myEntry && !isPast && (

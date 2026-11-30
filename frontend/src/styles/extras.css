@@ -10,15 +10,6 @@
 .hint-tight {
   margin-top: -0.35rem;
 }
-/* A hint led by a glyph (a private ride's lock). */
-.hint-icon {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-.hint-icon svg {
-  flex: none;
-}
 .pax-list .hint-tight {
   margin: 0.3rem 0.1rem 0.5rem;
 }
@@ -2356,7 +2347,7 @@
   96%, 100% { transform: none; }
 }
 
-/* A private ride: the lock snaps shut, the guest gets a tick, the other row dims. */
+/* A private ride: the lock snaps shut, the guest gets a tick, the other row fades from the board. */
 .wn-private .wn-here-row {
   height: 1.9rem;
 }
@@ -2383,7 +2374,7 @@
   animation: wn-private-in 5s var(--ease-out) infinite;
 }
 .wn-private-other {
-  opacity: 0.35;
+  opacity: 0.12;
   animation: wn-private-out 5s var(--ease-out) infinite;
 }
 @keyframes wn-private-lock {
@@ -2396,7 +2387,7 @@
 }
 @keyframes wn-private-out {
   0%, 30% { opacity: 1; }
-  44%, 100% { opacity: 0.35; }
+  44%, 100% { opacity: 0.12; }
 }
 
 /* A ride's name: it writes itself in where the way used to lead. */

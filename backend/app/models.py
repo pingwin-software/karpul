@@ -166,9 +166,9 @@ class Ride(SQLModel, table=True):
     # What the driver calls the ride ("Team offsite", "Airport run"): shown as
     # its title wherever the ride is, and in the preview of its link. "" for none.
     name: str = Field(default="", sa_column_kwargs={"server_default": ""})
-    # Driver's choice: a private ride takes only the people on the driver's
-    # guest list (`Guest`), and whoever the driver puts in by hand
-    # (access.may_enter). Everyone still sees it on the board.
+    # Driver's choice, own cars only: a private ride takes only the people on
+    # the driver's guest list (`Guest`), and whoever the driver puts in by
+    # hand (access.may_enter). Nobody else sees it at all (access.may_see).
     is_private: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
     # Driver's choice: may the passengers add and remove each other? Off, only
     # the driver (and each passenger, for themself) touches the seat list.

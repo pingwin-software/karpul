@@ -16,6 +16,7 @@ from sqlalchemy.orm import selectinload
 from sqlmodel import Session, col, delete, select
 
 from .. import audit, fleet
+from ..access import audience
 from ..admin import admin_by_config, admin_ids, configured_admins, is_admin, require_admin
 from ..auth import CredsDep, issue_reset, reset_ask_expired
 from ..database import get_session, get_write_session
@@ -175,7 +176,7 @@ def reset_link(user_id: int, session: WriteSessionDep, creds: CredsDep):
 class Fallout:
     """What clearing an account's coming plans changed, to publish after the commit."""
 
-    gone: list[tuple[int, date]] = field(default_factory=list)
+    gone: list[tuple[int, date, set[int] | None]] = field(default_factory=list)
     promoted: list[tuple[Ride, list[Booking]]] = field(default_factory=list)
     withdrawn: list[int] = field(default_factory=list)
     reopened: list[RideRequest] = field(default_factory=list)
@@ -196,7 +197,7 @@ def _clear_coming(session: Session, user: User) -> Fallout:
             request.ride_id = None
             session.add(request)
             reopened.append(request)
-        out.gone.append((ride.id, ride.ride_date))  # type: ignore[arg-type]
+        out.gone.append((ride.id, ride.ride_date, audience(session, ride)))  # type: ignore[arg-type]
         session.delete(ride)
 
     changed: dict[int, Ride] = {}
@@ -227,8 +228,8 @@ def _clear_coming(session: Session, user: User) -> Fallout:
 
 
 def _publish(session: Session, fallout: Fallout) -> None:
-    for rid, rdate in fallout.gone:
-        ride_deleted(rid, rdate)
+    for rid, rdate, seen in fallout.gone:
+        ride_deleted(rid, rdate, seen)
     for ride, booked in fallout.promoted:
         session.refresh(ride)
         ride_saved(ride, created=False)

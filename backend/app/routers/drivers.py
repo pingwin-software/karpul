@@ -70,7 +70,7 @@ def take_over(ride_id: int, session: WriteSessionDep, creds: CredsDep):
     someone's share of the shared cars, so it is not counted against theirs
     afresh: it is a rescue, not another booking."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if not ride.needs_driver:
         raise HTTPException(status.HTTP_409_CONFLICT, "This ride already has a driver")
     if booking_of(ride, user) is None:
@@ -90,7 +90,7 @@ def pick_driver(ride_id: int, payload: DriverPick, session: WriteSessionDep, cre
     takeover it is a rescue, so nobody's share is checked; the new driver is
     told they were put down to drive."""
     admin = require_admin(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, admin)
     if not ride.needs_driver:
         raise HTTPException(status.HTTP_409_CONFLICT, "This ride already has a driver")
     driver = session.get(User, payload.driver_id)
@@ -116,7 +116,7 @@ def give_car(ride_id: int, payload: CarGift, session: WriteSessionDep, creds: Cr
     share is not checked. The new driver is told, and so is the rest of the
     car. A ride whose driver cancelled has its own way (`take_over`)."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if not may_run(user, ride):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can give the car to someone else")
     if ride.car_type != CarType.corporate:
@@ -167,7 +167,7 @@ def confirm_ride(ride_id: int, session: WriteSessionDep, creds: CredsDep):
     (`Ride.unconfirmed`, app/backfill.py) is real as it stands: from now on
     colleagues can get in, as in any other ride."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if not may_run(user, ride):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can confirm this ride")
     if not ride.unconfirmed:
@@ -188,7 +188,7 @@ def approve_ride(ride_id: int, session: WriteSessionDep, creds: CredsDep):
     A pending ride holds no slot, so someone may have taken the car since it
     was asked for: the car must still be free then, or it is the usual 409."""
     admin = require_admin(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, admin)
     if ride.approval != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, "This ride is not waiting for approval")
     if ride.corporate_car_id is not None:
@@ -219,7 +219,7 @@ def office_mailed(ride_id: int, payload: OfficeMail, session: WriteSessionDep, c
     mail app, so this is their word, kept as the record. Saying it twice
     keeps the first time."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if not may_run(user, ride):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can say the office was told")
     if ride.car_type != CarType.corporate:
@@ -254,7 +254,7 @@ def decline_ride(ride_id: int, session: WriteSessionDep, creds: CredsDep):
     """Admin-only: refuse a shared-car ride waiting for approval. The ride
     goes, as if cancelled; the driver is told it was declined."""
     admin = require_admin(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, admin)
     if ride.approval != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, "This ride is not waiting for approval")
     notify(session, [ride.driver_id], "ride_declined", ride, name=admin.display_name)
@@ -270,7 +270,7 @@ def claim_ride(ride_id: int, session: WriteSessionDep, creds: CredsDep):
     names must be alike (`similar_names`), and it claims every ride that goes
     by that name at once. Returns the rides claimed, this one first."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if ride.driver_id is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "This ride's driver already has an account")
     if not similar_names(ride.driver_name, user.display_name):

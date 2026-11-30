@@ -1,7 +1,7 @@
 import { fmtDayDate, fmtDayLabel, fmtTime, shortCarName } from '../lib/dates'
 import { useKept } from '../lib/keep'
 import { useT } from '../lib/i18n'
-import { drives, hasSeatFor, locked, seatedIn, useMe } from '../lib/me'
+import { drives, hasSeatFor, seatedIn, useMe } from '../lib/me'
 import { nextRide } from '../lib/nextRide'
 import type { Ride, RideRequest } from '../lib/types'
 import { ArrowRightIcon, CheckIcon, FilterIcon, LockIcon, SearchIcon, XIcon } from './icons'
@@ -143,9 +143,7 @@ export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, o
                       : r.proposal
                         ? t.upcoming.changeAsked
                         : null
-                // A private ride you are not a guest of has no seat for you, however many are free.
-                const shut = !riding && locked(r, me)
-                const state = driving ? t.upcoming.driving : riding ? t.upcoming.youreIn : shut ? t.upcoming.private : full ? t.upcoming.full : t.upcoming.seats(r.free_seats)
+                const state = driving ? t.upcoming.driving : riding ? t.upcoming.youreIn : full ? t.upcoming.full : t.upcoming.seats(r.free_seats)
                 const who = driving ? t.upcoming.you : r.driver_name
                 const cls = ['group-row', 'session', open && 'session-open', (driving || riding) && 'session-mine'].filter(Boolean).join(' ')
                 return (
@@ -153,7 +151,7 @@ export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, o
                     <button
                       type="button"
                       className={cls}
-                      aria-label={`${r.name ? `${r.name}, ` : ''}${t.upcoming.row(time, r.origin, r.destination, r.driver_name, shortCarName(r.car_name))}, ${r.is_private && !shut ? `${t.detail.privateRide}, ` : ''}${flag ? `${flag}, ` : ''}${state}`}
+                      aria-label={`${r.name ? `${r.name}, ` : ''}${t.upcoming.row(time, r.origin, r.destination, r.driver_name, shortCarName(r.car_name))}, ${r.is_private ? `${t.detail.privateRide}, ` : ''}${flag ? `${flag}, ` : ''}${state}`}
                       aria-haspopup={opensPage ? 'dialog' : undefined}
                       aria-expanded={opensPage ? open : undefined}
                       aria-current={!opensPage && open ? 'true' : undefined}
@@ -177,7 +175,7 @@ export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, o
                         </small>
                         {flag && <small className="session-flag">{flag}</small>}
                       </span>
-                      <span className={driving || riding ? 'session-state session-state-mine' : full || shut ? 'session-state session-state-full' : 'session-state'}>{state}</span>
+                      <span className={driving || riding ? 'session-state session-state-mine' : full ? 'session-state session-state-full' : 'session-state'}>{state}</span>
                     </button>
                   </li>
                 )

@@ -451,10 +451,9 @@ const en = {
     passengersTitle: 'Passengers in this car',
     openListTitle: 'The driver lets passengers add and remove each other',
     openList: 'Open list',
-    /** A private ride: the tag on it, and what its foot says to someone who is not on the driver's guest list. */
+    /** A private ride's tag: only the driver's guests have it on their board at all. */
     privateRide: 'Private',
-    privateTitle: "Only the driver's guests get in",
-    privateLocked: (driver: string) => `Private ride. ${driver} picks who rides along.`,
+    privateTitle: "Only the driver's guests see this ride",
     nobodyRode: 'Nobody rode along.',
     noSeatsOffered: 'No passenger seats offered.',
     noPassengers: 'No passengers yet.',
@@ -634,9 +633,9 @@ const en = {
     private: 'Private ride',
     privateHint: (guests: number) =>
       guests === 0
-        ? 'Your guest list is empty, so only people you put in yourself ride along.'
-        : `Only the ${enPlural(guests, 'person', 'people')} on your guest list can get in.`,
-    privateHintFor: (driver: string) => `Only people on the guest list of ${driver} can get in.`,
+        ? 'Your guest list is empty, so nobody sees this ride but the people you put in yourself.'
+        : `Only the ${enPlural(guests, 'person', 'people')} on your guest list see it and can get in.`,
+    privateHintFor: (driver: string) => `Only people on the guest list of ${driver} see it and can get in.`,
     car: 'Car',
     companyCar: 'Shared car',
     myOwnCar: 'My own car',
@@ -1238,7 +1237,6 @@ const en = {
     driving: 'Driving',
     youreIn: "You're in",
     full: 'Full',
-    private: 'Private',
     awaiting: 'Awaiting approval',
     needsDriver: 'Needs a driver',
     unconfirmed: 'Not confirmed',
@@ -1381,7 +1379,7 @@ const en = {
   /** Your guest list: who gets into your private rides (components/GuestList.tsx). */
   guests: {
     title: 'Guest list',
-    lead: 'They can get into your private rides.',
+    lead: 'Your private rides are for them: nobody else sees one.',
     empty: 'Nobody yet.',
     add: 'Add a person',
     remove: (name: string) => `Take ${name} off the list`,
@@ -1669,7 +1667,7 @@ const en = {
     entries: {
       privateRide: {
         title: 'Guest list only',
-        body: "Some rides are not for the whole office. Switch **Private ride** on in the ride form (under **Advanced**) and only the people on your **Guest list** get in, plus anyone you put in yourself. The list lives under **You**, holds for every private ride you drive, and takes your friend's mechanic as gladly as a colleague, so long as they have an account. Everyone else still sees the ride on the board, with a small lock where **Get in this car** would be. Velvet rope not included.",
+        body: "Some rides are not for the whole office. Drive your own car, switch **Private ride** on in the ride form (under **Advanced**), and the ride is only for the people on your **Guest list**, plus anyone you put in yourself. Nobody else sees it: not on the board, not through its link. The list lives under **You**, holds for every private ride you drive, and takes your friend's mechanic as gladly as a colleague, so long as they have an account. The shared cars stay everyone's, so they have no such switch. Velvet rope not included.",
       },
       rideName: {
         title: 'Call it something',
@@ -1874,6 +1872,7 @@ const SR_API_ERRORS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^This ride is private: only the driver can add someone who is not on their guest list$/, () => 'Ova vožnja je privatna: nekoga ko nije na listi gostiju može da doda samo vozač'],
   [/^A guest list holds at most (\d+) people$/, (m) => `Na listi gostiju može biti najviše ${m[1]} ljudi`],
   [/^You are always welcome in your own car$/, () => 'U svoj auto ulaziš i bez liste'],
+  [/^A ride in a shared car cannot be private$/, () => 'Vožnja zajedničkim autom ne može biti privatna'],
   [/^Range may not exceed (\d+) days$/, (m) => `Opseg ne može biti duži od ${m[1]} dana`],
   [/^`to` must not be before `from`$/, () => 'Krajnji datum ne može biti pre početnog'],
   [/^(.+) already joined this ride$/, (m) => `${m[1]} već ima mesto u ovoj vožnji`],
@@ -2438,8 +2437,7 @@ const sr: Messages = {
     openListTitle: 'Vozač dozvoljava putnicima da dodaju i uklanjaju jedni druge',
     openList: 'Otvorena lista',
     privateRide: 'Privatna',
-    privateTitle: 'Ulaze samo vozačevi gosti',
-    privateLocked: (driver) => `Privatna vožnja. Putnike bira ${driver}.`,
+    privateTitle: 'Ovu vožnju vide samo vozačevi gosti',
     nobodyRode: 'Niko se nije vozio.',
     noSeatsOffered: 'Nema ponuđenih mesta za putnike.',
     noPassengers: 'Još nema putnika.',
@@ -2610,9 +2608,9 @@ const sr: Messages = {
     private: 'Privatna vožnja',
     privateHint: (guests) =>
       guests === 0
-        ? 'Lista gostiju ti je prazna, pa se voze samo oni koje ti dodaš.'
-        : `Ulaze samo ljudi sa tvoje liste gostiju (${guests}).`,
-    privateHintFor: (driver) => `Ulaze samo ljudi sa liste gostiju koju vodi ${driver}.`,
+        ? 'Lista gostiju ti je prazna, pa vožnju vide samo oni koje ti dodaš u auto.'
+        : `Vožnju vide i u nju ulaze samo ljudi sa tvoje liste gostiju (${guests}).`,
+    privateHintFor: (driver) => `Vožnju vide i u nju ulaze samo ljudi sa liste gostiju koju vodi ${driver}.`,
     car: 'Auto',
     companyCar: 'Zajednički auto',
     myOwnCar: 'Moj auto',
@@ -3200,7 +3198,6 @@ const sr: Messages = {
     driving: 'Voziš',
     youreIn: 'Imaš mesto',
     full: 'Puno',
-    private: 'Privatna',
     awaiting: 'Čeka odobrenje',
     needsDriver: 'Traži se vozač',
     unconfirmed: 'Nije potvrđena',
@@ -3336,7 +3333,7 @@ const sr: Messages = {
 
   guests: {
     title: 'Lista gostiju',
-    lead: 'Oni mogu da uđu u tvoje privatne vožnje.',
+    lead: 'Tvoje privatne vožnje su za njih: niko drugi ih ne vidi.',
     empty: 'Još nikog.',
     add: 'Dodaj osobu',
     remove: (name) => `Skini sa liste: ${name}`,
@@ -3620,7 +3617,7 @@ const sr: Messages = {
     entries: {
       privateRide: {
         title: 'Samo sa spiska',
-        body: 'Nije svaka vožnja za celu firmu. Uključi **Privatna vožnja** u formi za vožnju (pod **Napredno**) i ulaze samo ljudi sa tvoje **liste gostiju**, plus oni koje ti dodaš. Lista je pod **Ti**, važi za svaku tvoju privatnu vožnju, a na nju može i drugarov majstor, samo da ima nalog. Ostali i dalje vide vožnju na tabli, sa malim katancem tamo gde bi bilo **Uđi u ovaj auto**. Crveni tepih nije u ponudi.',
+        body: 'Nije svaka vožnja za celu firmu. Voziš svoj auto? Uključi **Privatna vožnja** u formi za vožnju (pod **Napredno**) i vožnja je samo za ljude sa tvoje **liste gostiju**, plus one koje ti dodaš. Niko drugi je ne vidi, ni na tabli ni preko linka. Lista je pod **Ti**, važi za svaku tvoju privatnu vožnju, a na nju može i drugarov majstor, samo da ima nalog. Zajednički automobili ostaju svačiji, pa tog prekidača kod njih nema. Crveni tepih nije u ponudi.',
       },
       rideName: {
         title: 'Daj joj ime',

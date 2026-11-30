@@ -293,7 +293,7 @@ export function RideForm({ date, userName, cars, existing, template, request = n
   const extras = [
     !existing && repeat && repeatCount > 1 ? t.form.sumRepeat : null,
     name.trim() ? t.form.sumName : null,
-    isPrivate ? t.form.sumPrivate : null,
+    isPrivate && carType === 'own' ? t.form.sumPrivate : null,
     stopCount ? t.form.sumStops(stopCount) : null,
     passengersManage ? t.form.sumManage : null,
     passengersAddStops ? null : t.form.sumNoNewStops,
@@ -369,7 +369,8 @@ export function RideForm({ date, userName, cars, existing, template, request = n
       seats,
       notes,
       name: name.trim(),
-      is_private: isPrivate,
+      // A shared car is everyone's: its ride is never private (the server says the same).
+      is_private: carType === 'own' && isPrivate,
       passengers_manage: passengersManage,
       passengers_add_stops: passengersAddStops,
       coffee_please: coffee,
@@ -480,15 +481,17 @@ export function RideForm({ date, userName, cars, existing, template, request = n
         <div className="field">
           <span className="field-label">{t.form.passengersMay}</span>
           <div className="switch-group">
-            {/* Who gets in at all comes before what they may do once in. */}
-            <label className="switch-row">
-              <span className="switch-row-text">
-                <span className="switch-row-title">{t.form.private}</span>
-                {isPrivate && <span className="switch-row-desc">{ownRide ? t.form.privateHint(guestCount) : t.form.privateHintFor(listDriver)}</span>}
-              </span>
-              <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
-            </label>
-            {isPrivate && ownRide && (
+            {/* Who the ride is for at all comes before what they may do once in. Own cars only. */}
+            {carType === 'own' && (
+              <label className="switch-row">
+                <span className="switch-row-text">
+                  <span className="switch-row-title">{t.form.private}</span>
+                  {isPrivate && <span className="switch-row-desc">{ownRide ? t.form.privateHint(guestCount) : t.form.privateHintFor(listDriver)}</span>}
+                </span>
+                <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
+              </label>
+            )}
+            {carType === 'own' && isPrivate && ownRide && (
               <button type="button" className="switch-row form-guests" onClick={() => setGuestsOpen(true)}>
                 <span className="switch-row-text">
                   <span className="switch-row-title">{t.guests.title}</span>

@@ -192,6 +192,13 @@ def guest_ids(session: Session, owner_id: int | None) -> set[int]:
     return set(session.exec(select(Guest.guest_id).where(Guest.owner_id == owner_id)).all())
 
 
+def host_ids(session: Session, user_id: int | None) -> set[int]:
+    """The accounts whose guest list `user_id` is on: whose private rides they see."""
+    if user_id is None:
+        return set()
+    return set(session.exec(select(Guest.owner_id).where(Guest.guest_id == user_id)).all())
+
+
 def drop_unlisted_waiters(session: Session, ride: Ride) -> bool:
     """A private ride's queue holds only the driver's guests: whoever queued
     before the ride went private, or was taken off the list since, stops

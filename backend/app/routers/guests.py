@@ -1,14 +1,17 @@
-"""`/api/guests`: your guest list, the people who get into your private rides.
+"""`/api/guests`: your guest list, the people your private rides are for.
 
-A private ride (`Ride.is_private`) takes only the people its driver let in
-(`access.may_enter`). Rather than naming them ride by ride, each driver keeps
-one list that holds for every private ride they drive: the colleagues they
-commute with, whoever they would give a lift anyway. It is filled in from the
-people with an account (`GET /api/people`), like putting someone in a car.
+A private ride (`Ride.is_private`, own cars only) is seen and taken only by
+the people its driver let in (`access.may_see`, `access.may_enter`). Rather
+than naming them ride by ride, each driver keeps one list that holds for
+every private ride they drive: the colleagues they commute with, whoever they
+would give a lift anyway. It is filled in from the people with an account
+(`GET /api/people`), like putting someone in a car.
 
-The list is its owner's business: nobody else reads it. What a guest learns is
-only that they are on it (`hosts` in `GET /api/guests`), which is what makes a
-private ride's *Get in* show for them."""
+The list is its owner's business: nobody else reads it, and a guest is not
+told whose lists they are on. What a guest gets is the rides themselves: a
+change to a list tells the owner's other tabs and that guest to fetch their
+board again (`guests.changed`), which is how a private ride turns up on it or
+goes."""
 
 from datetime import date
 from typing import Annotated
@@ -37,9 +40,7 @@ def _read(session: Session, user: User) -> GuestListRead:
         select(User).join(Guest, col(Guest.guest_id) == User.id).where(Guest.owner_id == user.id)
     ).all()
     guests = sorted((GuestRead(id=p.id, display_name=p.display_name) for p in rows if p.id is not None), key=lambda g: g.display_name.casefold())
-    # A host who was switched off drives nothing; their list still stands for when they are back.
-    hosts = session.exec(select(Guest.owner_id).where(Guest.guest_id == user.id)).all()
-    return GuestListRead(guests=guests, hosts=sorted(hosts))
+    return GuestListRead(guests=guests)
 
 
 def forget(session: Session, user_id: int) -> set[int]:
