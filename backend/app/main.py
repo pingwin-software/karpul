@@ -33,6 +33,7 @@ from .routers import (
     cars,
     drivers,
     fleet,
+    guests,
     live,
     notices,
     odometer,
@@ -50,6 +51,7 @@ from .routers import (
     waitlist,
 )
 from .seed import seed_corporate_cars
+from .services import same_ride
 
 # The app's own loggers (karpul.*) at INFO next to uvicorn's: push, reminders,
 # slow and failed requests. uvicorn configures only its own loggers.
@@ -182,6 +184,7 @@ app.include_router(fleet.router)
 app.include_router(rides.router)
 app.include_router(seats.router)
 app.include_router(people.router)
+app.include_router(guests.router)
 app.include_router(proposals.router)
 app.include_router(drivers.router)
 app.include_router(odometer.router)
@@ -224,17 +227,24 @@ class HashedAssets(StaticFiles):
 
 def ride_preview_tags(ride: Ride) -> str:
     """Open Graph tags for a shared ride link, so a chat app shows what the link
-    is before anyone taps it. The values are escaped; the shell is otherwise
-    untouched and the app itself reads the id from the path."""
-    free = max(ride.seats - len(ride.bookings), 0)
-    seats = "1 free seat" if free == 1 else f"{free} free seats"
-    title = f"{ride.driver_name} drives {ride.origin} to {ride.destination}"
-    when = f"{ride.ride_date:%a %d %b} at {ride.departure_time:%H:%M}"
-    description = f"{when}, {ride.car_name}. {seats}." if free else f"{when}, {ride.car_name}. Full."
+    is before anyone taps it: the ride's name when it has one, over who drives
+    where and when. A private ride says only that it is one: the page is open
+    to whoever holds the link, signed in or not. The values are escaped; the
+    shell is otherwise untouched and the app itself reads the id from the path."""
+    if ride.is_private:
+        title, description = "A private ride", "Only the driver's guests can get in."
+    else:
+        free = max(ride.seats - len(ride.bookings), 0)
+        seats = "1 free seat" if free == 1 else f"{free} free seats"
+        way = f"{ride.driver_name} drives {ride.origin} to {ride.destination}"
+        when = f"{ride.ride_date:%a %d %b} at {ride.departure_time:%H:%M}"
+        rest = f"{when}, {ride.car_name}. {seats}." if free else f"{when}, {ride.car_name}. Full."
+        title, description = (ride.name, f"{way}. {rest}") if ride.name else (way, rest)
     tags = [
         f'<meta property="og:title" content="{html.escape(title, quote=True)}">',
         f'<meta property="og:description" content="{html.escape(description, quote=True)}">',
         '<meta property="og:type" content="website">',
+        '<meta property="og:site_name" content="Karpul">',
         f'<meta name="description" content="{html.escape(description, quote=True)}">',
     ]
     return "\n".join(tags)
@@ -245,14 +255,16 @@ def mount_frontend(app: FastAPI, dist: Path, load_ride=None) -> None:
     `/assets`, everything else (the shell, the service worker, the manifest, the
     icons) by its plain name with an SPA fallback. `/ride/{id}` is the shell
     with a preview of that ride in its head (`load_ride` fetches it; None
-    means no preview, which tests use)."""
+    means no preview, which tests use). A link carries the ride's key
+    (`?k=`, services.share_key): one that says another ride had this id gets
+    no preview, rather than the preview of whichever ride has the id now."""
     app.mount("/assets", HashedAssets(directory=dist / "assets"), name="assets")
 
     @app.get("/ride/{ride_id}", include_in_schema=False)
-    def shared_ride(ride_id: int):
+    def shared_ride(ride_id: int, k: str | None = None):
         shell = (dist / "index.html").read_text(encoding="utf-8")
         ride = load_ride(ride_id) if load_ride else None
-        if ride is not None and "</head>" in shell:
+        if ride is not None and same_ride(ride, k) and "</head>" in shell:
             shell = shell.replace("</head>", ride_preview_tags(ride) + "\n</head>", 1)
         return HTMLResponse(shell, headers={"Cache-Control": "no-cache"})
 

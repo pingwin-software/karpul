@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, isNetworkError } from './api'
 import { useLiveBoard, type LiveEvent, type LiveStatus } from './live'
+import { loadGuests } from './guests'
 import { loadNotices } from './notices'
 import { loadPhotos } from './photos'
 import type { CarState, CorporateCar, Ride, RideRequest } from './types'
@@ -221,6 +222,13 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
           break
         case 'notices.changed':
           loadNotices().catch(() => undefined)
+    loadGuests().catch(() => undefined)
+          break
+        case 'guests.changed':
+          // Your own list from another tab, or someone put you on (or took you
+          // off) theirs: their private rides turn up on your board, or go.
+          loadGuests().catch(() => undefined)
+          void load()
           break
         case 'resets.changed':
           // Only admins hear it: a "forgot password" ask came, went or was decided.
@@ -238,6 +246,7 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
     setResetsTick((n) => n + 1)
     loadPhotos().catch(() => undefined)
     loadNotices().catch(() => undefined)
+    loadGuests().catch(() => undefined)
     reloadCarStates().catch(() => undefined)
     return load()
   }, [load, reloadCarStates])
@@ -246,6 +255,7 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
   useEffect(() => {
     loadPhotos().catch(() => undefined)
     loadNotices().catch(() => undefined)
+    loadGuests().catch(() => undefined)
     // Data fetching: the state update happens after the await, not synchronously.
     // oxlint-disable-next-line react/set-state-in-effect
     reloadCarStates().catch(() => undefined)
@@ -263,6 +273,7 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
       void load()
       loadPhotos().catch(() => undefined)
       loadNotices().catch(() => undefined)
+    loadGuests().catch(() => undefined)
     }
     window.addEventListener('focus', onFocus)
     document.addEventListener('visibilitychange', onShow)

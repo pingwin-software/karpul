@@ -25,7 +25,8 @@ export function runs(ride: Ride, me: Me): boolean {
 }
 
 /** Is there a seat in it that `me` could take? A ride from the paper log its
- *  driver has not confirmed takes nobody (backend: seats.join_ride). */
+ *  driver has not confirmed takes nobody (backend: seats.join_ride). A private
+ *  ride needs no rule here: the board only ever holds the ones meant for you. */
 export function hasSeatFor(ride: Ride, me: Me): boolean {
   return ride.free_seats > 0 && (!ride.unconfirmed || runs(ride, me))
 }

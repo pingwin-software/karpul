@@ -35,6 +35,7 @@ import {
   CopyIcon,
   HourglassIcon,
   KebabIcon,
+  LockIcon,
   MapIcon,
   NavigateIcon,
   PencilIcon,
@@ -201,7 +202,9 @@ export function CarDetail({
   // Who may put other people in and take them out: the driver (or an admin)
   // always, the passengers while the driver has switched it on (backend: _may_manage_seats).
   const canManage = !isPast && (runsIt || (ride.passengers_manage && !!myBooking))
-  const canAddOther = canManage && !full
+  // On a private ride the door is the driver's: a passenger with the list in hand does not open it
+  // (the server takes only the driver's guests from them, and the list is not theirs to see).
+  const canAddOther = canManage && !full && (runsIt || !ride.is_private)
   // A full car has a queue: the first seat that frees up goes to the first in line.
   const myEntry = myWaitlistEntry(ride, me)
   const line = placeInLine(ride, me)
@@ -261,7 +264,7 @@ export function CarDetail({
   }
   const getInLabel = switching ? t.detail.switchTo : t.detail.getIn
   const model = carModel(ride.car_name)
-  const tagged = ride.needs_driver || ride.unconfirmed || ride.approval === 'pending' || ride.approval === 'approved' || !!ride.series_id
+  const tagged = ride.is_private || ride.needs_driver || ride.unconfirmed || ride.approval === 'pending' || ride.approval === 'approved' || !!ride.series_id
 
 
   function pickPassenger(person: Person) {
@@ -321,8 +324,20 @@ export function CarDetail({
         </div>
         <div className="ride-head-row">
           <span className="ride-head-time">{fmtTime(ride.departure_time)}</span>
-          {model && <CarArt model={model.key} paint={carPaint(ride.car_name)} width={150} className="ride-head-car" />}
+          {/* Still ahead, the car idles at the kerb; already gone, it drives in and stops. */}
+          {model && (
+            <CarArt
+              key={isPast ? 'arrive' : 'idle'}
+              model={model.key}
+              paint={carPaint(ride.car_name)}
+              width={150}
+              className="ride-head-car"
+              motion={isPast ? 'arrive' : 'idle'}
+              exhaust={!model.electric}
+            />
+          )}
         </div>
+        {ride.name && <span className="ride-head-name">{ride.name}</span>}
         <strong className="ride-head-route">
           {ride.origin}
           <ArrowRightIcon size={18} weight="bold" />
@@ -338,6 +353,11 @@ export function CarDetail({
               <span className="ride-chip">
                 <CheckCircleIcon size={18} weight="bold" />
                 {t.upcoming.youreIn} · {myBooking.pickup || ride.origin}
+              </span>
+            )}
+            {ride.is_private && (
+              <span className="tag tag-icon" title={t.detail.privateTitle}>
+                <LockIcon size={12} strokeWidth={2.25} /> {t.detail.privateRide}
               </span>
             )}
             {ride.needs_driver && <span className="tag tag-amber">{t.detail.needsDriver}</span>}

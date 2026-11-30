@@ -30,7 +30,7 @@ WriteSessionDep = Annotated[Session, Depends(get_write_session)]
 
 def _proposal_or_409(session: Session, creds, ride_id: int) -> tuple[User, Ride, dict]:
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     asked = proposal_of(ride)
     if asked is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "The driver is not asking for a change")
@@ -60,7 +60,7 @@ def suggest_time(ride_id: int, payload: TimeSuggestion, session: WriteSessionDep
     driver (`time_suggested`); once the driver accepts it, it is the driver's
     ask like any other, the suggester counted as agreeing. One ask at a time."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     _answering_passenger(user, ride)
     if ride.proposal:
         raise HTTPException(status.HTTP_409_CONFLICT, "A change is already asked on this ride")
@@ -151,7 +151,7 @@ def withdraw_change(ride_id: int, session: WriteSessionDep, creds: CredsDep):
     """Whoever asked takes it back: the driver (or an admin) their change, a
     passenger their suggestion."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     asked = proposal_of(ride)
     if not may_run(user, ride) and not (asked is not None and asked.get("by_id") == user.id):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can edit this ride")

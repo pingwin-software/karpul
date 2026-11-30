@@ -33,8 +33,8 @@ MESSAGE_PREVIEW = 80
 @router.get("/{ride_id}/messages", response_model=list[MessageRead])
 def list_messages(ride_id: int, session: SessionDep, creds: CredsDep):
     """The ride's thread, oldest first (the latest MESSAGES_SHOWN of it)."""
-    require_user(session, creds)
-    get_ride_or_404(session, ride_id)
+    user = require_user(session, creds)
+    get_ride_or_404(session, ride_id, user)
     latest = session.exec(
         select(RideMessage)
         .where(RideMessage.ride_id == ride_id)
@@ -52,7 +52,7 @@ def post_message(ride_id: int, payload: MessageIn, session: WriteSessionDep, cre
     `message_count`, which is how open threads know to fetch again."""
     user = require_user(session, creds)
     ratelimit.spend("message", user.id)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     message = RideMessage(ride_id=ride.id, author_id=user.id, author_name=user.display_name, body=payload.body)  # type: ignore[arg-type]
     session.add(message)
     session.commit()
@@ -72,7 +72,7 @@ def post_message(ride_id: int, payload: MessageIn, session: WriteSessionDep, cre
 def delete_message(ride_id: int, message_id: int, session: WriteSessionDep, creds: CredsDep):
     """Take a message back; the driver may remove any message on their ride."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     message = session.get(RideMessage, message_id)
     if message is None or message.ride_id != ride.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Message not found")
@@ -95,7 +95,7 @@ def running_late(ride_id: int, payload: LateIn, session: WriteSessionDep, creds:
     times on the ride stay as they are: it is a heads-up, not an edit."""
     user = require_user(session, creds)
     ratelimit.spend("late", user.id)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if not is_driver(user, ride):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver can say the ride is running late")
     if ride.ride_date != date.today():

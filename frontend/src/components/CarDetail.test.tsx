@@ -313,3 +313,35 @@ describe('on the day: at the pickup point, and who did not turn up', () => {
     expect(others.text()).not.toContain(t().noShow)
   })
 })
+
+describe('CarDetail: a private ride', () => {
+  // Ana (account 1) drives; the fixture's two seats are free.
+  const priv = (overrides: Partial<Ride> = {}) => aRide({ is_private: true, name: 'Mechanic run', ...overrides })
+
+  it('goes by its name and wears the lock for everyone', () => {
+    const view = card(priv(), MILA)
+    expect(view.host.querySelector('.ride-head-name')?.textContent).toBe('Mechanic run')
+    expect(view.text()).toContain(t().privateRide)
+  })
+
+  it('offers the seat to whoever has it on their board: only the driver\'s guests are sent it', () => {
+    expect(card(priv(), MILA).button(t().getIn)).not.toBeNull()
+  })
+
+  it('keeps the door with the driver: a passenger with the list in hand adds nobody', () => {
+    const ride = priv({ passengers_manage: true, free_seats: 1, bookings: [{ id: 11, passenger_id: 2, passenger_name: 'Bojan Bojić', pickup: '', created_at: '' }] })
+    expect(card(ride, BOJAN).button(t().addColleague)).toBeNull()
+    expect(card(ride, ANA).button(t().addColleague)).not.toBeNull()
+    expect(card(ride, BOSS).button(t().addColleague)).not.toBeNull()
+  })
+
+  it('idles ahead of the ride and drives in once it is past', () => {
+    const golf = priv({ car_name: 'VW Golf' })
+    expect(card(golf, MILA).host.querySelector('.ride-head-car.car-art-idle.car-art-fuel')).not.toBeNull()
+    expect(card(golf, MILA, { isPast: true }).host.querySelector('.ride-head-car.car-art-arrive')).not.toBeNull()
+    // An electric car hums; nothing comes out of the back.
+    const mazda = card(priv({ car_name: 'Mazda 6e (BG-1)' }), MILA).host
+    expect(mazda.querySelector('.car-art-idle')).not.toBeNull()
+    expect(mazda.querySelector('.car-puff')).toBeNull()
+  })
+})

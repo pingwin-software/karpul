@@ -104,6 +104,8 @@ export const UserIcon = icon('person-outline')
 export const UsersIcon = icon('people-outline')
 export const LogoutIcon = icon('log-out-outline')
 export const KeyIcon = icon('key-outline')
+/** A private ride. */
+export const LockIcon = icon('lock-closed-outline')
 export const SearchIcon = icon('search-outline')
 export const InfoIcon = icon('information-circle-outline')
 export const ShareIcon = icon('share-outline')

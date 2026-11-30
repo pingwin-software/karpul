@@ -127,18 +127,27 @@ export function slotTimes(gap: Gap, at: number | null, axis: Axis): { departure:
   return { departure, ret: Math.max(ret, departure + MIN_GAP) }
 }
 
-/** What a company car's row says about it at a glance, next to its name. */
+/**
+ * What a company car's row says about it at a glance, next to its name. A car
+ * that is out part of the day says that first (`partly`: the rides that hold
+ * it, then every free stretch), so a row never reads "free" over a dial that
+ * shows the car taken.
+ */
 export type RowStatus =
   | { kind: 'freeAllDay' }
   | { kind: 'booked' }
   | { kind: 'freeFrom'; at: number }
   | { kind: 'freeBetween'; from: number; to: number }
+  | { kind: 'partly'; taken: Bar[]; free: Gap[] }
 
 export function rowStatus(row: PlanRow, axis: Axis): RowStatus {
   const gap = row.gaps[0]
   // Today the hours already gone are not free any more, so an empty car is free "from" now.
   if (row.bars.length === 0 && (!row.car || gap?.start === axis.from)) return { kind: 'freeAllDay' }
   if (!gap) return { kind: 'booked' }
+  // A ride waiting for approval holds no slot (the stretch under it is free).
+  const taken = row.bars.filter((b) => b.ride.approval !== 'pending')
+  if (taken.length > 0) return { kind: 'partly', taken, free: row.gaps }
   return gap.end >= axis.to ? { kind: 'freeFrom', at: gap.start } : { kind: 'freeBetween', from: gap.start, to: gap.end }
 }
 

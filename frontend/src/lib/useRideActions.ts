@@ -6,6 +6,7 @@ import { firstName, fmtShortDate, fmtTime } from './dates'
 import { useT } from './i18n'
 import { drives, handsOver, isMyBooking, placeInLine, type Me } from './me'
 import type { Person } from './people'
+import { rideLink } from './share'
 import type { NewStop } from './stops'
 import type { Ride, RideInput } from './types'
 import type { Toast } from './useToast'
@@ -122,9 +123,11 @@ export function useRideActions({ me, rides, withBusy, upsertRide, removeRides, s
 
   /** The system share sheet where there is one, else the link goes to the clipboard. */
   const onShare = async (ride: Ride) => {
-    const url = `${window.location.origin}/ride/${ride.id}`
-    const title = t.share.title(ride.driver_name, ride.origin, ride.destination)
-    const text = t.detail.shareText(ride.driver_name, ride.origin, ride.destination, `${fmtShortDate(ride.ride_date)} ${fmtTime(ride.departure_time)}`)
+    const url = rideLink(ride)
+    const way = t.detail.shareText(ride.driver_name, ride.origin, ride.destination, `${fmtShortDate(ride.ride_date)} ${fmtTime(ride.departure_time)}`)
+    // A named ride goes by its name, as in the link's own preview (backend: ride_preview_tags).
+    const title = ride.name || t.share.title(ride.driver_name, ride.origin, ride.destination)
+    const text = ride.name ? t.share.named(ride.name, way) : way
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share({ title, text, url })

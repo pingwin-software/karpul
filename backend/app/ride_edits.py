@@ -157,11 +157,13 @@ def apply_edit(session: Session, user: User, ride: Ride, sent: dict) -> Applied:
     if pins_moved and on_behalf(user, ride):
         names = {geo.fold(p): p for p in geo.route_places(validated)}
         changes.append(("pins", None, ", ".join(names.get(k, k) for k in pins_moved)))
-    geo.learn(
-        session,
-        geo.route_places(validated),
-        {k: v for k, v in pins_after.items() if pins_before.get(k) != v and k in geo.folded(sent.get("points"))},
-    )
+    # A private ride's places are not suggested to everyone.
+    if not validated.is_private:
+        geo.learn(
+            session,
+            geo.route_places(validated),
+            {k: v for k, v in pins_after.items() if pins_before.get(k) != v and k in geo.folded(sent.get("points"))},
+        )
     # The garage's list is of a plate on a day: a new plate or another day is
     # a new task for the admins, however the old one stood.
     was_task = garage_task(ride)

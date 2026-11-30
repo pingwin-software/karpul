@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session
 
-from ..access import booking_of, get_ride_or_404, is_driver, may_run
+from ..access import booking_of, get_ride_or_404, invited, is_driver, may_run
 from ..auth import CredsDep, require_user
 from ..database import get_session, get_write_session
 from ..events import ride_saved
@@ -28,11 +28,15 @@ def join_waitlist(ride_id: int, payload: WaitlistJoin, session: WriteSessionDep,
     frees up is yours without asking, so it is not something to sign anyone
     else up for."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if is_driver(user, ride):
         raise HTTPException(status.HTTP_409_CONFLICT, "You drive this ride")
     if ride.unconfirmed:
         raise HTTPException(status.HTTP_409_CONFLICT, "The driver has not confirmed this ride yet")
+    # The first seat that frees up is theirs without asking, so a private
+    # ride's queue is its driver's guests only.
+    if ride.is_private and not invited(session, ride, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This ride is private: only people on the driver's guest list can get in")
     if booking_of(ride, user) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "You are already in this car")
     if any(e.user_id == user.id for e in ride.waitlist):
@@ -62,7 +66,7 @@ def join_waitlist(ride_id: int, payload: WaitlistJoin, session: WriteSessionDep,
 def leave_waitlist(ride_id: int, entry_id: int, session: WriteSessionDep, creds: CredsDep):
     """Stop waiting; the driver may also take someone off the queue."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     entry = next((e for e in ride.waitlist if e.id == entry_id), None)
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not on the waiting list")

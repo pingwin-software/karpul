@@ -195,6 +195,17 @@ export function DayPlan({ date, rides, cars, loading, isPast, selectedId, onSele
         return t.plan.freeFrom(fmtTime(fromMinutes(s.at)))
       case 'freeBetween':
         return t.plan.freeBetween(fmtTime(fromMinutes(s.from)), fmtTime(fromMinutes(s.to)))
+      case 'partly': {
+        // Who has it and when comes first; only then when it can still be had.
+        const at = (min: number) => fmtTime(fromMinutes(min))
+        const out = s.taken.map((b) => (b.open ? t.plan.from(at(b.start)) : `${at(b.start)}–${at(b.end)}`)).join(', ')
+        const taken = s.taken.length === 1 ? t.plan.takenBy(out, firstName(s.taken[0].ride.driver_name)) : t.plan.taken(out)
+        const first = s.taken[0].start
+        const free = s.free
+          .map((g) => (g.end >= axis.to ? t.plan.from(at(g.start)) : g.end <= first ? t.plan.until(at(g.end)) : `${at(g.start)}–${at(g.end)}`))
+          .join(', ')
+        return `${taken} · ${t.plan.freeToo(free)}`
+      }
     }
   }
 

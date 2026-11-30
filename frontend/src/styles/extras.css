@@ -2347,6 +2347,79 @@
   96%, 100% { transform: none; }
 }
 
+/* A private ride: the lock snaps shut, the guest gets a tick, the other row fades from the board. */
+.wn-private .wn-here-row {
+  height: 1.9rem;
+}
+.wn-private-tag {
+  gap: 0.35rem;
+  padding: 0.3rem 0.55rem;
+}
+.wn-private-tag .wn-line {
+  width: 2.4rem;
+  background: currentColor;
+  opacity: 0.4;
+}
+.wn-private-shackle {
+  animation: wn-private-lock 5s var(--ease-out) infinite;
+}
+.wn-private-tick {
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  animation: wn-private-in 5s var(--ease-out) infinite;
+}
+.wn-private-other {
+  opacity: 0.12;
+  animation: wn-private-out 5s var(--ease-out) infinite;
+}
+@keyframes wn-private-lock {
+  0%, 12% { transform: translateY(-2.5px); }
+  24%, 100% { transform: none; }
+}
+@keyframes wn-private-in {
+  0%, 34% { opacity: 0; transform: scale(0.4); }
+  46%, 100% { opacity: 1; transform: none; }
+}
+@keyframes wn-private-out {
+  0%, 30% { opacity: 1; }
+  44%, 100% { opacity: 0.12; }
+}
+
+/* A ride's name: it writes itself in where the way used to lead. */
+.wn-name .wn-here-row {
+  align-items: flex-start;
+}
+.wn-name-time {
+  flex: none;
+  width: 2.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.wn-name-text {
+  align-self: flex-start;
+  overflow: hidden;
+  font-size: 0.85rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--green);
+  animation: wn-name-write 5s steps(12, end) infinite;
+}
+.wn-name-way {
+  width: 78%;
+  opacity: 0.6;
+}
+@keyframes wn-name-write {
+  0%, 12% { max-width: 0; }
+  44%, 100% { max-width: 8rem; }
+}
+
 /* Give the car: the two avatars swap rows, the passenger rising to the wheel. */
 .wn-give .wn-here-row {
   height: 2rem;
@@ -2554,4 +2627,106 @@
 @keyframes wn-offline-ride {
   0%, 30% { opacity: 0.25; }
   42%, 100% { opacity: 1; }
+}
+
+/* --- The car on a ride's own screen (components/CarArt.tsx `motion`) -------
+   The drawing's box is 540 units wide, so a px here is a unit of it, about a
+   quarter of a screen px at the size the ride's head draws it. The base
+   styles are the car at rest: reduced motion shows exactly that. */
+.car-art-idle {
+  /* The exhaust drifts out past the box. */
+  overflow: visible;
+}
+/* A ride still ahead: an electric car hums, barely rising and settling. */
+.car-art-idle .car-body {
+  animation: car-hum 2.8s ease-in-out infinite;
+}
+/* One that burns fuel trembles on its wheels and puffs at the back. */
+.car-art-fuel .car-body {
+  animation: car-tremble 0.56s linear infinite;
+}
+.car-puff {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: car-puff 2.1s ease-out infinite;
+}
+.car-puff-1 {
+  animation-delay: 0.7s;
+}
+.car-puff-2 {
+  animation-delay: 1.4s;
+}
+@keyframes car-hum {
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+@keyframes car-tremble {
+  20% {
+    transform: translateY(1.7px);
+  }
+  45% {
+    transform: translateY(0.3px);
+  }
+  70% {
+    transform: translateY(2.1px);
+  }
+}
+@keyframes car-puff {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  18% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(30px, -22px) scale(2.3);
+  }
+}
+/* A ride already gone: the car drives in from behind, brakes (the nose dips)
+   and settles where it stands. Once, as the ride opens. */
+.car-art-arrive .car-move {
+  animation: car-arrive 1.7s cubic-bezier(0.16, 0.72, 0.2, 1) backwards;
+}
+.car-art-arrive .car-wheel {
+  animation: car-roll 1.7s cubic-bezier(0.16, 0.72, 0.2, 1) backwards;
+}
+.car-art-arrive .car-body {
+  transform-origin: 270px 150px;
+  animation: car-brake 1.7s ease-out backwards;
+}
+@keyframes car-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(330px);
+  }
+  22% {
+    opacity: 1;
+  }
+}
+@keyframes car-roll {
+  from {
+    transform: rotate(540deg);
+  }
+}
+@keyframes car-brake {
+  0%,
+  52% {
+    transform: rotate(0deg);
+  }
+  74% {
+    transform: rotate(-1.5deg);
+  }
+  90% {
+    transform: rotate(0.4deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .car-art-idle .car-body,
+  .car-puff {
+    animation: none;
+  }
 }

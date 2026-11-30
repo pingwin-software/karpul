@@ -39,6 +39,8 @@ interface Content {
   /** The first-login tour again (components/Tour.tsx). */
   onTour: () => void
   onMyRides: () => void
+  /** Who gets into your private rides (components/GuestList.tsx). */
+  onGuests: () => void
   onNotifications: () => void
   /** Present while this browser can install the app (lib/install.ts). */
   onInstall?: () => void
@@ -81,7 +83,7 @@ function loadOpen(): Record<GroupKey, boolean> {
  * groups fold and the settings sit in a card at the foot; `flat` (the *You*
  * tab) lays everything out as iOS's grouped lists, each row with its chevron.
  */
-function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces, onRideLog, onAdminLog, onApprovals, approvals, onGarage, garage, onGuide, onHowTo, onSupport, onFeedback, onWhatsNew, onTour, onMyRides, onNotifications, onInstall, onSharedCars, flat = false }: Omit<Content, 'view' | 'onView'> & { flat?: boolean }) {
+function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces, onRideLog, onAdminLog, onApprovals, approvals, onGarage, garage, onGuide, onHowTo, onSupport, onFeedback, onWhatsNew, onTour, onMyRides, onGuests, onNotifications, onInstall, onSharedCars, flat = false }: Omit<Content, 'view' | 'onView'> & { flat?: boolean }) {
   const pick = (fn: () => void) => fn
   const t = useT()
   const [open, setOpen] = useState(loadOpen)
@@ -113,6 +115,11 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
       label: t.sidebar.guide,
       icon: 'plug',
       onSelect: pick(onGuide),
+    },
+    {
+      label: t.guests.title,
+      icon: 'lock',
+      onSelect: pick(onGuests),
     },
   ]
   // When something goes wrong, or there is something to say.

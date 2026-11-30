@@ -98,7 +98,12 @@ drawings are generated, not traced, so they carry no licence; the dimensions are
 Octavia"; seventeen models, the longer number first so 3008 is not read as 308) and what colour it
 speaks of (`carPaint`: colour words in English and Serbian, any ending, from one small palette;
 with none, the model's own paint). **A new car** is an entry in `SPECS` and a pattern in `MODELS`;
-`carShapes.test.ts` checks every drawing stays inside its box. `carPowertrain()` in the same file
+`carShapes.test.ts` checks every drawing stays inside its box. **On a ride's own screen the car moves**
+(`CarArt`'s `motion`, the `.car-*` keyframes in `styles/extras.css`): a ride still ahead has it idling
+(`idle`: the body trembles on its wheels and the exhaust puffs, `.car-art-fuel`; an electric car only hums,
+`model.electric`), a ride already gone has it drive in once, brake with the nose dipping and settle
+(`arrive`, keyed so it plays when a ride turns past). Only a moving car's wheels get spokes. The base styles
+are the car at rest, which reduced motion shows. `carPowertrain()` in the same file
 says whether a name is *electric*, a *hybrid*, *diesel* or *petrol* (explicit words and engine
 badges first, hybrid before electric before diesel before petrol so "plug-in hybrid electric" is a
 hybrid; then models sold only one way) and `PowertrainMark` draws it as a 12px glyph *after the
@@ -198,7 +203,7 @@ stretch of its road in the driver's colour (`avatarTone` in `lib/tone.ts`, the a
 as `.tone-*`; solid green when it is yours), from the driver's avatar at departure to a dot at the
 return, the way `CarDetail` draws a route; no return runs off the right edge, as the server holds the
 car to end of day. Now is an ink rule behind the roads (not red, which is for removal); each pool car
-says when it is next free (`rowStatus`). Each pool car's row is headed by its picture (`CarGlyph`), its name (a button: how the car stands, `SharedCars`), when it is next free and *Book* (the ride form on that car, `onBookCar`; left out on a past day). Switching to it jumps to today; `range` is that one day. A tapped bar
+says when it is next free (`rowStatus`), and one that is out part of the day says that first (`partly`: *Taken 08:00–18:00 (Milan) · free until 08:00, from 18:00*), so a row never reads *Free* beside a dial or a road that shows the car taken. Each pool car's row is headed by its picture (`CarGlyph`), its name (a button: how the car stands, `SharedCars`), when it is next free and *Book* (the ride form on that car, `onBookCar`; left out on a past day). Switching to it jumps to today; `range` is that one day. A tapped bar
 opens the ride (on its own screen on a phone, beside the plan on a wide screen, `.split-day`); a free stretch of a pool car
 (`.plan-free`, never in the past; under a mouse a ring follows the pointer to the half hour, popping in on a spring and shrinking away where it was when the pointer leaves, per road in `pins`, and the clock's ring the same through `useLinger` in `lib/motion.ts`; a company car's hour ticks are elements, `.plan-tick`, and the ones on a free stretch are green-tinted and stand up in a wave from the pointer, `--d` delaying each by its distance) opens `RideForm` with `slot`: that car, departure at the tapped
 half hour, back by the next booking or 17:00. While the board scrolls (a phone, a narrow pane), an

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, col, select
 
 from .. import audit, geo, notices, ratelimit
-from ..access import get_ride_or_404, is_driver, may_manage_seats, may_run, on_behalf
+from ..access import get_ride_or_404, invited, is_driver, may_enter, may_manage_seats, may_run, on_behalf
 from ..auth import CredsDep, require_user
 from ..database import get_session, get_write_session
 from ..events import request_saved, ride_saved
@@ -72,15 +72,18 @@ def join_ride(ride_id: int, payload: BookingCreate, session: WriteSessionDep, cr
     (`passenger_id`, picked from `GET /api/people`; a name is matched to its
     account, and a name with no account is refused). `pickup` is where they get in: the origin by default, or one of
     the stops. A seat also ends the passenger's wait for the other cars that
-    day and answers their request for it.
+    day and answers their request for it. A private ride (`is_private`) takes
+    only the driver's guests, and whoever the driver puts in (`may_enter`).
     """
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if ride.unconfirmed and not may_run(user, ride):
         raise HTTPException(status.HTTP_409_CONFLICT, "The driver has not confirmed this ride yet")
     name = payload.passenger_name
     if payload.passenger_id == user.id or (payload.passenger_id is None and norm_name(name) == user.name_key):
         passenger = user
+        if not may_enter(session, ride, user):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This ride is private: only people on the driver's guest list can get in")
     else:
         if not may_manage_seats(ride, user):
             if ride.passengers_manage:
@@ -98,6 +101,9 @@ def join_ride(ride_id: int, payload: BookingCreate, session: WriteSessionDep, cr
         if found is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Only colleagues with an account can be added")
         passenger = found
+        # A passenger with the list in their hands still adds only the driver's guests.
+        if ride.is_private and not may_run(user, ride) and not invited(session, ride, passenger):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This ride is private: only the driver can add someone who is not on their guest list")
     name = passenger.display_name
     if is_driver(passenger, ride) or norm_name(name) == norm_name(ride.driver_name):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{name} is the driver of this ride")
@@ -138,8 +144,8 @@ def join_ride(ride_id: int, payload: BookingCreate, session: WriteSessionDep, cr
 
 @router.get("/{ride_id}/bookings", response_model=list[BookingRead])
 def list_bookings(ride_id: int, session: SessionDep, creds: CredsDep):
-    require_user(session, creds)
-    return get_ride_or_404(session, ride_id).bookings
+    user = require_user(session, creds)
+    return get_ride_or_404(session, ride_id, user).bookings
 
 
 @router.patch("/{ride_id}/bookings/{booking_id}", response_model=RideRead)
@@ -149,7 +155,7 @@ def move_booking(
     """Change where a passenger gets in. The passenger themself, or whoever may
     manage the seats, can do it."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     booking = next((b for b in ride.bookings if b.id == booking_id), None)
     if booking is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
@@ -184,7 +190,7 @@ def at_pickup(ride_id: int, booking_id: int, session: WriteSessionDep, creds: Cr
     driver is pushed `passenger_here` and the card shows it to the whole car.
     Only the passenger says it, and only for themself."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     booking = _booking_or_404(ride, booking_id)
     if not is_person(user, booking.passenger_id, booking.passenger_name):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the passenger can say they are at the pickup point")
@@ -207,7 +213,7 @@ def at_pickup(ride_id: int, booking_id: int, session: WriteSessionDep, creds: Cr
 def not_at_pickup(ride_id: int, booking_id: int, session: WriteSessionDep, creds: CredsDep):
     """Take "I'm at the pickup point" back (a tap by mistake). Nobody is pushed."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     booking = _booking_or_404(ride, booking_id)
     if not is_person(user, booking.passenger_id, booking.passenger_name):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the passenger can say they are at the pickup point")
@@ -227,7 +233,7 @@ def mark_no_show(ride_id: int, booking_id: int, payload: NoShowIn, session: Writ
     The passenger is told, so a mistake does not stand unnoticed, and the
     trip stops counting in the figures (`services.turned_up`)."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     booking = _booking_or_404(ride, booking_id)
     if not may_run(user, ride):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can say who did not turn up")
@@ -255,7 +261,7 @@ def create_stop(ride_id: int, payload: StopCreate, session: WriteSessionDep, cre
     """The driver (or an admin) puts another pickup point on the route, before
     the origin or after it, without opening the whole edit form."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     if not may_run(user, ride):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can edit this ride")
     before = (ride.stops_before, ride.stops)
@@ -301,7 +307,8 @@ def _pin_new_place(session: Session, ride: Ride, place: str, point: Point | None
     if point is None:
         return
     geo.pin(ride, place, point)
-    geo.learn(session, [place], geo.folded({place: point}))
+    if not ride.is_private:
+        geo.learn(session, [place], geo.folded({place: point}))
 
 
 @router.delete("/{ride_id}/bookings/{booking_id}", response_model=RideRead)
@@ -309,7 +316,7 @@ def leave_ride(ride_id: int, booking_id: int, session: WriteSessionDep, creds: C
     """Take a seat out of the car. The seat goes to the first in the queue,
     if anyone is waiting."""
     user = require_user(session, creds)
-    ride = get_ride_or_404(session, ride_id)
+    ride = get_ride_or_404(session, ride_id, user)
     booking = next((b for b in ride.bookings if b.id == booking_id), None)
     if booking is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")

@@ -6,7 +6,7 @@ from datetime import date, datetime
 from sqlmodel import Session, select
 
 from . import audit, notices
-from .access import driver_unless_actor, is_driver, on_behalf
+from .access import audience, driver_unless_actor, is_driver, on_behalf
 from .events import request_saved, ride_deleted
 from .models import CarType, Ride, RideRequest, User
 from .push import notify
@@ -77,12 +77,12 @@ def remove_rides(
             reopened.append(request)
         if user is not None and on_behalf(user, r):
             audit.record(session, user, action, r.driver_name, ride=r)
-        gone.append((r.id, r.ride_date))
+        gone.append((r.id, r.ride_date, audience(session, r)))
         session.delete(r)
     session.commit()
     notices.published(noticed)  # type: ignore[arg-type]
-    for rid, rdate in gone:
-        ride_deleted(rid, rdate)  # type: ignore[arg-type]
+    for rid, rdate, seen in gone:
+        ride_deleted(rid, rdate, seen)  # type: ignore[arg-type]
     for request in reopened:
         session.refresh(request)
         request_saved(request)

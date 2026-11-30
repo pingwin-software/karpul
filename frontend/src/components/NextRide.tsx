@@ -31,11 +31,12 @@ export function NextRide({ ride, busy, onOpen, onHere }: Props) {
     : `${t.next.drives(firstName(ride.driver_name))} ${t.next.getIn(booking?.pickup || ride.origin)}`
   return (
     <div className="next-ride">
-      <button type="button" className="next-open" aria-label={`${t.next.open}: ${fmtTime(ride.departure_time)}, ${ride.origin}, ${ride.destination}`} onClick={onOpen}>
+      <button type="button" className="next-open" aria-label={`${t.next.open}: ${ride.name ? `${ride.name}, ` : ''}${fmtTime(ride.departure_time)}, ${ride.origin}, ${ride.destination}`} onClick={onOpen}>
         <span className="next-cap">
           {t.next.label} · {fmtDayLabel(ride.ride_date)}
         </span>
         <span className="next-time">{fmtTime(ride.departure_time)}</span>
+        {ride.name && <span className="next-name">{ride.name}</span>}
         <span className="next-route">
           {ride.origin}
           <ArrowRightIcon size={16} weight="bold" />

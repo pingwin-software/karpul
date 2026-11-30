@@ -16,7 +16,8 @@ export const MAX_REPEAT_WEEKS = 26
 /**
  * Two depths of the same form. *Simple* asks only what a ride cannot be made
  * without: who drives, which car, how many seats, when, and where from and to.
- * *Advanced* adds the rest in place (the passenger-list switch under the seats,
+ * *Advanced* adds the rest in place (a name on top, the private switch and the
+ * passenger-list switch under the seats,
  * repeats under the day, the pickup points inside the route, then distance,
  * chip-in and the note), so switching mode never reshuffles the fields you
  * already filled in — it only reveals or hides the ones around them.
@@ -47,6 +48,8 @@ export function isAdvancedRide(seed: Ride | null): boolean {
     seed.distance_km != null ||
     seed.chip_in.trim() !== '' ||
     seed.coffee_please ||
+    seed.name.trim() !== '' ||
+    seed.is_private ||
     seed.notes.trim() !== ''
   )
 }

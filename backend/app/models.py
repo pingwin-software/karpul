@@ -163,6 +163,13 @@ class Ride(SQLModel, table=True):
     return_time: time | None = None
     seats: int = Field(ge=0, le=8)
     notes: str = ""
+    # What the driver calls the ride ("Team offsite", "Airport run"): shown as
+    # its title wherever the ride is, and in the preview of its link. "" for none.
+    name: str = Field(default="", sa_column_kwargs={"server_default": ""})
+    # Driver's choice, own cars only: a private ride takes only the people on
+    # the driver's guest list (`Guest`), and whoever the driver puts in by
+    # hand (access.may_enter). Nobody else sees it at all (access.may_see).
+    is_private: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
     # Driver's choice: may the passengers add and remove each other? Off, only
     # the driver (and each passenger, for themself) touches the seat list.
     passengers_manage: bool = Field(default=False)
@@ -297,6 +304,20 @@ class Booking(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
     ride: Ride = Relationship(back_populates="bookings")
+
+
+class Guest(SQLModel, table=True):
+    """One name on someone's guest list: `guest_id` may get into the private
+    rides `owner_id` drives (`Ride.is_private`, access.may_enter). The list is
+    the driver's own and holds for every private ride of theirs, so it is
+    filled in once (`routers/guests.py`)."""
+
+    __table_args__ = (UniqueConstraint("owner_id", "guest_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    owner_id: int = Field(foreign_key="appuser.id", index=True)
+    guest_id: int = Field(foreign_key="appuser.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class PushSubscription(SQLModel, table=True):

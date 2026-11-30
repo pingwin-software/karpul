@@ -2,7 +2,9 @@
 
 The driver runs their ride, and so does an admin, who schedules the company
 cars for people and fixes what they got wrong (`may_run`). The seat list has
-its own rule (`may_manage_seats`). Each is a plain function on the row and the
+its own rule (`may_manage_seats`), and a private ride its guest list:
+who gets in (`invited`, `may_enter`) and who sees it at all (`may_see`,
+`visible_to`, `audience`). Each is a plain function on the row and the
 account, so the routers (`routers/rides.py`, `routers/odometer.py`,
 `routers/waitlist.py`, `routers/thread.py`) read the same way; the frontend's
 twins are `runs()` in lib/me.ts and `canManage` in CarDetail.tsx.
@@ -11,14 +13,16 @@ twins are `runs()` in lib/me.ts and `canManage` in CarDetail.tsx.
 from fastapi import HTTPException, status
 from sqlmodel import Session
 
-from .admin import is_admin
+from .admin import admin_ids, is_admin
 from .models import Booking, Ride, User
-from .services import is_person
+from .services import guest_ids, host_ids, is_person
 
 
-def get_ride_or_404(session: Session, ride_id: int) -> Ride:
+def get_ride_or_404(session: Session, ride_id: int, user: User | None = None) -> Ride:
+    """The ride, for `user`: a private ride someone may not see (`may_see`)
+    is not there for them, in the same words as one that does not exist."""
     ride = session.get(Ride, ride_id)
-    if ride is None:
+    if ride is None or (user is not None and not may_see(session, ride, user)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ride not found")
     return ride
 
@@ -59,3 +63,50 @@ def may_manage_seats(ride: Ride, user: User) -> bool:
     if may_run(user, ride):
         return True
     return ride.passengers_manage and booking_of(ride, user) is not None
+
+
+def invited(session: Session, ride: Ride, user: User) -> bool:
+    """Whether `user` is on the guest list of whoever drives this ride."""
+    return user.id in guest_ids(session, ride.driver_id)
+
+
+def may_enter(session: Session, ride: Ride, user: User) -> bool:
+    """Who may take a seat in this car themself: anyone, unless the ride is
+    private (`Ride.is_private`); then only the driver's guests, and whoever
+    runs the ride. The driver (or an admin) may still put anyone in by hand:
+    that is the driver letting them in."""
+    return not ride.is_private or may_run(user, ride) or invited(session, ride, user)
+
+
+# --- who sees a private ride ---------------------------------------------------
+# A private ride is not on the board for everyone: only its driver, the
+# driver's guests, whoever is already in the car or in its queue, and the
+# admins (who run every ride) see it. To anyone else it does not exist: not in
+# the list, not by its id, not over the live socket.
+
+
+def in_ride(ride: Ride, user: User) -> bool:
+    """In the car or in its queue."""
+    return booking_of(ride, user) is not None or any(e.user_id == user.id for e in ride.waitlist)
+
+
+def visible_to(ride: Ride, user: User, hosts: set[int]) -> bool:
+    """`may_see` for a whole list: `hosts` is `host_ids` for `user`, asked once."""
+    if not ride.is_private or may_run(user, ride):
+        return True
+    return ride.driver_id in hosts or in_ride(ride, user)
+
+
+def may_see(session: Session, ride: Ride, user: User) -> bool:
+    return not ride.is_private or visible_to(ride, user, host_ids(session, user.id))
+
+
+def audience(session: Session, ride: Ride) -> set[int] | None:
+    """The accounts a ride's news goes to over the socket: None for everyone,
+    else exactly the people `may_see` answers yes to."""
+    if not ride.is_private:
+        return None
+    ids = {ride.driver_id, *admin_ids(session), *guest_ids(session, ride.driver_id)}
+    ids.update(b.passenger_id for b in ride.bookings)
+    ids.update(e.user_id for e in ride.waitlist)
+    return {i for i in ids if i is not None}

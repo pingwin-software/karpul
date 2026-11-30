@@ -113,6 +113,12 @@ export interface Ride {
   return_time: string | null
   seats: number
   notes: string
+  /** What the driver calls the ride ("" for none): its title, and the name of its link. */
+  name: string
+  /** Driver's switch, own cars only: the ride is for the driver's guest list. Nobody else is sent it at all (backend: access.may_see). */
+  is_private: boolean
+  /** What the ride's link carries after `?k=` (backend: services.share_key). */
+  share_key: string
   /** Driver's switch: passengers may add and remove each other. */
   passengers_manage: boolean
   /** Driver's switch: passengers may put new pickup points on the route. */
@@ -353,6 +359,8 @@ export interface RideInput {
   return_time: string | null
   seats: number
   notes: string
+  name?: string
+  is_private?: boolean
   passengers_manage: boolean
   passengers_add_stops: boolean
   coffee_please: boolean
@@ -724,4 +732,9 @@ export interface WaitingResetAsk {
   display_name: string
   code: string
   created_at: string
+}
+
+/** Your guest list (backend: routers/guests.py): who sees and gets into your private rides. */
+export interface GuestList {
+  guests: { id: number; display_name: string }[]
 }

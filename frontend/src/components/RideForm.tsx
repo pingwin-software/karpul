@@ -14,6 +14,8 @@ import { PlaceInput } from './PlaceInput'
 import { Avatar } from './Avatar'
 import { DriverPicker, type Driver } from './DriverPicker'
 import { ChevronRightIcon, HandIcon, PinIcon, PlusIcon, XIcon } from './icons'
+import { GuestList } from './GuestList'
+import { useGuestList } from '../lib/guests'
 import { SegThumb } from './Segmented'
 import { Sheet } from './Sheet'
 import { CarField, ExtrasFields, RepeatField, SeatsField, WayBackField, WhenField } from './RideFormParts'
@@ -98,6 +100,11 @@ export function RideForm({ date, userName, cars, existing, template, request = n
   const offersWayBack = oneWay && !existing && !request
   const [rawSeats, setSeats] = useKept('rideForm.rawSeats', fill?.seats ?? last.seats ?? 3)
   const [notes, setNotes] = useKept('rideForm.notes', fill?.notes ?? '')
+  // A name is this ride's own: an edit and a duplicate keep it, the last ride's does not carry over.
+  const [name, setName] = useKept('rideForm.name', seed?.name ?? '')
+  const [isPrivate, setIsPrivate] = useKept('rideForm.isPrivate', fill?.is_private ?? false)
+  const [guestsOpen, setGuestsOpen] = useState(false)
+  const guestCount = useGuestList().guests.length
   const [passengersManage, setPassengersManage] = useKept('rideForm.passengersManage', fill?.passengers_manage ?? false)
   const [passengersAddStops, setPassengersAddStops] = useKept('rideForm.passengersAddStops', fill?.passengers_add_stops ?? true)
   const [coffee, setCoffee] = useKept('rideForm.coffee', fill?.coffee_please ?? false)
@@ -176,6 +183,7 @@ export function RideForm({ date, userName, cars, existing, template, request = n
     setSeats(r?.seats ?? base.seats ?? 3)
     setNotes(r?.notes ?? '')
     setPassengersManage(r?.passengers_manage ?? false)
+    setIsPrivate(r?.is_private ?? false)
     setPassengersAddStops(r?.passengers_add_stops ?? true)
     setCoffee(r?.coffee_please ?? false)
     setPlate(r ? r.plate : (base.plate ?? ''))
@@ -284,6 +292,8 @@ export function RideForm({ date, userName, cars, existing, template, request = n
   const stopCount = [...stopsBefore, ...stops].filter((s) => s.trim() !== '').length
   const extras = [
     !existing && repeat && repeatCount > 1 ? t.form.sumRepeat : null,
+    name.trim() ? t.form.sumName : null,
+    isPrivate && carType === 'own' ? t.form.sumPrivate : null,
     stopCount ? t.form.sumStops(stopCount) : null,
     passengersManage ? t.form.sumManage : null,
     passengersAddStops ? null : t.form.sumNoNewStops,
@@ -358,6 +368,9 @@ export function RideForm({ date, userName, cars, existing, template, request = n
       return_time: oneWay ? null : ret,
       seats,
       notes,
+      name: name.trim(),
+      // A shared car is everyone's: its ride is never private (the server says the same).
+      is_private: carType === 'own' && isPrivate,
       passengers_manage: passengersManage,
       passengers_add_stops: passengersAddStops,
       coffee_please: coffee,
@@ -450,6 +463,15 @@ export function RideForm({ date, userName, cars, existing, template, request = n
         </div>
       )}
 
+      {advanced && (
+        <label className="field">
+          <span className="field-label">
+            {t.form.name} <span className="muted">{t.form.optional}</span>
+          </span>
+          <input maxLength={60} placeholder={t.form.namePlaceholder} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+      )}
+
       <CarField cars={cars} carType={carType} carId={carId} carName={carName} onPick={pickCar} onCarName={setCarName} />
 
       <SeatsField seats={seats} minSeats={minSeats} maxSeats={maxSeats} onSeats={setSeats} />
@@ -459,6 +481,25 @@ export function RideForm({ date, userName, cars, existing, template, request = n
         <div className="field">
           <span className="field-label">{t.form.passengersMay}</span>
           <div className="switch-group">
+            {/* Who the ride is for at all comes before what they may do once in. Own cars only. */}
+            {carType === 'own' && (
+              <label className="switch-row">
+                <span className="switch-row-text">
+                  <span className="switch-row-title">{t.form.private}</span>
+                  {isPrivate && <span className="switch-row-desc">{ownRide ? t.form.privateHint(guestCount) : t.form.privateHintFor(listDriver)}</span>}
+                </span>
+                <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
+              </label>
+            )}
+            {carType === 'own' && isPrivate && ownRide && (
+              <button type="button" className="switch-row form-guests" onClick={() => setGuestsOpen(true)}>
+                <span className="switch-row-text">
+                  <span className="switch-row-title">{t.guests.title}</span>
+                </span>
+                <span className="form-guests-count">{guestCount}</span>
+                <ChevronRightIcon size={16} />
+              </button>
+            )}
             <label className="switch-row">
               <span className="switch-row-text">
                 <span className="switch-row-title">{t.form.canManage}</span>
@@ -651,6 +692,8 @@ export function RideForm({ date, userName, cars, existing, template, request = n
           <ChevronRightIcon size={16} />
         </button>
       )}
+
+      {guestsOpen && <GuestList stacked onClose={() => setGuestsOpen(false)} />}
 
       {(localError || error) && <p className="error">{localError ?? error}</p>}
       {!localError && error && canAskApproval && !existing && (

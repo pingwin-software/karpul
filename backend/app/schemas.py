@@ -840,6 +840,8 @@ class StopCreate(NewStop):
 # Pickup points on one ride, before the origin and after it together.
 MAX_STOPS = 6
 MAX_REPEAT_WEEKS = 26
+# A ride's name is a title, not a note: one short line.
+MAX_RIDE_NAME = 60
 
 
 def _clean_stops(stops: list[str]) -> list[str]:
@@ -878,6 +880,11 @@ class RideBase(BaseModel):
     return_time: time | None = None
     seats: int = Field(ge=0, le=8)
     notes: str = Field(default="", max_length=500)
+    # What the driver calls the ride; "" for none.
+    name: str = Field(default="", max_length=MAX_RIDE_NAME)
+    # Only the driver's guest list gets in (access.may_enter) or sees it at
+    # all (access.may_see). Own cars only.
+    is_private: bool = False
     passengers_manage: bool = False
     passengers_add_stops: bool = True
     # "I would appreciate a coffee": the driver's hint to the passengers.
@@ -893,7 +900,7 @@ class RideBase(BaseModel):
     # (any spelling of it: services.fold_name). A place without one is fine.
     points: Points = Field(default_factory=dict)
 
-    @field_validator("driver_name", "origin", "destination", "car_name", "notes", "chip_in")
+    @field_validator("driver_name", "origin", "destination", "car_name", "notes", "chip_in", "name")
     @classmethod
     def strip_text(cls, v: str) -> str:
         return " ".join(v.split())
@@ -914,6 +921,9 @@ class RideBase(BaseModel):
             self.plate = ""
         if self.car_type == CarType.corporate and self.corporate_car_id is None:
             raise ValueError("corporate_car_id is required for a corporate car")
+        # A shared car is everyone's: its rides are on the board for all, with a seat for whoever asks.
+        if self.car_type == CarType.corporate and self.is_private:
+            raise ValueError("A ride in a shared car cannot be private")
         if self.car_type == CarType.own:
             self.corporate_car_id = None
             if not self.car_name:
@@ -967,6 +977,8 @@ class RideUpdate(BaseModel):
     return_time: time | None = None
     seats: int | None = Field(default=None, ge=0, le=8)
     notes: str | None = Field(default=None, max_length=500)
+    name: str | None = Field(default=None, max_length=MAX_RIDE_NAME)
+    is_private: bool | None = None
     passengers_manage: bool | None = None
     passengers_add_stops: bool | None = None
     coffee_please: bool | None = None
@@ -1032,6 +1044,12 @@ class RideRead(BaseModel):
     return_time: time | None
     seats: int
     notes: str
+    name: str = ""
+    is_private: bool = False
+    # What the ride's link carries after `?k=` (services.share_key): it tells
+    # this ride from one that had its id before it, and changes with what the
+    # link's preview says, so a chat app never shows an old one.
+    share_key: str = ""
     passengers_manage: bool
     passengers_add_stops: bool = True
     coffee_please: bool = False
@@ -1082,6 +1100,19 @@ class RideRead(BaseModel):
     # *All rides* only: the km between the car's last return and this ride's
     # pickup reading that nobody logged (fleet.odometer_gaps); None elsewhere.
     km_gap: int | None = None
+
+
+class GuestRead(BaseModel):
+    """Someone on a guest list: what the board already shows of a person."""
+
+    id: int
+    display_name: str
+
+
+class GuestListRead(BaseModel):
+    """Your guest list: who sees and gets into your private rides."""
+
+    guests: list[GuestRead]
 
 
 # --- ride requests ------------------------------------------------------------

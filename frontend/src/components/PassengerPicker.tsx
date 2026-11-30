@@ -7,12 +7,15 @@ import { Avatar } from './Avatar'
 import { SearchIcon, XIcon } from './icons'
 
 interface Props {
-  ride: Ride
+  /** The car someone is put in; none when the people are picked for something else (`among`). */
+  ride?: Ride
   busy: boolean
   onPick: (person: Person) => void
   onCancel: () => void
   /** Who may be picked; by default `addable`, the colleagues not in the car yet. */
   candidates?: (people: Person[], ride: Ride, query: string) => Person[]
+  /** Who may be picked when there is no ride to ask (the guest list): wins over `candidates`. */
+  among?: (people: Person[], query: string) => Person[]
   /** The search box's words; by default *Search colleagues*. */
   label?: string
 }
@@ -26,7 +29,7 @@ const SHOWN = 8
  * admin picking a driver for a car whose driver cancelled uses it too, with
  * `drivable` as its `candidates`.
  */
-export function PassengerPicker({ ride, busy, onPick, onCancel, candidates = addable, label }: Props) {
+export function PassengerPicker({ ride, busy, onPick, onCancel, candidates = addable, among, label }: Props) {
   const t = useT()
   const listId = useId()
   const [people, setPeople] = useState<Person[] | null>(null)
@@ -44,7 +47,7 @@ export function PassengerPicker({ ride, busy, onPick, onCancel, candidates = add
     }
   }, [])
 
-  const matches = people ? candidates(people, ride, query) : []
+  const matches = !people ? [] : among ? among(people, query) : ride ? candidates(people, ride, query) : []
   const searchLabel = label ?? t.detail.findColleague
   const shown = matches.slice(0, SHOWN)
 
