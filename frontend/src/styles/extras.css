@@ -81,16 +81,71 @@
   line-height: 1.3;
   overflow-wrap: break-word;
 }
+/* Where they get in: a pin and the words, the pin on the first line when the
+   words take two. */
 .pax-pickup {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.25rem;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 400;
+  line-height: 1.3;
   color: var(--muted);
 }
-.pax-pickup svg {
+.pax-pickup > svg {
+  flex: none;
+  margin-top: 0.15em;
   color: var(--green);
+}
+/* Your own: a pencil after the place, small to the eye and a full target to
+   the finger. */
+.pax-edit {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin-left: 0.35em;
+  padding: 0;
+  vertical-align: -0.25em;
+  border: none;
+  background: none;
+  color: var(--green);
+}
+.pax-edit::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+.pax-edit:disabled {
+  opacity: 0.5;
+}
+/* Your own row: *Leave* said plainly at the end of your name's line, where
+   the driver has the cross on everyone else's, so the place under the name
+   keeps the row's whole width. A long name takes two lines before anything
+   is pushed off. */
+.pax-row-me .pax-name-row {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+.pax-row-me .pax-name-row > .tag {
+  flex: none;
+}
+.pax-leave {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+  padding: 0 0 0 0.4rem;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+.pax-leave::before {
+  content: '';
+  position: absolute;
+  inset: -12px -8px -8px;
+}
+.pax-leave:hover:not(:disabled) {
+  background: none;
 }
 /* On the day: "At the pickup point" under the passenger, the passenger's own
    button to say so, and the driver's "Didn't turn up" once the ride has left. */
@@ -118,7 +173,11 @@
   margin-top: 0.2rem;
 }
 .pax-pickup-pick .control {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pax-pickup-pick > .icon-btn {
+  flex: none;
 }
 .pick-chip {
   position: relative;
@@ -164,12 +223,53 @@
   flex: none;
   color: var(--muted);
 }
-.trip-actions {
+/* What the route lets you do, as rows that end its card: a hairline, the
+   mark, the words, a chevron (the map; for whoever runs the ride, the route
+   on its own screen). */
+.trip-rows {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-self: flex-start;
-  margin: 0.4rem 0 0.5rem 1.7rem;
+  flex-direction: column;
+}
+.driver-card > .trip-rows:last-child {
+  margin-bottom: -0.75rem;
+}
+.driver-card > .trip-rows:not(:last-child) {
+  margin-bottom: -0.5rem;
+}
+.trip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.3rem 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  color: var(--green);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--hover);
+}
+.trip-row > svg {
+  flex: none;
+}
+.trip-row > span {
+  flex: 1;
+  min-width: 0;
+}
+.trip-row-chevron {
+  flex: none;
+  color: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.trip-row:active:not(:disabled) {
+  opacity: 0.6;
+}
+.trip-row:disabled {
+  opacity: 0.5;
 }
 
 /* --- Upcoming: filters, search, sticky day headings ----------------------- */
@@ -1439,54 +1539,31 @@
 .trip-stop {
   grid-template-columns: 14px minmax(0, 1fr) auto auto;
 }
-/* A small button, not a glyph: a tinted tile with a hairline, so it reads as
-   something to tap beside the name rather than a decoration. */
+/* A small round button beside the name, the same on every place (a place
+   with a pin opens on the pin, one without is looked up by its words; the
+   button does not say which). */
 .trip-map {
   grid-column: 4;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  margin: -6px -2px -6px 0;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--text);
-  transition: background var(--hover), color var(--hover), border-color var(--hover);
+  width: 30px;
+  height: 30px;
+  margin: -5px 0;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--green);
+  transition: background var(--hover);
 }
 .trip-map:hover {
-  border-color: var(--green);
-  color: var(--green);
+  background: var(--fill-strong);
 }
 .trip-map:active {
-  background: color-mix(in srgb, var(--text) 8%, var(--surface-2));
+  background: var(--fill-strong);
 }
-.trip-map-pinned {
-  border-color: var(--green-line);
-  background: var(--green-soft);
-  color: var(--green);
-}
-.trip-map-pinned:active {
-  background: color-mix(in srgb, var(--green) 18%, var(--surface));
-}
-/* "Show on map": a whole-width button under the route, in the green tint, so
-   the map is something you see is there rather than a line of link text. */
-.trip-map-open {
-  justify-content: flex-start;
-  margin: 0.25rem 0 0.5rem;
-  border-color: var(--green-line);
-  background: var(--green-soft);
-  color: var(--green);
-  font-weight: 600;
-}
-.trip-map-open:hover:not(:disabled) {
-  border-color: var(--green);
-  background: color-mix(in srgb, var(--green) 16%, var(--surface));
-}
-.trip-map-open:active:not(:disabled) {
-  background: color-mix(in srgb, var(--green) 22%, var(--surface));
-}
-.trip-map-open-chevron {
-  margin-left: auto;
+/* The way home has no button: its note ends where the buttons do. */
+.trip-back .trip-note {
+  grid-column: 3 / -1;
+  justify-self: end;
 }
 .stop-hint {
   display: flex;
@@ -1939,8 +2016,9 @@
 }
 
 /* Who gets in where: the faces of the passengers at each place on the route,
-   overlapping, each cut out of the card by a ring of the surface; yours wears
-   a green ring. The note ("Pickup") sits after them in the same column. */
+   close enough to read as a group and far enough apart that no initials are
+   cut, each set off from the next by a ring of the surface; yours wears a
+   green ring. The note ("Pickup") sits after them in the same column. */
 .trip-aside {
   grid-column: 3;
   display: inline-flex;
@@ -1960,7 +2038,7 @@
   box-shadow: 0 0 0 2px var(--surface);
 }
 .trip-face + .trip-face {
-  margin-left: -6px;
+  margin-left: -2px;
 }
 .trip-face .avatar {
   width: 26px;
@@ -1968,8 +2046,8 @@
   font-size: 0.66rem;
 }
 .trip-face-me {
-  margin-right: 2px;
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--green);
+  margin-right: 3px;
+  box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3.5px var(--green);
 }
 .trip-more {
   width: 26px;

@@ -253,17 +253,29 @@ remembered as `karpul.planShape`; with nothing remembered every screen opens on 
 is what people book from. **A ride.** On a phone a picked ride is a screen of its own in every view: `RidePage`
 (`components/RidePage.tsx`), a fixed full-screen layer over the board (z-index 9: above the tab
 bar, under every sheet's backdrop, so the card's own sheets and App's forms stack over it) with a
-back chevron, and `CarDetail` in a body that scrolls on its own. It is open while `carSel` names a
+back chevron, the day and the time, and at its end the ride's own tools (*Edit* for whoever runs it
+and the ⋯ menu, plain in the tint as a phone's navigation bar has them: `CarDetail` portals them
+there through `RideBarSlot` in `lib/rideBar.ts`, so the head under the bar starts at the time), and
+`CarDetail` in a body that scrolls on its own. It is open while `carSel` names a
 loaded ride (`pageRide` in `App.tsx`, so a reload, a shared `/ride/{id}` link and a just-added
 ride open it too), closes through `useClosing` and `useBackClose` (the phone's back), and the list
 stays mounted underneath, so it comes back where it was scrolled. A wide screen keeps the pane
-beside the list. `CarDetail` reads top to bottom as the decision does: the head (`.ride-head`: the
-day, the time large beside the car's picture, the way, when it returns, and a chip for your place
-in it; *Edit* for whoever runs it and the ⋯ menu, which also holds *Suggest another time*,
-*Share ride*, *Add to calendar*), then what the ride waits on (`.ride-asks`: a change, an
-approval, a driver, the mail to the office, *Running late?*), then **the people** (one `.group`:
-the driver with a call button, the passengers, and a dashed ring for the free seats), then the
-route and its map, the car, the facts, the odometer and the thread. **The one thing your place in
+beside the list, with the day and the tools in the head itself. `CarDetail` reads top to bottom as
+the decision does: the head (`.ride-head`: the time large beside the car's picture, the way, when it
+returns, and one row of capsules of one height, your place in it in the tint (`.ride-chip`) and what
+else is true of it grey (*Private*, *Awaiting approval*); *Edit* for whoever runs it and the ⋯ menu,
+which also holds *Suggest another time*, *Share ride*, *Add to calendar*), then what the ride waits
+on (`.ride-asks`: a change, an approval, a driver, the mail to the office, *Running late?*), then
+**the people** (one `.group`: the driver with a call button, the passengers, and a dashed ring for
+the free seats). Every row is an avatar, a name over where they get in, and one thing at the end:
+the driver's cross on a passenger, and on your own row *Leave* as plain tint text on your name's
+line (`.pax-leave`), so the place under it keeps the row's whole width, with a pencil after the
+place to change it (`.pax-edit`, a 44px target round a 16px mark). Then the route's card
+(`.driver-card`): the places (`TripRoute`), then what the route lets you do as rows that end the
+card, a hairline, a mark, the words and a chevron (`.trip-row`: *Show on map*, *Edit the route* for
+whoever runs it, a shared car's guide), a shared car's strip between them (`DriverCar`: an own car
+is already drawn and named in the head, so it has none), the facts, then the odometer and the
+thread. **The one thing your place in
 the ride lets you do now is pinned to the foot** (`.ride-bar`, sticky in the scrolling pane):
 *Get in this car* / *Switch to this car*, else *Wait for a seat*, else on the day *I'm at the
 pickup point*. It asks where you get in after the tap (`PickupSheet`). *Leave* stays on your own

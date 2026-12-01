@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { firstName, fmtDayDate, fmtDayLabel, fmtTime, shortCarName } from '../lib/dates'
 import { useT } from '../lib/i18n'
 import { drives, inRide, isMyBooking, myBooking as findMyBooking, myWaitlistEntry, placeInLine, runs, useMe } from '../lib/me'
 import { hasPins, routeUrl, stopHint } from '../lib/maps'
 import { useArrivals } from '../lib/motion'
 import { keepsKm } from '../lib/odometer'
+import { RideBarSlot } from '../lib/rideBar'
 import { goesToGarage } from '../lib/offices'
 import { canSayHere, hasLeft, isToday, useClock } from '../lib/pickup'
 import { givable, type Person } from '../lib/people'
@@ -185,6 +187,7 @@ export function CarDetail({
 }: Props) {
   const t = useT()
   const me = useMe()
+  const barSlot = useContext(RideBarSlot)
   const isDriver = drives(ride, me)
   // The driver runs the ride; so may an admin, who schedules the cars (backend: _may_run).
   const runsIt = runs(ride, me)
@@ -304,24 +307,33 @@ export function CarDetail({
         ...mapItems,
       ]
 
+  const tools = (
+    <span className="ride-head-tools">
+      {/* Editing is the thing whoever runs a ride does most: in plain sight, and only here (not again in the menu). */}
+      {runsIt && (
+        <button type="button" className="btn btn-sm driver-edit" disabled={busy} onClick={() => onEdit(ride)}>
+          {t.detail.editShort}
+        </button>
+      )}
+      <Menu trigger={<KebabIcon />} label={t.detail.rideOptions} items={menuItems} />
+    </span>
+  )
+
   return (
     <div className="detail">
       {/* When, the way and the car, large; what the ride is for you under it. */}
       <header className="ride-head">
-        <div className="ride-head-top">
-          <span className="ride-head-day">
-            {fmtDayLabel(ride.ride_date)} <small>{fmtDayDate(ride.ride_date)}</small>
-          </span>
-          <span className="ride-head-tools">
-            {/* Editing is the thing whoever runs a ride does most: in plain sight, and only here (not again in the menu). */}
-            {runsIt && (
-              <button type="button" className="btn btn-sm driver-edit" disabled={busy} onClick={() => onEdit(ride)}>
-                {t.detail.editShort}
-              </button>
-            )}
-            <Menu trigger={<KebabIcon />} label={t.detail.rideOptions} items={menuItems} />
-          </span>
-        </div>
+        {/* On a screen of its own the day and the tools are in the bar above (RidePage). */}
+        {barSlot === undefined ? (
+          <div className="ride-head-top">
+            <span className="ride-head-day">
+              {fmtDayLabel(ride.ride_date)} <small>{fmtDayDate(ride.ride_date)}</small>
+            </span>
+            {tools}
+          </div>
+        ) : (
+          barSlot && createPortal(tools, barSlot)
+        )}
         <div className="ride-head-row">
           <span className="ride-head-time">{fmtTime(ride.departure_time)}</span>
           {/* Still ahead, the car idles at the kerb; already gone, it drives in and stops. */}
@@ -521,15 +533,24 @@ export function CarDetail({
                       <span className="pax-name-row">
                         <span className="pax-name-text">{b.passenger_name}</span>
                         {mine && <span className="tag">{t.detail.you}</span>}
+                        {/* Yours to leave, on your name's own line: the place under it keeps the row's whole width. */}
+                        {mine && !isDriver && !isPast && (
+                          <button type="button" className="link pax-leave" disabled={busy} onClick={() => onLeave(ride, b.id)}>
+                            {t.detail.leave}
+                          </button>
+                        )}
                       </span>
                       {(hasStops || (mine && !isPast)) && (
                         <span className="pax-pickup">
-                          <PinIcon size={12} /> {t.detail.getsInAt(b.pickup || ride.origin)}
-                          {mine && !isPast && !movingPickup && (
-                            <button type="button" className="soft-action soft-action-plain soft-action-xs" disabled={busy} onClick={() => setMovingPickup('pick')}>
-                              {t.common.edit}
-                            </button>
-                          )}
+                          <PinIcon size={12} />
+                          <span>
+                            {t.detail.getsInAt(b.pickup || ride.origin)}
+                            {mine && !isPast && !movingPickup && (
+                              <button type="button" className="pax-edit" aria-label={t.common.edit} title={t.detail.changePickup} disabled={busy} onClick={() => setMovingPickup('pick')}>
+                                <PencilIcon size={14} />
+                              </button>
+                            )}
+                          </span>
                         </span>
                       )}
                       {mine && movingPickup === 'new' && (
@@ -593,16 +614,6 @@ export function CarDetail({
                         <XIcon size={16} />
                       </button>
                     )}
-                    {mine && !isDriver && !isPast && (
-                      <button
-                        type="button"
-                        className="soft-action soft-action-plain pax-leave"
-                        disabled={busy}
-                        onClick={() => onLeave(ride, b.id)}
-                      >
-                        {t.detail.leave}
-                      </button>
-                    )}
                   </div>
                 </li>
               )
@@ -652,23 +663,29 @@ export function CarDetail({
       <article className="card driver-card">
         <TripRoute ride={ride} />
         {mapInline && <RideMap ride={ride} className="ride-map-inline" />}
-        {pinned && !mapInline && (
-          <button type="button" className="btn btn-block trip-map-open" onClick={() => setShowMap(true)}>
-            <MapIcon size={18} />
-            {t.map.showMap}
-            <ChevronRightIcon size={16} className="trip-map-open-chevron" />
-          </button>
+        {/* What the route lets you do, as the rows that end its card: the map, and
+            for whoever runs the ride the whole route on one screen, *Add a pickup
+            point* included. A passenger puts a new place on the route through
+            *Get in* or their pickup's pencil. */}
+        {((pinned && !mapInline) || (runsIt && !isPast)) && (
+          <div className="trip-rows">
+            {pinned && !mapInline && (
+              <button type="button" className="trip-row trip-map-open" onClick={() => setShowMap(true)}>
+                <MapIcon size={18} />
+                <span>{t.map.showMap}</span>
+                <ChevronRightIcon size={16} className="trip-row-chevron" />
+              </button>
+            )}
+            {runsIt && !isPast && (
+              <button type="button" className="trip-row" disabled={busy} onClick={() => setEditingRoute(true)}>
+                <PencilIcon size={18} />
+                <span>{t.detail.editRoute}</span>
+                <ChevronRightIcon size={16} className="trip-row-chevron" />
+              </button>
+            )}
+          </div>
         )}
         {showMap && <RouteMapSheet ride={ride} onClose={() => setShowMap(false)} />}
-        {/* The whole route on one screen, *Add a pickup point* included. A passenger
-            puts a new place on the route through *Get in* or their pickup's *Edit*. */}
-        {runsIt && !isPast && (
-          <span className="trip-actions">
-            <button type="button" className="soft-action" disabled={busy} onClick={() => setEditingRoute(true)}>
-              <PencilIcon size={14} /> {t.detail.editRoute}
-            </button>
-          </span>
-        )}
         {runsIt && !isPast && editingRoute && (
           <RouteEditor
             ride={ride}
@@ -680,7 +697,9 @@ export function CarDetail({
           />
         )}
 
-        <DriverCar ride={ride} carState={carState} onCarState={onCarState} onGuide={onGuide} />
+        {/* A shared car has more to say (how it stands, its guide). An own car is
+            already at the top of the ride, drawn and named. */}
+        {ride.car_type === 'corporate' && <DriverCar ride={ride} carState={carState} onCarState={onCarState} onGuide={onGuide} />}
 
         <RideFacts ride={ride} isDriver={isDriver} showPlate={showPlate} showMail={runsIt} />
       </article>

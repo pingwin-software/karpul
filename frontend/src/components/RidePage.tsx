@@ -1,7 +1,8 @@
-import { useEffect, useId, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { fmtDayDate, fmtDayLabel, fmtTime } from '../lib/dates'
 import { useT } from '../lib/i18n'
 import { useClosing } from '../lib/motion'
+import { RideBarSlot } from '../lib/rideBar'
 import { useBackClose } from '../lib/useBackClose'
 import type { Ride } from '../lib/types'
 import { ArrowLeftIcon } from './icons'
@@ -20,6 +21,9 @@ interface Props {
  * its scroll is kept. One ride is looked at at a time, so the card no longer
  * unfolds inside the list. A wide screen keeps the ride in the pane beside it.
  *
+ * The bar carries the ride's own tools at its end (*Edit*, the menu): the card
+ * puts them there through `RideBarSlot`, so the ride's head starts at the time.
+ *
  * The sheets the card opens (the thread, where you get in, the map) are its
  * children and stack above it; Escape is left to them while one is up.
  */
@@ -28,6 +32,7 @@ export function RidePage({ ride, onClose, children }: Props) {
   const titleId = useId()
   const { closing, requestClose, onAnimationEnd } = useClosing(onClose)
   useBackClose(requestClose)
+  const [tools, setTools] = useState<HTMLElement | null>(null)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -67,9 +72,10 @@ export function RidePage({ ride, onClose, children }: Props) {
             {fmtDayDate(ride.ride_date)} · {fmtTime(ride.departure_time)}
           </small>
         </h2>
+        <span className="ride-page-tools" ref={setTools} />
       </header>
       <div className="ride-page-body" data-scroll-pane="">
-        {children}
+        <RideBarSlot.Provider value={tools}>{children}</RideBarSlot.Provider>
       </div>
     </div>
   )
