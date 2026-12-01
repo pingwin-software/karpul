@@ -1,4 +1,5 @@
 import { firstName, fmtDayLabel, fmtTime } from '../lib/dates'
+import { useTilt } from '../lib/hover'
 import { useT } from '../lib/i18n'
 import { drives, myBooking, useMe } from '../lib/me'
 import { canSayHere, isToday, useClock } from '../lib/pickup'
@@ -17,12 +18,14 @@ interface Props {
  * When, the way, and one line on who drives and where you get in. On the day,
  * from half an hour before it leaves, a passenger gets the one button that
  * matters then: *I'm at the pickup point* (the same call the ride's own screen
- * makes). The rest of the card opens the ride.
+ * makes). The rest of the card opens the ride. Under a mouse the card leans
+ * toward the pointer (`useTilt`).
  */
 export function NextRide({ ride, busy, onOpen, onHere }: Props) {
   const t = useT()
   const me = useMe()
   const now = useClock(isToday(ride))
+  const tilt = useTilt<HTMLDivElement>()
   const driving = drives(ride, me)
   const booking = myBooking(ride, me)
   const sayHere = !driving && booking !== undefined && canSayHere(ride, now) && !booking.here_at && !booking.no_show
@@ -30,7 +33,7 @@ export function NextRide({ ride, busy, onOpen, onHere }: Props) {
     ? `${t.next.youDrive} ${t.next.inCar(ride.bookings.length)}`
     : `${t.next.drives(firstName(ride.driver_name))} ${t.next.getIn(booking?.pickup || ride.origin)}`
   return (
-    <div className="next-ride">
+    <div className="next-ride" ref={tilt}>
       <button type="button" className="next-open" aria-label={`${t.next.open}: ${ride.name ? `${ride.name}, ` : ''}${fmtTime(ride.departure_time)}, ${ride.origin}, ${ride.destination}`} onClick={onOpen}>
         <span className="next-cap">
           {t.next.label} · {fmtDayLabel(ride.ride_date)}

@@ -94,6 +94,13 @@
   /* Hover and press: Fluent's easyEase, fast. */
   --ease-smooth: cubic-bezier(0.33, 0, 0.67, 1);
   --hover: 0.1s var(--ease-smooth);
+  /* What follows the mouse (the list's highlight, a route stretching, the
+     faces): a soft start and a long way to settle, with no overshoot to
+     bounce a line of text. */
+  --ease-glide: cubic-bezier(0.3, 0.1, 0.15, 1);
+  /* The row under a mouse: the highlight's grey, as a solid, so a face's
+     ring can be cut out of it. */
+  --row-hover: color-mix(in srgb, var(--text) 6%, var(--surface));
 
   color-scheme: light;
   font-family: var(--font-sans);

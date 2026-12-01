@@ -146,6 +146,34 @@ and the tab bar's grey pill and the segmented control's thumb move one marker el
 recolouring buttons. Reduced motion collapses every duration, so the exits still fire
 `animationend`.
 
+**Under a mouse** (`lib/hover.ts`, the *Hover* blocks in `styles/themes.css` and
+`styles/plan.css`, all behind `(hover: hover) and (pointer: fine)`; a finger sees none of it, and
+the handlers ignore every pointer but a mouse). A ride answers the pointer, and everything that
+moves does so by transform and opacity on one curve with a soft start and no overshoot
+(`--ease-glide`), so no row is laid out again and no line of text wraps or bounces:
+- **The list's highlight glides.** Each day's list has one marker (`.session-glide`, a grey capsule
+  in `--row-hover`) that `glide()` moves to the row under the pointer (`data-hot`, `--glide-y`,
+  `--glide-h`); it fades in where it is needed, glides between rows and fades where it stands. The
+  open row keeps its green. Nothing runs off `:hover`, so the marker and its row cannot disagree.
+- **The way plays out.** The destination moves over, a dashed road is drawn from the arrow's place
+  and the shared Mazda's outline (a CSS mask) drives it; the arrow never leaves its slot
+  (`.session-way`).
+- **Who is in the car.** The word that trails gives way to the passengers' faces and the free
+  seats as rings (`.session-crew`, `crewDiscs`: at most four discs, people who do not fit as `+n`,
+  free seats that do not fit as one ring with their count). Only rendered for a fine pointer.
+- **Only as far as the row has room.** `fitRow` measures a row just before it turns hot and
+  `rowRoom` decides: the faces show when no text runs under them (`data-peek`), and the route
+  stretches by what is left, 16 to 34px (`data-way`, `--way`), or not at all, in which case the
+  arrow nudges as it used to. A wrapped route and a named ride do not stretch. On a 1280px window
+  a long place name leaves no room, and that row only gets the highlight and the faces.
+- **A ride on the timetable** (`.plan-ride`): the driver's face lifts as before, the bar swells, a
+  light runs it once from the driver to the return (`plan-run`) and the return's dot rings as the
+  light lands (`plan-ring`).
+- **Your next ride leans** (`tilt()` on `.next-ride`): up to 3 and 4 degrees toward the pointer,
+  a soft light under it and the time a few pixels above the rest. The card is moved a part of the
+  way to the pointer every frame (`--tx`, `--ty`, `--gx`, `--gy`, `--lit`), so it never snaps, and
+  at rest it carries no transform. Reduced motion gets no tilt.
+
 **Theme.** Light, dark or the system's choice: `lib/theme.ts` is an external store like the
 locale, remembered as `karpul.theme`, and puts the choice on the root as `data-theme` and what is
 on screen as `data-resolved` (and the browser chrome's colour, `LIGHT_BAR` / `DARK_BAR`, the
