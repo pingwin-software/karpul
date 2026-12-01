@@ -498,23 +498,212 @@
 }
 
 /* --- Hover ---------------------------------------------------------------------
-   Under a mouse, the things you can open rise a little and their shadow
-   deepens; the press sets them back down. Touch never sees any of it: a
-   phone's hover sticks after the tap. */
-@media (hover: hover) and (pointer: fine) {.session:hover:not(.session-open) {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-hover);
+   What a ride answers a mouse with (lib/hover.ts sets the attributes and the
+   custom properties; nothing here runs off `:hover`, so the highlight and the
+   row it is on can never disagree). Everything moves by transform and
+   opacity on one curve with no overshoot: no row is laid out again, no line
+   wraps. Touch never sees any of it: a phone's hover sticks after the tap. */
+@media (hover: hover) and (pointer: fine) {
+  /* One highlight for the list: it glides from row to row, and fades where
+     it stands when the pointer leaves. The open row keeps its own green. */
+  .session-list {
+    position: relative;
+    isolation: isolate;
+  }
+  .session {
+    z-index: 1;
+    transition: background var(--hover), transform 0.12s var(--ease-smooth);
   }
   .session:active {
-    transform: translateY(0) scale(0.99);
+    transform: scale(0.99);
     transition-duration: 0.08s;
   }
-  .session-arrow {
-    transition: transform var(--hover), color var(--hover);
+  .session-list > .session-glide {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    top: 4px;
+    left: 6px;
+    right: 6px;
+    height: calc(var(--glide-h, 60px) - 8px);
+    border-radius: 16px;
+    background: var(--row-hover);
+    opacity: 0;
+    transform: translateY(var(--glide-y, 0px));
+    transition: transform 0.36s var(--ease-glide), height 0.36s var(--ease-glide), opacity 0.22s var(--ease-smooth);
+    pointer-events: none;
   }
-  .session:hover .session-arrow {
+  .session-list > .session-glide[data-on] {
+    opacity: 1;
+  }
+  .session-list:has(.session-open[data-hot]) > .session-glide {
+    opacity: 0;
+  }
+  /* The hairlines beside the highlight step aside. */
+  .session::before {
+    transition: opacity 0.2s var(--ease-smooth);
+  }
+  .session[data-hot]::before,
+  .session-item:has(.session[data-hot]) + .session-item .session::before {
+    opacity: 0;
+  }
+
+  /* The way plays out: where the row has room (`data-way`, `--way`), the
+     destination moves over, a road is drawn from the arrow's place and a car
+     drives it. With no room the arrow nudges, as it always did. */
+  .session-arrow {
+    transition: transform 0.3s var(--ease-glide), opacity 0.2s var(--ease-smooth), color 0.2s var(--ease-smooth);
+  }
+  .session-to {
+    transition: transform 0.46s var(--ease-glide), color 0.3s var(--ease-smooth);
+  }
+  .session-way::before,
+  .session-way::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .session-way::before {
+    bottom: 1px;
+    width: calc(100% + 0.3rem + var(--way, 0px));
+    height: 1.5px;
+    border-radius: 1px;
+    background: repeating-linear-gradient(90deg, var(--green) 0 4px, transparent 4px 8px);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s var(--ease-smooth), opacity 0.2s var(--ease-smooth);
+  }
+  /* The shared Mazda's outline (lib/carShapes.ts), facing the way it drives.
+     It backs out with the destination as it fades, so the two never cross. */
+  .session-way::after {
+    --way-car: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 493 150'%3E%3Cdefs%3E%3Cmask id='a'%3E%3Cpath fill='%23fff' d='M0 0h493v150H0z'/%3E%3Ccircle cx='109' cy='114' r='46'/%3E%3Ccircle cx='398.5' cy='114' r='46'/%3E%3C/mask%3E%3C/defs%3E%3Cpath mask='url(%23a)' d='M488.5 126.6 493 106.1 490 85.1 473 74.6 360 48.6 280 5.1 228 0 143 9.1 68 34.1 23 44.6 4.5 48.1 1 67.1 3 102.1 7.5 123.6 9 131H487Z'/%3E%3Ccircle cx='109' cy='114' r='33'/%3E%3Ccircle cx='398.5' cy='114' r='33'/%3E%3C/svg%3E");
+    bottom: 2.5px;
+    width: 23px;
+    height: 7px;
+    background: var(--green);
+    -webkit-mask: var(--way-car) center / 100% 100% no-repeat;
+    mask: var(--way-car) center / 100% 100% no-repeat;
+    transition: opacity 0.18s var(--ease-smooth), transform 0.46s var(--ease-glide);
+  }
+  .session[data-hot] .session-arrow {
     transform: translateX(2px);
     color: var(--green);
+  }
+  .session[data-hot][data-way] .session-arrow {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  .session[data-hot][data-way] .session-to {
+    transform: translateX(var(--way));
+    color: var(--green);
+    transition-delay: 0s, 0.14s;
+  }
+  .session[data-hot][data-way] .session-way::before {
+    opacity: 0.5;
+    transform: scaleX(1);
+    transition: transform 0.46s var(--ease-glide), opacity 0.2s var(--ease-smooth);
+  }
+  .session[data-hot][data-way] .session-way::after {
+    opacity: 1;
+    transform: translateX(calc(var(--way) - 5px));
+    transition: opacity 0.2s var(--ease-smooth) 0.04s, transform 0.68s var(--ease-glide) 0.04s;
+  }
+
+  /* Who is in the car: where they fit (`data-peek`), the word that trails
+     gives way to the passengers' faces, one after another from the right,
+     and the free seats as rings. */
+  .session-crew {
+    display: flex;
+    position: absolute;
+    top: 50%;
+    right: 0;
+    translate: 0 -50%;
+    pointer-events: none;
+  }
+  .session .session-crew > * {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-left: -3px;
+    border-radius: 50%;
+    font-size: 0.5rem;
+    box-shadow: 0 0 0 1.5px var(--row-hover);
+    opacity: 0;
+    transform: translateX(10px);
+    transition: opacity 0.16s var(--ease-smooth), transform 0.16s var(--ease-smooth);
+  }
+  .session .session-crew > :first-child {
+    margin-left: 0;
+  }
+  .session-crew > :nth-last-child(2) {
+    --i: 1;
+  }
+  .session-crew > :nth-last-child(3) {
+    --i: 2;
+  }
+  .session-crew > :nth-last-child(4) {
+    --i: 3;
+  }
+  .session-crew-free,
+  .session-crew-more {
+    display: grid;
+    place-items: center;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--muted);
+  }
+  .session-crew-free {
+    background: var(--row-hover);
+    border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent);
+  }
+  .session-crew-more {
+    background: var(--surface-2);
+  }
+  .session-open .session-crew > * {
+    box-shadow: 0 0 0 1.5px var(--green-soft);
+  }
+  .session-open .session-crew-free {
+    background: var(--green-soft);
+  }
+  .session-state {
+    transition: opacity 0.2s var(--ease-smooth), transform 0.3s var(--ease-glide);
+  }
+  .session[data-hot][data-peek] .session-state {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  .session[data-hot][data-peek] .session-crew > * {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.24s var(--ease-smooth) calc(var(--i, 0) * 35ms + 60ms), transform 0.42s var(--ease-glide) calc(var(--i, 0) * 35ms + 60ms);
+  }
+
+  /* Your next ride leans under the pointer, with a light where the pointer
+     is and the time a little above the rest (`useTilt`: the card is moved
+     toward the pointer a part of the way every frame, so nothing here has a
+     transition to snap). At rest it carries no transform at all. */
+  .next-ride[data-tilt] {
+    transform: perspective(900px) rotateX(calc(var(--ty, 0) * -3deg)) rotateY(calc(var(--tx, 0) * 4deg)) scale(calc(1 + var(--lit, 0) * 0.012));
+    box-shadow: calc(var(--tx, 0) * -10px) calc(var(--lit, 0) * 18px) calc(var(--lit, 0) * 36px) -14px rgb(9 92 58 / calc(var(--lit, 0) * 0.55));
+    will-change: transform;
+  }
+  .next-ride[data-tilt]::after {
+    content: '';
+    position: absolute;
+    top: -220px;
+    left: -220px;
+    width: 440px;
+    height: 440px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.2), transparent);
+    opacity: var(--lit, 0);
+    transform: translate(var(--gx, 0px), var(--gy, 0px));
+    pointer-events: none;
+  }
+  .next-ride[data-tilt] .next-time {
+    transform: translate(calc(var(--tx, 0) * 4px), calc(var(--ty, 0) * 3px));
   }
   .menu-item {
     transition: background var(--hover), padding var(--hover);

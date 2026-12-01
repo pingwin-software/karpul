@@ -1,9 +1,13 @@
+import type { ReactNode } from 'react'
 import { fmtDayDate, fmtDayLabel, fmtTime, shortCarName } from '../lib/dates'
+import { crewDiscs, fitRow, useGlide } from '../lib/hover'
 import { useKept } from '../lib/keep'
 import { useT } from '../lib/i18n'
 import { drives, hasSeatFor, seatedIn, useMe } from '../lib/me'
 import { nextRide } from '../lib/nextRide'
 import type { Ride, RideRequest } from '../lib/types'
+import { useCoarsePointer } from '../lib/useCoarsePointer'
+import { Avatar } from './Avatar'
 import { ArrowRightIcon, CheckIcon, FilterIcon, LockIcon, SearchIcon, XIcon } from './icons'
 import { Menu } from './Menu'
 import { NextRide } from './NextRide'
@@ -35,6 +39,21 @@ interface Props {
 }
 
 /**
+ * A day's rides. Under a mouse one highlight glides from row to row
+ * (`.session-glide`, `useGlide`), and the row it lands on is measured first
+ * (`fitRow`), so its route stretches and its passengers show only as far as
+ * the row has room for.
+ */
+function RideRows({ children }: { children: ReactNode }) {
+  return (
+    <ul className="group session-list" ref={useGlide<HTMLUListElement>('.session', '.session-glide', fitRow)}>
+      {children}
+      <li className="session-glide" role="presentation" aria-hidden="true" />
+    </ul>
+  )
+}
+
+/**
  * The rides ahead as one quiet list: your next ride as a card on top, then a
  * group per day with a row per ride (when, the way, who drives, and how it
  * stands for you), then who is still looking for a ride that day. Everything
@@ -44,6 +63,8 @@ interface Props {
 export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, openId, onOpen, opensPage = false }: Props) {
   const t = useT()
   const me = useMe()
+  // Who is in each car, for the row under a mouse; a finger never asks.
+  const peeks = !useCoarsePointer()
   // Filters live here: they are a way of looking at the list, not board state.
   const [filter, setFilter] = useKept<Filter>('upcoming.filter', 'all')
   const [query, setQuery] = useKept('upcoming.query', '')
@@ -126,7 +147,7 @@ export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, o
             <span className="section-count">{fmtDayDate(day.date)}</span>
           </h3>
           {day.rides.length > 0 && (
-            <ul className="group session-list">
+            <RideRows>
               {day.rides.map((r) => {
                 const open = r.id === openId
                 const driving = drives(r, me)
@@ -145,6 +166,7 @@ export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, o
                         : null
                 const state = driving ? t.upcoming.driving : riding ? t.upcoming.youreIn : full ? t.upcoming.full : t.upcoming.seats(r.free_seats)
                 const who = driving ? t.upcoming.you : r.driver_name
+                const crew = peeks ? crewDiscs(r.bookings.map((b) => b.passenger_name), r.free_seats) : null
                 const cls = ['group-row', 'session', open && 'session-open', (driving || riding) && 'session-mine'].filter(Boolean).join(' ')
                 return (
                   <li key={r.id} className="session-item">
@@ -164,9 +186,11 @@ export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, o
                           <strong className="session-route session-name">{r.name}</strong>
                         ) : (
                           <strong className="session-route">
-                            {r.origin}
-                            <ArrowRightIcon size={14} className="session-arrow" />
-                            {r.destination}
+                            <span className="session-from">{r.origin}</span>
+                            <span className="session-way">
+                              <ArrowRightIcon size={14} className="session-arrow" />
+                            </span>
+                            <span className="session-to">{r.destination}</span>
                           </strong>
                         )}
                         <small>
@@ -175,12 +199,26 @@ export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, o
                         </small>
                         {flag && <small className="session-flag">{flag}</small>}
                       </span>
-                      <span className={driving || riding ? 'session-state session-state-mine' : full ? 'session-state session-state-full' : 'session-state'}>{state}</span>
+                      <span className="session-trail">
+                        <span className={driving || riding ? 'session-state session-state-mine' : full ? 'session-state session-state-full' : 'session-state'}>{state}</span>
+                        {crew && crew.faces.length + crew.rings + crew.ringCount > 0 && (
+                          <span className="session-crew" aria-hidden="true">
+                            {crew.faces.map((name, i) => (
+                              <Avatar key={i} name={name} size="sm" />
+                            ))}
+                            {crew.more > 0 && <span className="session-crew-more">+{crew.more}</span>}
+                            {Array.from({ length: crew.rings }, (_, i) => (
+                              <span key={`free-${i}`} className="session-crew-free" />
+                            ))}
+                            {crew.ringCount > 0 && <span className="session-crew-free">{crew.ringCount}</span>}
+                          </span>
+                        )}
+                      </span>
                     </button>
                   </li>
                 )
               })}
-            </ul>
+            </RideRows>
           )}
           <RequestList requests={day.asks} isPast={false} busy={busy} onOffer={onOffer} onWithdraw={onWithdraw} />
         </div>

@@ -102,6 +102,7 @@ button.group-row:active {
    One card in the tint on top of the list: white ink on Karpul's green, the
    time large. The same greens in light and dark, so the ink always carries. */
 .next-ride {
+  position: relative;
   display: flex;
   flex-direction: column;
   border-radius: 26px;

@@ -35,6 +35,13 @@
   flex-wrap: wrap;
   gap: 0 0.3rem;
 }
+/* The arrow's slot. Under a mouse it is where the road starts (the *Hover*
+   block in themes.css); the arrow never leaves it. */
+.session-way {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
 .session-arrow {
   flex: none;
   color: var(--muted);
@@ -51,6 +58,17 @@
 /* What needs someone: a driver, an approval, an answer. */
 .session-flag {
   color: #a15c00;
+}
+/* What trails: how the ride stands for you, and under a mouse who is in it. */
+.session-trail {
+  position: relative;
+  flex: none;
+  display: grid;
+  justify-items: end;
+}
+.session-crew,
+.session-list > .session-glide {
+  display: none;
 }
 .session-state {
   flex: none;

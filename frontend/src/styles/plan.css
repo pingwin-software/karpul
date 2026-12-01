@@ -506,8 +506,70 @@
     transform: translateY(-3px) scale(1.14);
     box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--tone), 0 8px 16px -4px rgba(16, 24, 40, 0.35);
   }
+  /* Drive the stretch: the bar swells, a light runs it once from the driver
+     to the return, and the return's dot rings as the light lands. */
+  .plan-ride-line {
+    overflow: hidden;
+    transition: box-shadow var(--hover), top 0.3s var(--ease-glide), height 0.3s var(--ease-glide), border-radius 0.3s var(--ease-glide);
+  }
+  .plan-ride-line::after {
+    transition: top 0.3s var(--ease-glide);
+  }
+  .plan-ride-line::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--tone) 32%, transparent) 50%, transparent 70%);
+    transform: translateX(-101%);
+    pointer-events: none;
+  }
+  .plan-ride-mine .plan-ride-line::before {
+    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--surface) 45%, transparent) 50%, transparent 70%);
+  }
+  .plan-ride::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    right: 4px;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--tone);
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .plan-ride-open::after {
+    display: none;
+  }
   .plan-ride:hover .plan-ride-line {
+    top: 4px;
+    height: 26px;
+    border-radius: 13px;
     box-shadow: inset 0 0 0 1.5px var(--tone);
+  }
+  .plan-ride:hover .plan-ride-line::after {
+    top: 8px;
+  }
+  .plan-ride:hover .plan-ride-line::before {
+    animation: plan-run 0.9s var(--ease-smooth) 0.05s;
+  }
+  .plan-ride:hover::after {
+    animation: plan-ring 0.7s var(--ease-out) 0.55s;
+  }
+}
+@keyframes plan-run {
+  to {
+    transform: translateX(101%);
+  }
+}
+@keyframes plan-ring {
+  from {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
   }
 }
 /* No hover under a finger: the bookable stretches show faintly, dashed. */
