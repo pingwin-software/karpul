@@ -324,7 +324,3 @@ button.group-row:active {
   color: var(--green);
 }
 
-/* On its own screen the ride's day is already in the bar above it. */
-.ride-page .ride-head-day {
-  visibility: hidden;
-}

@@ -114,6 +114,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
 }
 .ride-page-title {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -126,6 +127,24 @@
   font-size: 0.8rem;
   font-weight: 400;
   color: var(--muted);
+}
+/* The ride's own tools, at the end of the bar as a phone's navigation bar
+   has them: plain, in the tint, no grey behind them. */
+.ride-page-tools {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+.ride-page-tools .ride-head-tools {
+  margin-right: 0;
+}
+.ride-page-tools .icon-btn,
+.ride-page-tools .driver-edit {
+  background: none;
+}
+.ride-page-tools .driver-edit {
+  padding-inline: 0.6rem;
+  font-size: 1rem;
 }
 .ride-page-body {
   flex: 1;

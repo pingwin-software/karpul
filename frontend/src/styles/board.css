@@ -236,17 +236,23 @@
   gap: 0.4rem;
   margin-top: 0.6rem;
 }
+/* What the ride is for you, and what else is true of it, as one row of
+   capsules of one height: yours in the tint, the rest grey. */
+.ride-chip,
+.ride-head-tags .tag {
+  gap: 0.3rem;
+  min-height: 30px;
+  padding: 0 0.75rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
 .ride-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  min-height: 34px;
-  padding: 0 0.9rem 0 0.6rem;
+  padding-left: 0.5rem;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--green) 14%, transparent);
   color: var(--green);
-  font-size: 0.92rem;
-  font-weight: 600;
 }
 /* What the ride waits on (a change, an approval, a driver), between the head and the people. */
 .ride-asks {
@@ -492,8 +498,12 @@
   font-weight: 500;
   letter-spacing: 0;
 }
+/* A tag at the end of a heading keeps its own voice: the heading's capitals
+   are for the heading. */
 .section-tag {
   margin-left: auto;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .section-meta {
   margin-left: auto;

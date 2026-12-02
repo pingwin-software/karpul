@@ -544,13 +544,6 @@
     background: color-mix(in srgb, var(--text) 5%, transparent);
   }
 }
-/* The guide's name can wrap next to the car's picture on a phone, so its pill
-   is a rounded box rather than a capsule. */
-.driver-car-guide {
-  align-self: flex-start;
-  margin-top: 0.45rem;
-  border-radius: 17px;
-}
 
 /* --- How to use Karpul (components/HowTo.tsx) ---------------------------- */
 /* Topics as Fluent accordion rows (the drawer's chevron well). The sheet has a
