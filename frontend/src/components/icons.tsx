@@ -143,5 +143,8 @@ export const ApprovalIcon = icon('clipboard-outline')
 export const AdminLogIcon = icon('shield-outline')
 export const ShieldIcon = icon('shield-checkmark-outline')
 export const WrenchIcon = icon('build-outline')
+/** Show what was typed in a password field, and hide it again. */
+export const EyeIcon = icon('eye-outline')
+export const EyeOffIcon = icon('eye-off-outline')
 /** The bell with something waiting: a dot in the accent's place, top right. */
 export const BellDotIcon = icon('notifications-outline', <circle cx="392" cy="112" r="64" />)

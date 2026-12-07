@@ -9,6 +9,7 @@ import { forgetPushHere } from '../lib/push'
 import type { ProfilePatch } from '../lib/types'
 import { Avatar } from './Avatar'
 import { Passkeys } from './Passkeys'
+import { PasswordField } from './PasswordField'
 import { PhotoCropper } from './PhotoCropper'
 import { Sheet } from './Sheet'
 
@@ -231,26 +232,13 @@ export function AccountSheet({ user, onRenamed, onSaved, onNotice, onClose }: Pr
 
       <h3 className="account-section">{t.account.passwordSection}</h3>
       <div className="grid-2">
-        <label className="field">
-          <span className="field-label">{t.account.currentPassword}</span>
-          <input
-            type="password"
-            autoComplete="current-password"
-            maxLength={200}
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span className="field-label">{t.account.newPassword}</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            maxLength={200}
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-          />
-        </label>
+        <PasswordField
+          label={t.account.currentPassword}
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={setCurrentPassword}
+        />
+        <PasswordField label={t.account.newPassword} autoComplete="new-password" value={newPassword} onChange={setNewPassword} />
       </div>
       <p className="hint">{t.account.passwordHint}</p>
 
