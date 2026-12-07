@@ -7,6 +7,7 @@ import { passkeyProblem, passkeysSupported, signInWithPasskey } from '../lib/pas
 import { clearResetAsk, loadResetAsk, saveResetAsk, type StoredResetAsk } from '../lib/resetAsk'
 import { LanguageSwitch } from './LanguageSwitch'
 import { Logo } from './Logo'
+import { PasswordField } from './PasswordField'
 import { SegThumb } from './Segmented'
 
 type Mode = 'in' | 'up'
@@ -193,16 +194,12 @@ function SignInForm({ login, setLogin, onForgot }: { login: string; setLogin: (v
               </>
             )}
 
-            <label className="field">
-              <span className="field-label">{t.auth.password}</span>
-              <input
-                type="password"
-                autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
-                maxLength={200}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
+            <PasswordField
+              label={t.auth.password}
+              autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+              value={password}
+              onChange={setPassword}
+            />
             {mode === 'up' && <p className="hint">{t.auth.passwordHint}</p>}
           </div>
 
@@ -459,17 +456,7 @@ function ResetCard({ token, onDone }: { token: string; onDone: () => void }) {
         {who && who !== 'dead' && (
           <form className="auth-form" onSubmit={submit}>
             <p className="hint">{t.reset.greeting(who.display_name)}</p>
-            <label className="field">
-              <span className="field-label">{t.reset.newPassword}</span>
-              <input
-                type="password"
-                autoFocus
-                autoComplete="new-password"
-                maxLength={200}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
+            <PasswordField label={t.reset.newPassword} autoFocus autoComplete="new-password" value={password} onChange={setPassword} />
             <p className="hint">{t.auth.passwordHint}</p>
             {error && <p className="error">{error}</p>}
             <button type="submit" className="btn btn-primary btn-block" disabled={busy || password.length === 0}>

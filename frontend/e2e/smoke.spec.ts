@@ -28,7 +28,7 @@ async function register(browser: Browser, who: ReturnType<typeof person>, option
   await page.getByLabel('First name').fill(who.first)
   await page.getByLabel('Surname').fill(who.last)
   await page.getByLabel('Username').fill(who.username)
-  await page.getByLabel('Password').fill('a-long-enough-password')
+  await page.getByLabel('Password', { exact: true }).fill('a-long-enough-password')
   await page.getByRole('button', { name: 'Create account' }).click()
   // The board replaces the door.
   await expect(page.getByRole('radiogroup', { name: 'View' })).toBeVisible()

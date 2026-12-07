@@ -9,7 +9,7 @@ const NAMES = [
   'add', 'arrow-forward', 'bar-chart-outline', 'battery-charging-outline', 'bug-outline', 'build-outline',
   'business-outline', 'cafe-outline', 'calendar-outline', 'call-outline', 'car-sport-outline', 'cash-outline',
   'chatbubble-outline', 'checkmark', 'checkmark-circle-outline', 'chevron-back', 'chevron-down', 'chevron-forward',
-  'chevron-up', 'clipboard-outline', 'close', 'copy-outline', 'download-outline', 'ellipsis-horizontal', 'flame',
+  'chevron-up', 'clipboard-outline', 'close', 'copy-outline', 'download-outline', 'ellipsis-horizontal', 'eye-off-outline', 'eye-outline', 'flame',
   'flash', 'funnel-outline', 'grid-outline', 'hand-left-outline', 'help-buoy-outline', 'hourglass-outline',
   'information-circle-outline', 'key-outline', 'leaf', 'list-outline', 'locate-outline', 'location-outline',
   'lock-closed-outline',

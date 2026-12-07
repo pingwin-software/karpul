@@ -112,6 +112,39 @@ input[type='checkbox'] {
 .input-icon > input {
   padding-left: 2.3rem;
 }
+/* A password with an eye at its end (components/PasswordField.tsx). */
+.password-box {
+  position: relative;
+  display: block;
+}
+.password-box > input {
+  padding-right: 2.9rem;
+}
+/* Edge draws an eye of its own in a password box: one is enough. */
+.password-box > input::-ms-reveal {
+  display: none;
+}
+.password-eye {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  transition: color var(--hover);
+}
+.password-eye:hover,
+.password-eye[aria-pressed='true'] {
+  color: var(--text);
+}
+.password-eye:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -3px;
+}
 /* Every boolean in the ride form is a switch: a track that fills green and a
    knob that slides across it. The checkbox itself is still there, only drawn
    differently, so the label, the keyboard and the form all keep working. */

@@ -28,6 +28,12 @@ for everyone but the driver. **Karpul keeps no email**: the office mail writes a
 start without it (and its unique index) and VACUUMs, so the addresses leave the file too. An app from
 before still sending `email` is ignored, not refused.
 
+**A password is typed once, with an eye.** Every password box (sign-in, register, the reset card, *Your account*)
+is `components/PasswordField.tsx`: an eye at its end shows what was typed and hides it again, instead of a second
+"repeat it" field. It starts hidden on every mount, the tap leaves the focus in the box (a phone keeps its keyboard
+up), and the label is tied to the input by id so the eye's name (*Show password*) stays out of the field's; the
+end-to-end tests therefore fill `getByLabel('Password', { exact: true })`. Test: `PasswordField.test.tsx`.
+
 **Passkeys** (`app/passkeys.py`, table `Passkey`, `lib/passkeys.ts`, `components/Passkeys.tsx`). Signing in with the
 device's fingerprint, face or screen lock instead of the password, for an app with no email to send a reset to; the
 password keeps working beside it. WebAuthn done on the `cryptography` package with no WebAuthn library, for the reason
