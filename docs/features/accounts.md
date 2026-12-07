@@ -28,11 +28,14 @@ for everyone but the driver. **Karpul keeps no email**: the office mail writes a
 start without it (and its unique index) and VACUUMs, so the addresses leave the file too. An app from
 before still sending `email` is ignored, not refused.
 
-**A password is typed once, with an eye.** Every password box (sign-in, register, the reset card, *Your account*)
-is `components/PasswordField.tsx`: an eye at its end shows what was typed and hides it again, instead of a second
-"repeat it" field. It starts hidden on every mount, the tap leaves the focus in the box (a phone keeps its keyboard
-up), and the label is tied to the input by id so the eye's name (*Show password*) stays out of the field's; the
-end-to-end tests therefore fill `getByLabel('Password', { exact: true })`. Test: `PasswordField.test.tsx`.
+**A new password is typed twice, with an eye.** Registering and the reset card ask for the password a second time
+(*Repeat password*); two that differ stop in the browser with *The two passwords are not the same.* and nothing is
+sent (the server takes one `password`, as before). Every password box (those, sign-in, *Your account*) is
+`components/PasswordField.tsx`: an eye at its end shows what was typed and hides it again. It starts hidden on every
+mount, the tap leaves the focus in the box (a phone keeps its keyboard up), and the label is tied to the input by id
+so the eye's name (*Show password*) stays out of the field's; the end-to-end tests therefore fill
+`getByLabel('Password', { exact: true })`. Tests: `PasswordField.test.tsx`, and the mismatch in `e2e/smoke.spec.ts`'s
+`register`.
 
 **Passkeys** (`app/passkeys.py`, table `Passkey`, `lib/passkeys.ts`, `components/Passkeys.tsx`). Signing in with the
 device's fingerprint, face or screen lock instead of the password, for an app with no email to send a reset to; the

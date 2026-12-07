@@ -49,24 +49,36 @@ function SignInForm({ login, setLogin, onForgot }: { login: string; setLogin: (v
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [password, setPassword] = useState('')
+  /** Registering only: the password a second time, so a slip is caught before it is the password. */
+  const [repeat, setRepeat] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const dir = useSlideDir(mode, (m) => MODES.indexOf(m as Mode))
+  /** A password being retyped takes the last complaint (the two differing) off the screen. */
+  const typed = (set: (v: string) => void) => (v: string) => {
+    set(v)
+    setError(null)
+  }
 
   const ready =
     mode === 'in'
       ? login.trim().length > 0 && password.length > 0
-      : [username, firstName, lastName].every((v) => v.trim().length > 0) && password.length > 0
+      : [username, firstName, lastName].every((v) => v.trim().length > 0) && password.length > 0 && repeat.length > 0
 
   function pick(next: Mode) {
     if (next === mode) return
     setMode(next)
+    setRepeat('')
     setError(null)
   }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!ready || busy) return
+    if (mode === 'up' && repeat !== password) {
+      setError(messages().auth.passwordMismatch)
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -198,9 +210,14 @@ function SignInForm({ login, setLogin, onForgot }: { login: string; setLogin: (v
               label={t.auth.password}
               autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
               value={password}
-              onChange={setPassword}
+              onChange={typed(setPassword)}
             />
-            {mode === 'up' && <p className="hint">{t.auth.passwordHint}</p>}
+            {mode === 'up' && (
+              <>
+                <p className="hint">{t.auth.passwordHint}</p>
+                <PasswordField label={t.auth.repeatPassword} autoComplete="new-password" value={repeat} onChange={typed(setRepeat)} />
+              </>
+            )}
           </div>
 
           {error && <p className="error">{error}</p>}
@@ -413,8 +430,15 @@ function ResetCard({ token, onDone }: { token: string; onDone: () => void }) {
   const t = useT()
   const [who, setWho] = useState<{ display_name: string } | null | 'dead'>(null)
   const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const ready = password.length > 0 && repeat.length > 0
+  /** A password being retyped takes the last complaint (the two differing) off the screen. */
+  const typed = (set: (v: string) => void) => (v: string) => {
+    set(v)
+    setError(null)
+  }
 
   useEffect(() => {
     let live = true
@@ -429,7 +453,11 @@ function ResetCard({ token, onDone }: { token: string; onDone: () => void }) {
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (busy || password.length === 0) return
+    if (busy || !ready) return
+    if (repeat !== password) {
+      setError(messages().auth.passwordMismatch)
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -456,10 +484,11 @@ function ResetCard({ token, onDone }: { token: string; onDone: () => void }) {
         {who && who !== 'dead' && (
           <form className="auth-form" onSubmit={submit}>
             <p className="hint">{t.reset.greeting(who.display_name)}</p>
-            <PasswordField label={t.reset.newPassword} autoFocus autoComplete="new-password" value={password} onChange={setPassword} />
+            <PasswordField label={t.reset.newPassword} autoFocus autoComplete="new-password" value={password} onChange={typed(setPassword)} />
             <p className="hint">{t.auth.passwordHint}</p>
+            <PasswordField label={t.auth.repeatPassword} autoComplete="new-password" value={repeat} onChange={typed(setRepeat)} />
             {error && <p className="error">{error}</p>}
-            <button type="submit" className="btn btn-primary btn-block" disabled={busy || password.length === 0}>
+            <button type="submit" className="btn btn-primary btn-block" disabled={busy || !ready}>
               {busy ? t.auth.working : t.reset.submit}
             </button>
           </form>

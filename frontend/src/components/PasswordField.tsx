@@ -12,8 +12,9 @@ interface Props {
 
 /**
  * A password with an eye at its end. Typed blind, a slip of the thumb on a
- * phone is a password nobody knows, so the eye shows what was typed instead of
- * asking for it twice. It starts hidden every time the field is mounted.
+ * phone is a password nobody knows, so the eye shows what was typed (a new
+ * password is also asked for twice, in AuthGate). It starts hidden every time
+ * the field is mounted.
  *
  * The label is tied to the input by id rather than wrapped round it, so the
  * eye's own name stays out of the field's.

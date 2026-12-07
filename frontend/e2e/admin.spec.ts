@@ -31,6 +31,7 @@ async function register(browser: Browser, who: Who, options: object): Promise<Pa
   await page.getByLabel('Surname').fill(who.last)
   await page.getByLabel('Username').fill(who.username)
   await page.getByLabel('Password', { exact: true }).fill('a-long-enough-password')
+  await page.getByLabel('Repeat password').fill('a-long-enough-password')
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByRole('radiogroup', { name: 'View' })).toBeVisible()
   // A new account gets the first-login tour, an overlay over the board.

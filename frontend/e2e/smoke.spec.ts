@@ -29,6 +29,11 @@ async function register(browser: Browser, who: ReturnType<typeof person>, option
   await page.getByLabel('Surname').fill(who.last)
   await page.getByLabel('Username').fill(who.username)
   await page.getByLabel('Password', { exact: true }).fill('a-long-enough-password')
+  // The password is asked for twice: a slip in the second stops at the door.
+  await page.getByLabel('Repeat password').fill('a-long-enough-pasword')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByText('The two passwords are not the same.')).toBeVisible()
+  await page.getByLabel('Repeat password').fill('a-long-enough-password')
   await page.getByRole('button', { name: 'Create account' }).click()
   // The board replaces the door.
   await expect(page.getByRole('radiogroup', { name: 'View' })).toBeVisible()
