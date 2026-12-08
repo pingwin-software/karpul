@@ -30,6 +30,7 @@ from .reminders import reminder_loop
 from .routers import (
     admin,
     auth,
+    buses,
     cars,
     drivers,
     fleet,
@@ -198,6 +199,7 @@ app.include_router(push.router)
 app.include_router(stats.router)
 app.include_router(requests.router)
 app.include_router(photos.router)
+app.include_router(buses.router)
 
 
 @app.get("/api/health", tags=["meta"])

@@ -15,13 +15,23 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session, col, delete, select
 
-from .. import audit, fleet
+from .. import audit, buses, fleet
 from ..access import audience
 from ..admin import admin_by_config, admin_ids, configured_admins, is_admin, require_admin
 from ..auth import CredsDep, issue_reset, reset_ask_expired
 from ..database import get_session, get_write_session
 from ..driverless import deadline_of
-from ..events import disconnect, guests_changed, photos_changed, request_deleted, request_saved, resets_changed, ride_deleted, ride_saved
+from ..events import (
+    buses_changed,
+    disconnect,
+    guests_changed,
+    photos_changed,
+    request_deleted,
+    request_saved,
+    resets_changed,
+    ride_deleted,
+    ride_saved,
+)
 from ..models import (
     AdminAction,
     AuthSession,
@@ -292,6 +302,8 @@ def delete_user(user_id: int, session: WriteSessionDep, creds: CredsDep):
     session.exec(delete(ResetRequest).where(col(ResetRequest.user_id) == user.id))
     # Off every guest list, and its own list with it (an id may be handed on).
     hosts = guests.forget(session, user.id)
+    # Its seats on the bus, so the provider's head count is right.
+    rode_bus = buses.forget_rider(session, user.id)  # type: ignore[arg-type]
     had_photo = session.get(ProfilePhoto, user.id) is not None
     session.exec(delete(ProfilePhoto).where(col(ProfilePhoto.user_id) == user.id))
     audit.record(session, admin, "account_deleted", user.display_name)
@@ -302,6 +314,8 @@ def delete_user(user_id: int, session: WriteSessionDep, creds: CredsDep):
     guests_changed(hosts)
     if had_photo:
         photos_changed()
+    if rode_bus:
+        buses_changed()
     _publish(session, fallout)
 
 

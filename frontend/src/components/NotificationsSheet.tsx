@@ -4,7 +4,7 @@ import { messages, useT } from '../lib/i18n'
 import { checkDevice, usePush, type DeviceCheck } from '../lib/push'
 import { setUpdateNotices, useUpdateNotices } from '../lib/pwa'
 import { PUSH_CATEGORIES, REMIND_CHOICES, type PushCategory, type PushPreferences, type PushTestResult, type RemindBefore } from '../lib/types'
-import { ApprovalIcon, BellIcon, BoltIcon, CarIcon, ClockIcon, HandIcon, MessageIcon, RouteIcon, UsersIcon } from './icons'
+import { ApprovalIcon, BellIcon, BoltIcon, BusIcon, CarIcon, ClockIcon, HandIcon, MessageIcon, RouteIcon, UsersIcon } from './icons'
 import { SegThumb } from './Segmented'
 import { Sheet } from './Sheet'
 
@@ -22,6 +22,7 @@ const KIND_LOOK: Record<PushCategory, { icon: ReactNode }> = {
   reminders: { icon: <ClockIcon size={18} /> },
   messages: { icon: <MessageIcon size={18} /> },
   requests: { icon: <HandIcon size={18} /> },
+  bus: { icon: <BusIcon size={18} /> },
   approvals: { icon: <ApprovalIcon size={18} /> },
   cars: { icon: <CarIcon size={18} /> },
 }

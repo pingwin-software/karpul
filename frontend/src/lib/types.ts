@@ -477,9 +477,9 @@ export interface UsageRide {
 }
 
 /** What a person can switch off, kind by kind (backend: CATEGORIES in app/push.py). */
-export type PushCategory = 'seats' | 'changes' | 'reminders' | 'messages' | 'requests' | 'approvals' | 'cars'
+export type PushCategory = 'seats' | 'changes' | 'reminders' | 'messages' | 'requests' | 'approvals' | 'cars' | 'bus'
 
-export const PUSH_CATEGORIES: PushCategory[] = ['seats', 'changes', 'reminders', 'messages', 'requests', 'approvals', 'cars']
+export const PUSH_CATEGORIES: PushCategory[] = ['seats', 'changes', 'reminders', 'messages', 'requests', 'bus', 'approvals', 'cars']
 
 /** How long before departure the reminder comes (backend: reminders.LEAD_CHOICES). */
 export type RemindBefore = 15 | 30 | 60
@@ -737,4 +737,112 @@ export interface WaitingResetAsk {
 /** Your guest list (backend: routers/guests.py): who sees and gets into your private rides. */
 export interface GuestList {
   guests: { id: number; display_name: string }[]
+}
+
+// --- the bus (backend: app/buses.py, routers/buses.py) ---
+
+/** One scheduled departure of a bus; the way back is a line of its own. */
+export interface BusLine {
+  id: number
+  provider_id: number
+  /** The company that runs it, and its dispatcher's number. */
+  provider: string
+  provider_phone: string | null
+  /** What people call it; empty, it goes by its way. */
+  name: string
+  origin: string
+  destination: string
+  stops: string[]
+  departure_time: string
+  arrival_time: string | null
+  /** The ISO weekdays it runs on, as digits: "12345" is Monday to Friday. */
+  days: string
+  seats: number
+  note: string
+  active: boolean
+}
+
+export interface BusLineInput {
+  provider_id: number
+  name: string
+  origin: string
+  destination: string
+  stops: string[]
+  departure_time: string
+  arrival_time: string | null
+  days: string
+  seats: number
+  note: string
+  active: boolean
+}
+
+export interface BusRider {
+  id: number
+  name: string
+}
+
+/** Who has a seat on one line on one day; a day nobody took is not listed. */
+export interface BusDay {
+  line_id: number
+  date: string
+  riders: BusRider[]
+}
+
+export type BusKind = 'info' | 'delay' | 'cancelled'
+
+/** Word from the provider, about one line or all of its lines, one day or in general. */
+export interface BusAnnouncement {
+  id: number
+  provider_id: number
+  provider: string
+  line_id: number | null
+  day: string | null
+  kind: BusKind
+  delay_minutes: number | null
+  body: string
+  /** Who said it: the provider, or an admin on its behalf (`by_provider` false). */
+  author: string
+  by_provider: boolean
+  /** Shown through this day. */
+  until: string
+  created_at: string
+}
+
+export interface BusAnnouncementInput {
+  line_id: number | null
+  day: string | null
+  kind: BusKind
+  delay_minutes: number | null
+  body: string
+}
+
+/** GET /api/buses */
+export interface BusBoard {
+  lines: BusLine[]
+  days: BusDay[]
+  announcements: BusAnnouncement[]
+}
+
+export interface BusProvider {
+  id: number
+  name: string
+  phone: string | null
+  /** Whether its link is live; the link itself is shown once, when it is made. */
+  has_link: boolean
+  link_issued_at: string | null
+}
+
+/** GET /api/buses/admin: every provider, and every line, retired ones too. */
+export interface BusAdminDesk {
+  providers: BusProvider[]
+  lines: BusLine[]
+}
+
+/** GET /api/buses/provider: what the provider's own link shows. */
+export interface BusProviderDesk {
+  provider: string
+  lines: BusLine[]
+  /** How many are coming, never who. */
+  counts: { line_id: number; date: string; taken: number }[]
+  announcements: BusAnnouncement[]
 }

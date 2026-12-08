@@ -5,10 +5,11 @@ import { useKept } from '../lib/keep'
 import { useT } from '../lib/i18n'
 import { drives, hasSeatFor, seatedIn, useMe } from '../lib/me'
 import { nextRide } from '../lib/nextRide'
+import type { BusTrip } from '../lib/buses'
 import type { Ride, RideRequest } from '../lib/types'
 import { useCoarsePointer } from '../lib/useCoarsePointer'
 import { Avatar } from './Avatar'
-import { ArrowRightIcon, CheckIcon, FilterIcon, LockIcon, SearchIcon, XIcon } from './icons'
+import { ArrowRightIcon, BusIcon, CheckIcon, FilterIcon, LockIcon, SearchIcon, XIcon } from './icons'
 import { Menu } from './Menu'
 import { NextRide } from './NextRide'
 import { RequestList } from './RequestList'
@@ -16,6 +17,12 @@ import { allStops } from '../lib/stops'
 
 type Filter = 'all' | 'free' | 'mine' | 'joined'
 const FILTERS: Filter[] = ['all', 'free', 'mine', 'joined']
+
+/** A day's rides and your bus seats as one list, by when they leave. */
+function byTime(rides: Ride[], seats: BusTrip[]): (Ride | BusTrip)[] {
+  const when = (x: Ride | BusTrip) => ('line' in x ? x.line.departure_time : x.departure_time)
+  return [...rides, ...seats].sort((a, b) => when(a).localeCompare(when(b)))
+}
 
 function fold(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -26,6 +33,10 @@ interface Props {
   rides: Ride[]
   /** The open requests in the same days, in board order. */
   requests: RideRequest[]
+  /** The bus seats you hold from today on (lib/buses.ts), in the same order. */
+  bus?: BusTrip[]
+  /** A bus row opens the bus on its day. */
+  onBus?: (isoDate: string) => void
   busy: boolean
   onOffer: (request: RideRequest) => void
   onWithdraw: (request: RideRequest) => void
@@ -60,7 +71,7 @@ function RideRows({ children }: { children: ReactNode }) {
  * else about a ride is on its own screen: tapping a row opens it, on a screen
  * of its own on a phone and beside the list on a wide screen.
  */
-export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, openId, onOpen, opensPage = false }: Props) {
+export function Upcoming({ rides, requests, bus = [], onBus, busy, onOffer, onWithdraw, onHere, openId, onOpen, opensPage = false }: Props) {
   const t = useT()
   const me = useMe()
   // Who is in each car, for the row under a mouse; a finger never asks.
@@ -81,16 +92,58 @@ export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, o
   const asks =
     filter === 'all' ? requests.filter((r) => !q || fold(`${r.origin} ${r.destination} ${r.name} ${r.note}`).includes(q)) : []
   const filtered = filter !== 'all' || q !== ''
-  const byDay = new Map<string, { rides: Ride[]; asks: RideRequest[] }>()
+  // A seat on the bus is a ride you are in: it shows under "All" and "Joined".
+  const seats =
+    filter === 'all' || filter === 'joined'
+      ? bus.filter((b) => !q || fold(`${b.line.name} ${b.line.origin} ${b.line.destination} ${b.line.provider} ${b.line.stops.join(' ')}`).includes(q))
+      : []
+  const byDay = new Map<string, { rides: Ride[]; asks: RideRequest[]; seats: BusTrip[] }>()
   const day = (date: string) => {
     let d = byDay.get(date)
-    if (!d) byDay.set(date, (d = { rides: [], asks: [] }))
+    if (!d) byDay.set(date, (d = { rides: [], asks: [], seats: [] }))
     return d
   }
   for (const r of shown) day(r.ride_date).rides.push(r)
+  for (const b of seats) day(b.date).seats.push(b)
   for (const r of asks) day(r.request_date).asks.push(r)
   const days = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, d]) => ({ date, ...d }))
   const next = filtered ? null : nextRide(rides, me)
+
+  /** A seat of yours on the bus, as a row among the day's rides: it opens the bus on that day. */
+  const busRow = (b: BusTrip) => {
+    const time = fmtTime(b.line.departure_time)
+    const flag = b.cancelled ? t.bus.cancelled : b.delay > 0 ? t.bus.late(b.delay) : null
+    return (
+      <li key={`bus-${b.line.id}`} className="session-item">
+        <button
+          type="button"
+          className="group-row session session-mine session-bus"
+          aria-label={`${t.bus.row(time, b.line.origin, b.line.destination, b.line.provider)}, ${flag ?? t.upcoming.youreIn}`}
+          aria-haspopup="dialog"
+          onClick={() => onBus?.(b.date)}
+        >
+          <span className="session-time when-value">{time}</span>
+          <span className="group-text">
+            <strong className="session-route">
+              <span className="session-from">{b.line.origin}</span>
+              <span className="session-way">
+                <ArrowRightIcon size={14} className="session-arrow" />
+              </span>
+              <span className="session-to">{b.line.destination}</span>
+            </strong>
+            <small>
+              <BusIcon size={12} className="session-lock" />
+              {t.bus.seat(b.line.provider)}
+            </small>
+            {flag && <small className="session-flag">{flag}</small>}
+          </span>
+          <span className="session-trail">
+            <span className={b.cancelled ? 'session-state session-state-full' : 'session-state session-state-mine'}>{b.cancelled ? t.bus.cancelled : t.upcoming.youreIn}</span>
+          </span>
+        </button>
+      </li>
+    )
+  }
 
   return (
     <section className="upcoming" aria-label={t.upcoming.label}>
@@ -146,9 +199,11 @@ export function Upcoming({ rides, requests, busy, onOffer, onWithdraw, onHere, o
             <span className="upcoming-day-name">{fmtDayLabel(day.date)}</span>
             <span className="section-count">{fmtDayDate(day.date)}</span>
           </h3>
-          {day.rides.length > 0 && (
+          {day.rides.length + day.seats.length > 0 && (
             <RideRows>
-              {day.rides.map((r) => {
+              {byTime(day.rides, day.seats).map((row) => {
+                if ('line' in row) return busRow(row)
+                const r = row
                 const open = r.id === openId
                 const driving = drives(r, me)
                 const riding = seatedIn(r, me)

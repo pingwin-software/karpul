@@ -9,7 +9,7 @@ import type { DemoKey } from '../lib/whatsNew'
 export function WhatsNewArt({ demo }: { demo: DemoKey }) {
   return (
     <div className={`wn-art wn-${demo}`} aria-hidden="true">
-      {demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
+      {demo === 'bus' ? <BusDemo /> : demo === 'busAdmin' ? <BusAdminDemo /> : demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
     </div>
   )
 }
@@ -189,6 +189,58 @@ function ImHereDemo() {
       <div className="wn-here-btn">
         <span className="wn-here-pin" />
         <span className="wn-line" />
+      </div>
+    </div>
+  )
+}
+
+/** A departure: the button is pressed, *You're in* takes its place, and the provider's "15 min late" drops in under it. */
+function BusDemo() {
+  return (
+    <div className="wn-card wn-busdemo">
+      <div className="wn-here-row">
+        <span className="wn-bus-time">06:45</span>
+        <span className="wn-here-text">
+          <span className="wn-line" />
+          <span className="wn-line wn-line-label" />
+        </span>
+        <span className="wn-bus-in">
+          <Tick />
+        </span>
+      </div>
+      <div className="wn-here-btn wn-bus-btn">
+        <span className="wn-line" />
+      </div>
+      <div className="wn-bus-late">
+        <span className="wn-bus-horn" />
+        <span className="wn-line" />
+        <span className="wn-bus-min">+15</span>
+      </div>
+    </div>
+  )
+}
+
+/** The admin's side: the provider's link is made, and through it an announcement arrives and the head count ticks up. */
+function BusAdminDemo() {
+  return (
+    <div className="wn-card wn-busdemo">
+      <div className="wn-bus-link">
+        <span className="wn-bus-key" />
+        <span className="wn-line" />
+        <span className="wn-bus-in wn-bus-copied">
+          <Tick />
+        </span>
+      </div>
+      <div className="wn-bus-late wn-bus-word">
+        <span className="wn-bus-horn" />
+        <span className="wn-line" />
+      </div>
+      <div className="wn-here-row wn-bus-count">
+        <span className="wn-bus-time">06:45</span>
+        <span className="wn-here-text">
+          <span className="wn-line" />
+        </span>
+        <span className="wn-bus-n">12 / 30</span>
       </div>
     </div>
   )

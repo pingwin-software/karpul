@@ -2,6 +2,15 @@ import { authToken, clearSession, type AuthUser, type Session } from './auth'
 import type { Person } from './people'
 import type { NewStop } from './stops'
 import type {
+  BusAdminDesk,
+  BusAnnouncement,
+  BusAnnouncementInput,
+  BusBoard,
+  BusDay,
+  BusLine,
+  BusLineInput,
+  BusProvider,
+  BusProviderDesk,
   GuestList,
   AdminAction,
   AdminUser,
@@ -496,6 +505,35 @@ export const api = {
 
   /** Every ride from `from` to `to`, past ones included (the admin's table, components/RideLog.tsx). */
   rideLog: (from: string, to: string) => request<Ride[]>(`/api/admin/rides?from=${from}&to=${to}`),
+
+  // --- the bus (backend: routers/buses.py) ---
+  /** The timetable, who is on which bus from today on, and what the providers announced. */
+  buses: () => request<BusBoard>('/api/buses'),
+  takeBusSeat: (lineId: number, date: string) => request<BusDay>(`/api/buses/${lineId}/seats`, json('POST', { date })),
+  leaveBusSeat: (lineId: number, date: string) => request<BusDay>(`/api/buses/${lineId}/seats?date=${date}`, { method: 'DELETE' }),
+  /** Admins: every provider, and every line, retired ones too. */
+  busAdmin: () => request<BusAdminDesk>('/api/buses/admin'),
+  addBusProvider: (input: { name: string; phone: string | null }) => request<BusProvider>('/api/buses/providers', json('POST', input)),
+  updateBusProvider: (id: number, patch: { name?: string; phone?: string | null }) =>
+    request<BusProvider>(`/api/buses/providers/${id}`, json('PATCH', patch)),
+  deleteBusProvider: (id: number) => request<void>(`/api/buses/providers/${id}`, { method: 'DELETE' }),
+  /** The provider's own link, made anew; the one before stops working. */
+  busProviderLink: (id: number) => request<{ path: string }>(`/api/buses/providers/${id}/link`, { method: 'POST' }),
+  revokeBusProviderLink: (id: number) => request<void>(`/api/buses/providers/${id}/link`, { method: 'DELETE' }),
+  addBusLine: (input: BusLineInput) => request<BusLine>('/api/buses/lines', json('POST', input)),
+  updateBusLine: (id: number, patch: Partial<BusLineInput>) => request<BusLine>(`/api/buses/lines/${id}`, json('PATCH', patch)),
+  deleteBusLine: (id: number) => request<void>(`/api/buses/lines/${id}`, { method: 'DELETE' }),
+  /** An admin passing on what a provider said some other way. */
+  announceBus: (providerId: number, input: BusAnnouncementInput) =>
+    request<BusAnnouncement>('/api/buses/announcements', json('POST', { ...input, provider_id: providerId })),
+  removeBusAnnouncement: (id: number) => request<void>(`/api/buses/announcements/${id}`, { method: 'DELETE' }),
+
+  /** The provider's own page (`/bus#<key>`): no account, the link's key in a header. */
+  providerDesk: (key: string) => request<BusProviderDesk>('/api/buses/provider', { headers: { 'X-Provider-Key': key } }, { anonymous: true }),
+  providerAnnounce: (key: string, input: BusAnnouncementInput) =>
+    request<BusAnnouncement>('/api/buses/provider/announcements', { ...json('POST', input), headers: { 'X-Provider-Key': key } }, { anonymous: true }),
+  providerUnannounce: (key: string, id: number) =>
+    request<void>(`/api/buses/provider/announcements/${id}`, { method: 'DELETE', headers: { 'X-Provider-Key': key } }, { anonymous: true }),
 
   /** A one-time link for someone who forgot their password; any older one stops working. */
   resetLink: (userId: number) =>

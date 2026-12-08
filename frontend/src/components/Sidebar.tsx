@@ -41,6 +41,10 @@ interface Content {
   onMyRides: () => void
   /** Who gets into your private rides (components/GuestList.tsx). */
   onGuests: () => void
+  /** The bus (components/BusSheet.tsx); absent while there is no line to take. */
+  onBus?: () => void
+  /** Admins: the providers and the timetable (components/BusAdmin.tsx). */
+  onBusAdmin: () => void
   onNotifications: () => void
   /** Present while this browser can install the app (lib/install.ts). */
   onInstall?: () => void
@@ -83,7 +87,7 @@ function loadOpen(): Record<GroupKey, boolean> {
  * groups fold and the settings sit in a card at the foot; `flat` (the *You*
  * tab) lays everything out as iOS's grouped lists, each row with its chevron.
  */
-function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces, onRideLog, onAdminLog, onApprovals, approvals, onGarage, garage, onGuide, onHowTo, onSupport, onFeedback, onWhatsNew, onTour, onMyRides, onGuests, onNotifications, onInstall, onSharedCars, flat = false }: Omit<Content, 'view' | 'onView'> & { flat?: boolean }) {
+function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces, onRideLog, onAdminLog, onApprovals, approvals, onGarage, garage, onGuide, onHowTo, onSupport, onFeedback, onWhatsNew, onTour, onMyRides, onGuests, onBus, onBusAdmin, onNotifications, onInstall, onSharedCars, flat = false }: Omit<Content, 'view' | 'onView'> & { flat?: boolean }) {
   const pick = (fn: () => void) => fn
   const t = useT()
   const [open, setOpen] = useState(loadOpen)
@@ -111,6 +115,7 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
       onSelect: pick(onSharedCars),
       tour: 'sharedCars',
     },
+    ...(onBus ? [{ label: t.bus.title, icon: 'bus' as const, onSelect: pick(onBus) }] : []),
     {
       label: t.sidebar.guide,
       icon: 'plug',
@@ -182,6 +187,11 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
             label: t.sidebar.places,
             icon: 'map',
             onSelect: pick(onPlaces),
+          },
+          {
+            label: t.bus.manage,
+            icon: 'bus',
+            onSelect: pick(onBusAdmin),
           },
           {
             label: t.rideLog.title,

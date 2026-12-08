@@ -7,22 +7,22 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const NAMES = [
   // components/icons.tsx
   'add', 'arrow-forward', 'bar-chart-outline', 'battery-charging-outline', 'bug-outline', 'build-outline',
-  'business-outline', 'cafe-outline', 'calendar-outline', 'call-outline', 'car-sport-outline', 'cash-outline',
+  'bus-outline', 'business-outline', 'cafe-outline', 'calendar-outline', 'call-outline', 'car-sport-outline', 'cash-outline',
   'chatbubble-outline', 'checkmark', 'checkmark-circle-outline', 'chevron-back', 'chevron-down', 'chevron-forward',
   'chevron-up', 'clipboard-outline', 'close', 'copy-outline', 'download-outline', 'ellipsis-horizontal', 'eye-off-outline', 'eye-outline', 'flame',
   'flash', 'funnel-outline', 'grid-outline', 'hand-left-outline', 'help-buoy-outline', 'hourglass-outline',
   'information-circle-outline', 'key-outline', 'leaf', 'list-outline', 'locate-outline', 'location-outline',
   'lock-closed-outline',
-  'log-out-outline', 'mail-outline', 'map-outline', 'menu', 'moon-outline', 'navigate-outline',
+  'log-out-outline', 'mail-outline', 'map-outline', 'megaphone-outline', 'menu', 'moon-outline', 'navigate-outline',
   'notifications-outline', 'options-outline', 'pencil-outline', 'people-outline', 'person-outline', 'remove',
   'reorder-two-outline', 'repeat-outline', 'search-outline', 'send', 'share-outline', 'shield-checkmark-outline',
   'shield-outline', 'speedometer-outline', 'sunny-outline', 'time-outline', 'trail-sign-outline', 'trash-outline',
   'water',
   // components/NavIcon.tsx: the filled twins of the navigation marks
-  'battery-charging', 'book', 'book-outline', 'bug', 'business', 'calendar', 'car-sport', 'clipboard', 'download',
+  'battery-charging', 'book', 'book-outline', 'bug', 'bus', 'business', 'calendar', 'car-sport', 'clipboard', 'download',
   'grid', 'help-buoy', 'list', 'map', 'notifications', 'people', 'person', 'settings', 'settings-outline', 'shield',
   'sparkles', 'sparkles-outline', 'time', 'trail-sign',
-  'key', 'hand-left', 'search', 'lock-closed',
+  'key', 'hand-left', 'search', 'lock-closed', 'megaphone',
 ]
 
 const dir = new URL('../node_modules/ionicons/dist/svg/', import.meta.url)

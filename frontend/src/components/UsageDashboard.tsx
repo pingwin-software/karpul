@@ -338,6 +338,9 @@ function screenLabel(key: string): string {
     adminLog: t.adminLog.title,
     approvals: t.approvals.title,
     garage: t.garage.title,
+    guests: t.guests.title,
+    bus: t.bus.title,
+    busAdmin: t.bus.manage,
   }
   const label = kind === 'view' ? views[name] : kind === 'plan' ? shapes[name] : kind === 'sheet' ? sheets[name] : undefined
   if (!label) return key

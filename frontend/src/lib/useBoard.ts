@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, isNetworkError } from './api'
 import { useLiveBoard, type LiveEvent, type LiveStatus } from './live'
+import { loadBuses } from './buses'
 import { loadGuests } from './guests'
 import { loadNotices } from './notices'
 import { loadPhotos } from './photos'
@@ -230,6 +231,10 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
           loadGuests().catch(() => undefined)
           void load()
           break
+        case 'buses.changed':
+          // A line, a seat on one or a provider's announcement (lib/buses.ts).
+          loadBuses().catch(() => undefined)
+          break
         case 'resets.changed':
           // Only admins hear it: a "forgot password" ask came, went or was decided.
           setResetsTick((n) => n + 1)
@@ -247,6 +252,7 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
     loadPhotos().catch(() => undefined)
     loadNotices().catch(() => undefined)
     loadGuests().catch(() => undefined)
+    loadBuses().catch(() => undefined)
     reloadCarStates().catch(() => undefined)
     return load()
   }, [load, reloadCarStates])
@@ -256,6 +262,7 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
     loadPhotos().catch(() => undefined)
     loadNotices().catch(() => undefined)
     loadGuests().catch(() => undefined)
+    loadBuses().catch(() => undefined)
     // Data fetching: the state update happens after the await, not synchronously.
     // oxlint-disable-next-line react/set-state-in-effect
     reloadCarStates().catch(() => undefined)
@@ -273,7 +280,8 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
       void load()
       loadPhotos().catch(() => undefined)
       loadNotices().catch(() => undefined)
-    loadGuests().catch(() => undefined)
+      loadGuests().catch(() => undefined)
+      loadBuses().catch(() => undefined)
     }
     window.addEventListener('focus', onFocus)
     document.addEventListener('visibilitychange', onShow)

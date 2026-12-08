@@ -7,6 +7,10 @@ import { Approvals } from './components/Approvals'
 import { GarageList } from './components/GarageList'
 import { GuestList } from './components/GuestList'
 import { AuthGate } from './components/AuthGate'
+import { BusAdmin } from './components/BusAdmin'
+import { BusNews } from './components/BusNews'
+import { BusSheet } from './components/BusSheet'
+import { ProviderDesk } from './components/ProviderDesk'
 import { SharedCars, type SharedCarsTab } from './components/SharedCars'
 import { CarGuide } from './components/CarGuide'
 import { CarMailSheet } from './components/CarMailSheet'
@@ -66,6 +70,7 @@ import { SeatNotices } from './components/SeatNotices'
 import { Tour } from './components/Tour'
 import { clearNotices } from './lib/notices'
 import { clearGuests } from './lib/guests'
+import { clearBuses, mySeats, nextBusDay, useBuses } from './lib/buses'
 import { sameRide } from './lib/share'
 
 /** `kind` and `car` are what *New ride* or a car's *Book* already answered: whose car, and which shared one. */
@@ -100,6 +105,8 @@ type Overlay =
   | 'adminLog'
   | 'approvals'
   | 'garage'
+  | 'bus'
+  | 'busAdmin'
 
 function loadView(): View {
   try {
@@ -304,6 +311,26 @@ function Board({ session }: { session: Session }) {
   // Another account signing in here starts with no seat notices of this one's.
   useEffect(() => clearNotices, [])
   useEffect(() => clearGuests, [])
+  useEffect(() => clearBuses, [])
+  // The bus (lib/buses.ts): its screen opens on the day asked for, or the next day one runs.
+  const buses = useBuses()
+  const [busDate, setBusDate] = useKept('bus.date', todayISO)
+  const hasBus = buses.lines.some((l) => l.active)
+  const busSeats = useMemo(() => mySeats(buses, user.id, todayISO()), [buses, user.id])
+  const openBus = (iso?: string | null) => {
+    const today = todayISO()
+    setBusDate(iso && iso >= today ? iso : nextBusDay(buses, today))
+    show('bus')
+  }
+  // A bus notification, /buses?day=YYYY-MM-DD: the bus on that day, then a tidy URL.
+  useEffect(() => {
+    if (!/^\/buses\/?$/.test(window.location.pathname)) return
+    const day = new URLSearchParams(window.location.search).get('day')
+    window.history.replaceState(null, '', '/')
+    const today = todayISO()
+    setBusDate(day && /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= today ? day : today)
+    show('bus')
+  }, [setBusDate, show])
   const { rides, requests, cars, adminCars, carStates, reloadCarStates, loading, liveStatus, load, upsertRide, removeRides, upsertRequest, removeRequest, reloadCars, resetsTick } = board
   // Back where the page was scrolled, once there is a board to scroll.
   useEffect(() => {
@@ -482,10 +509,11 @@ function Board({ session }: { session: Session }) {
   const pageRide = !wide && carSel !== null ? (rides.find((r) => r.id === carSel) ?? null) : null
 
   // *New ride* asks who drives first (AddRideButton.tsx); a shared car needs a pool.
-  const newKinds: NewRideKind[] = [...(cars.length > 0 ? (['corporate'] as const) : []), 'own', 'ask']
+  const newKinds: NewRideKind[] = [...(cars.length > 0 ? (['corporate'] as const) : []), 'own', 'ask', ...(hasBus ? (['bus'] as const) : [])]
   const pickNewRide = (kind: NewRideKind) => {
     hide('newRide')
-    if (kind === 'ask') openAsk(upcoming ? todayISO() : selected)
+    if (kind === 'bus') openBus(upcoming ? null : selected)
+    else if (kind === 'ask') openAsk(upcoming ? todayISO() : selected)
     else setForm({ mode: 'create', kind })
   }
 
@@ -629,6 +657,8 @@ function Board({ session }: { session: Session }) {
     },
     onMyRides: () => show('myRides'),
     onGuests: () => show('guests'),
+    onBus: hasBus ? () => openBus() : undefined,
+    onBusAdmin: () => show('busAdmin'),
     onNotifications: () => show('notif'),
     onSharedCars: () => openSharedCars(),
     onInstall: installMode
@@ -666,6 +696,7 @@ function Board({ session }: { session: Session }) {
           <main>
             {board.offline && offlineSnapshot && <OfflineCard snapshot={offlineSnapshot} busy={loading} onRetry={() => void load()} />}
             {!wide && seatNotices}
+            {!wide && <BusNews onSee={openBus} />}
             {!wide && installCard}
             {!wide && pushCard}
 
@@ -684,7 +715,7 @@ function Board({ session }: { session: Session }) {
                       </span>
                     ))}
                   </div>
-                ) : rides.length === 0 && openRequests.length === 0 ? (
+                ) : rides.length === 0 && openRequests.length === 0 && busSeats.length === 0 ? (
                   <>
                     {wide && <NewRideButton onClick={() => show('newRide')} />}
                     <AddCarCard isPast={false} emptyTitle={t.empty.noUpcoming} />
@@ -693,10 +724,13 @@ function Board({ session }: { session: Session }) {
                   <div className={wide ? 'split' : undefined}>
                     {wrapSide(
                       <>
+                        {wide && <BusNews onSee={openBus} />}
                         {wide && <NewRideButton onClick={() => show('newRide')} />}
                         <Upcoming
                           rides={rides}
                           requests={openRequests}
+                          bus={busSeats}
+                          onBus={openBus}
                           busy={busyId !== null}
                           onOffer={onOffer}
                           onWithdraw={(r) => void onWithdraw(r)}
@@ -836,6 +870,23 @@ function Board({ session }: { session: Session }) {
         {is('people') && isAdmin && <PeopleAdmin onNotice={notice} onClose={closer('people')} />}
         {is('places') && isAdmin && <PlacesAdmin onNotice={notice} onClose={closer('places')} />}
 
+        {is('bus') && (
+          <BusSheet
+            date={busDate}
+            onDate={setBusDate}
+            onSetUp={
+              isAdmin
+                ? () => {
+                    hide('bus')
+                    show('busAdmin')
+                  }
+                : undefined
+            }
+            onClose={closer('bus')}
+          />
+        )}
+        {is('busAdmin') && isAdmin && <BusAdmin onNotice={notice} onClose={closer('busAdmin')} />}
+
         {is('rideLog') && isAdmin && <RideLog onClose={closer('rideLog')} />}
 
         {is('adminLog') && isAdmin && <AdminLog onOpenRide={openLoggedRide} onClose={closer('adminLog')} />}
@@ -920,6 +971,13 @@ function Board({ session }: { session: Session }) {
   )
 }
 
+/** `/bus#<key>`: the app was opened on a bus provider's own link (components/ProviderDesk.tsx). */
+function readProviderKey(): string | null {
+  if (!/^\/bus\/?$/.test(window.location.pathname)) return null
+  const key = window.location.hash.slice(1)
+  return /^[A-Za-z0-9_-]{16,}$/.test(key) ? key : null
+}
+
 /** `/reset/<token>`: the app was opened on an admin's password reset link. */
 function readResetToken(): string | null {
   const m = window.location.pathname.match(/^\/reset\/([A-Za-z0-9_-]+)\/?$/)
@@ -931,7 +989,8 @@ function readResetToken(): string | null {
  * the sign-in screen is the whole app; signing in swaps the board in, keyed by
  * account so switching people never leaves the last one's state behind. A
  * password reset link takes the door's place, signed in or not: it is for
- * whoever it was made for.
+ * whoever it was made for. So does a bus provider's link, which has no
+ * account behind it at all.
  */
 export default function App() {
   const session = useSession()
@@ -940,6 +999,8 @@ export default function App() {
     window.history.replaceState(null, '', '/')
     setResetToken(null)
   }, [])
+  const [providerKey] = useState(readProviderKey)
+  if (providerKey) return <ProviderDesk accessKey={providerKey} />
   if (resetToken) return <AuthGate resetToken={resetToken} onResetDone={doneResetting} />
   if (!session) return <AuthGate />
   keepFor(session.user.id)

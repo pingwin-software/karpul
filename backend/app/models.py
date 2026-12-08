@@ -695,3 +695,76 @@ class FleetNotice(SQLModel, table=True):
     car_id: int = Field(foreign_key="corporatecar.id", index=True)
     key: str
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class BusProvider(SQLModel, table=True):
+    """The company that runs a bus for the office (app/buses.py). It has no
+    account: an admin hands it one secret link (`/bus#<key>`, stored here as
+    the key's SHA-256, like a session) through which its dispatcher posts
+    announcements about its lines and sees how many are coming. Issuing a new
+    link stops the old one."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(unique=True, index=True)
+    # The dispatcher's number, shown on the bus's screen for a "call" link.
+    phone: str | None = None
+    key_hash: str | None = Field(default=None, unique=True, index=True)
+    key_issued_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class BusLine(SQLModel, table=True):
+    """One scheduled departure of a bus: Novi Sad to Beograd at 06:45 on
+    working days. The way back is a line of its own. A retired line
+    (`active` off) is off the timetable but keeps its history."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    provider_id: int = Field(foreign_key="busprovider.id", index=True)
+    # What people call it ("The morning bus"); empty, it goes by its way.
+    name: str = ""
+    origin: str
+    destination: str
+    # Where it stops on the way, one per line, like `Ride.stops`.
+    stops: str = ""
+    departure_time: time
+    arrival_time: time | None = None
+    # The ISO weekdays it runs on, as digits: "12345" is Monday to Friday.
+    days: str = "12345"
+    seats: int
+    note: str = ""
+    active: bool = Field(default=True, sa_column_kwargs={"server_default": "1"})
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class BusSeat(SQLModel, table=True):
+    """Someone's seat on a line on a day. Only the account: the name shown is
+    the account's as it is now, so a rename needs nothing here."""
+
+    __table_args__ = (UniqueConstraint("line_id", "ride_date", "user_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    line_id: int = Field(foreign_key="busline.id", index=True)
+    ride_date: date = Field(index=True)
+    user_id: int = Field(foreign_key="appuser.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class BusAnnouncement(SQLModel, table=True):
+    """Word from the bus provider (or from an admin on its behalf): the bus
+    is late, a departure is off, the stop has moved. About one line or all of
+    the provider's (`line_id` None), about one day or in general (`day` None).
+    Shown through `until`; a `cancelled` one also closes that day's seats."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    provider_id: int = Field(foreign_key="busprovider.id", index=True)
+    line_id: int | None = Field(default=None, foreign_key="busline.id")
+    day: date | None = None
+    # "info", "delay" or "cancelled" (schemas.BUS_KINDS).
+    kind: str = "info"
+    delay_minutes: int | None = None
+    body: str = ""
+    # Who said it, in words: the provider's name, or the admin's.
+    author: str
+    by_provider: bool = False
+    until: date = Field(index=True)
+    created_at: datetime = Field(default_factory=utcnow)

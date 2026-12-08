@@ -72,13 +72,15 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
     "requests": ("request_made", "request_answered"),
     "approvals": ("approval_requested", "reset_requested", "ride_approved", "ride_declined", "garage_plate", "plate_registered", "approval_waiting", "driver_wanted"),
     "cars": ("car_issue", "fleet_registration", "fleet_insurance", "fleet_service", "fleet_tyres"),
+    "bus": ("bus_news", "bus_delayed", "bus_cancelled", "bus_off"),
 }
 CATEGORY_OF = {kind: category for category, kinds in CATEGORIES.items() for kind in kinds}
 # Losing a seat someone counted on cannot be switched off: muting "seats"
 # silences the rest of that category, never these.
 # Nor is the shared car you asked for being approved: it is the cue to tell
 # the office, and the record of who told it is kept by that.
-ALWAYS_SENT = frozenset({"taken_out", "guest_taken_out", "ride_removed", "car_blocked", "ride_approved"})
+# Nor a bus you have a seat on that will not come (app/buses.py).
+ALWAYS_SENT = frozenset({"taken_out", "guest_taken_out", "ride_removed", "car_blocked", "ride_approved", "bus_cancelled", "bus_off"})
 # Kinds whose body names the car before the "when and where", and whose tap
 # opens the mail to the office about the ride (`/ride/{id}?mail=1`): days
 # later, the driver will not remember which booking it was.
@@ -157,6 +159,10 @@ TEXTS: dict[str, dict[str, Any]] = {
         "fleet_service": lambda car, days=None, km=None: f"{car}: the service is due "
         + (f"in {km} km" if km is not None and km > 0 and (days is None or days > 0) else "now" if (km is not None and km <= 0) or (days is not None and days <= 0) else f"in {days} days"),
         "fleet_tyres": lambda car, days=None, km=None: f"{car} still has summer tyres in the winter season",
+        "bus_news": lambda provider: f"{provider}: about the bus",
+        "bus_delayed": lambda minutes: f"The bus is running {minutes} min late",
+        "bus_cancelled": lambda: "The bus is cancelled",
+        "bus_off": lambda: "Your bus no longer runs",
         "when": lambda day, hhmm, origin, destination: f"{day} {hhmm}, {origin} to {destination}",
         "back": lambda hhmm: f"back {hhmm}",
         # Not strftime: its names follow the server's locale, not the reader's.
@@ -216,6 +222,10 @@ TEXTS: dict[str, dict[str, Any]] = {
         "fleet_service": lambda car, days=None, km=None: f"{car}: servis je "
         + (f"za {km} km" if km is not None and km > 0 and (days is None or days > 0) else "na redu sada" if (km is not None and km <= 0) or (days is not None and days <= 0) else f"za {_sr_days(days)}"),
         "fleet_tyres": lambda car, days=None, km=None: f"{car} još ima letnje gume u zimskom periodu",
+        "bus_news": lambda provider: f"{provider}: o autobusu",
+        "bus_delayed": lambda minutes: f"Autobus kasni {minutes} min",
+        "bus_cancelled": lambda: "Autobus je otkazan",
+        "bus_off": lambda: "Tvoj autobus više ne vozi",
         "when": lambda day, hhmm, origin, destination: f"{day} {hhmm}, {origin} do {destination}",
         "back": lambda hhmm: f"povratak {hhmm}",
         "day": lambda d: f"{('pon', 'uto', 'sre', 'čet', 'pet', 'sub', 'ned')[d.weekday()]} {d.day}. "
@@ -412,4 +422,20 @@ def notify(
         lambda locale: ride_message(kind, snapshot, locale, url=url, body=body, request=asked, **args),
         identity,
     )
+    return len(targets)
+
+
+def notify_with(session: Session, user_ids: list[int | None], kind: str, make_message) -> int:
+    """`notify` for news that is about no ride (a bus, app/buses.py):
+    `make_message(locale)` builds the notification for each browser's
+    language. The same rules hold: nothing without a key, nobody who muted
+    the kind's category. Whatever `make_message` reads must already be plain
+    values: it runs on the push thread, after the request's session is gone."""
+    identity = vapid()
+    if identity is None:
+        return 0
+    targets = targets_for(session, user_ids, kind)
+    if not targets:
+        return 0
+    _executor.submit(deliver_all, targets, make_message, identity)
     return len(targets)

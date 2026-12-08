@@ -56,6 +56,16 @@ ACTIONS = (
     "fuel_price_added",
     "fuel_price_removed",
     "settings_changed",
+    "bus_provider_added",  # the company that runs a bus (app/buses.py)
+    "bus_provider_edited",
+    "bus_provider_removed",
+    "bus_link_issued",  # the provider's own link, made anew
+    "bus_link_revoked",
+    "bus_line_added",
+    "bus_line_edited",
+    "bus_line_removed",
+    "bus_announced",  # an announcement posted on a provider's behalf
+    "bus_announcement_removed",
 )
 
 
