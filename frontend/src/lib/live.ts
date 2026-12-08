@@ -16,6 +16,7 @@ export type LiveEvent =
   | { type: 'notices.changed' }
   | { type: 'resets.changed' }
   | { type: 'guests.changed' }
+  | { type: 'buses.changed' }
 
 export type LiveStatus = 'connecting' | 'live' | 'offline'
 

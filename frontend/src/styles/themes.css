@@ -136,6 +136,14 @@
 :root[data-resolved='dark'] .tone-blue { --tone: #93c5fd; --tone-soft: #1e2d5c; }
 :root[data-resolved='dark'] .tone-teal { --tone: #5eead4; --tone-soft: #113b36; }
 :root[data-resolved='dark'] .tone-pink { --tone: #f9a8d4; --tone-soft: #4a1b38; }
+:root[data-resolved='dark'] .wn-bus-late:not(.wn-bus-word) {
+  background: #45300b;
+  color: #fcd34d;
+}
+:root[data-resolved='dark'] .bus-note-delay {
+  --note: #fcd34d;
+  --note-soft: #45300b;
+}
 :root[data-resolved='dark'] .tag-amber {
   background: #45300b;
   color: #fcd34d;

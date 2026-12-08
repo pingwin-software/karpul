@@ -5,7 +5,7 @@ import re
 from datetime import date, datetime, time, timezone
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from .models import CarType
 
@@ -1230,6 +1230,307 @@ class KnownPlaceUpdate(BaseModel):
     @classmethod
     def clean(cls, v: str | None) -> str | None:
         return _clean_name(v) if v is not None else None
+
+
+# --- the bus (app/buses.py, routers/buses.py) ---------------------------------
+
+BusKind = Literal["info", "delay", "cancelled"]
+MAX_BUS_STOPS = 12
+MAX_BUS_SEATS = 100
+
+
+def _clean_days(value: str) -> str:
+    """The weekdays a line runs on, as sorted ISO digits: "5 1,3" is "135"."""
+    days = sorted({c for c in value if c in "1234567"})
+    if not days or any(c not in "1234567 ," for c in value):
+        raise ValueError("Pick at least one day of the week")
+    return "".join(days)
+
+
+def _clean_bus_stops(stops: list[str]) -> list[str]:
+    cleaned: list[str] = []
+    for stop in stops:
+        stop = " ".join(stop.split())[:120]
+        if stop and stop.casefold() not in (c.casefold() for c in cleaned):
+            cleaned.append(stop)
+    if len(cleaned) > MAX_BUS_STOPS:
+        raise ValueError(f"at most {MAX_BUS_STOPS} stops on a bus line")
+    return cleaned
+
+
+class BusProviderIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    phone: str | None = Field(default=None, max_length=40)
+
+    @field_validator("name")
+    @classmethod
+    def clean(cls, v: str) -> str:
+        return _clean_name(v)
+
+    @field_validator("phone")
+    @classmethod
+    def clean_phone(cls, v: str | None) -> str | None:
+        return _clean_phone(v)
+
+
+class BusProviderUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    phone: str | None = Field(default=None, max_length=40)
+
+    @field_validator("name")
+    @classmethod
+    def clean(cls, v: str | None) -> str | None:
+        return _clean_name(v) if v is not None else None
+
+    @field_validator("phone")
+    @classmethod
+    def clean_phone(cls, v: str | None) -> str | None:
+        return _clean_phone(v)
+
+
+class BusProviderRead(BaseModel):
+    id: int
+    name: str
+    phone: str | None
+    # Whether a provider link is live, and since when; the link itself is
+    # shown once, when it is made.
+    has_link: bool
+    link_issued_at: datetime | None
+
+
+class BusLinkOut(BaseModel):
+    """`/bus#<key>`: the provider's own page. The key is after the `#`, so it
+    never reaches a server log."""
+
+    path: str
+
+
+class BusLineIn(BaseModel):
+    provider_id: int
+    name: str = Field(default="", max_length=60)
+    origin: str = Field(min_length=1, max_length=120)
+    destination: str = Field(min_length=1, max_length=120)
+    stops: list[str] = Field(default_factory=list)
+    departure_time: time
+    arrival_time: time | None = None
+    # A bus that runs once runs on `day`; its `days` is then that day's weekday.
+    day: date | None = None
+    days: str = Field(default="12345", max_length=20)
+    seats: int = Field(ge=1, le=MAX_BUS_SEATS)
+    note: str = Field(default="", max_length=200)
+    active: bool = True
+
+    @field_validator("name", "note")
+    @classmethod
+    def strip_text(cls, v: str) -> str:
+        return " ".join(v.split())
+
+    @field_validator("origin", "destination")
+    @classmethod
+    def clean_place(cls, v: str) -> str:
+        return _clean_name(v)
+
+    @field_validator("stops")
+    @classmethod
+    def clean_stops(cls, v: list[str]) -> list[str]:
+        return _clean_bus_stops(v)
+
+    @field_validator("days")
+    @classmethod
+    def clean_days(cls, v: str, info: ValidationInfo) -> str:
+        once = info.data.get("day")
+        return str(once.isoweekday()) if once is not None else _clean_days(v)
+
+    @model_validator(mode="after")
+    def arrives_later(self) -> "BusLineIn":
+        if self.arrival_time is not None and self.arrival_time <= self.departure_time:
+            raise ValueError("arrival_time must be after departure_time")
+        if self.day is not None:
+            # Also when `days` was left out: a default is not validated.
+            self.days = str(self.day.isoweekday())
+        return self
+
+
+class BusLineUpdate(BaseModel):
+    """A partial edit; the route merges it onto the stored line and holds the
+    result to `BusLineIn`, as a ride's PATCH does."""
+
+    provider_id: int | None = None
+    name: str | None = Field(default=None, max_length=60)
+    origin: str | None = Field(default=None, max_length=120)
+    destination: str | None = Field(default=None, max_length=120)
+    stops: list[str] | None = None
+    departure_time: time | None = None
+    arrival_time: time | None = None
+    day: date | None = None
+    days: str | None = Field(default=None, max_length=20)
+    seats: int | None = None
+    note: str | None = Field(default=None, max_length=200)
+    active: bool | None = None
+
+
+class BusLineRead(BaseModel):
+    id: int
+    provider_id: int
+    provider: str
+    provider_phone: str | None
+    name: str
+    origin: str
+    destination: str
+    stops: list[str]
+    departure_time: time
+    arrival_time: time | None
+    day: date | None
+    days: str
+    seats: int
+    note: str
+    active: bool
+
+
+class BusRider(BaseModel):
+    id: int
+    name: str
+
+
+# --- a colleague's trip by train or bus (app/trips.py) --------------------------
+
+TripMode = Literal["train", "bus"]
+
+
+class TripIn(BaseModel):
+    mode: TripMode = "train"
+    ride_date: date
+    departure_time: time
+    origin: str = Field(min_length=1, max_length=120)
+    destination: str = Field(min_length=1, max_length=120)
+    note: str = Field(default="", max_length=200)
+
+    @field_validator("origin", "destination")
+    @classmethod
+    def clean_place(cls, v: str) -> str:
+        return _clean_name(v)
+
+    @field_validator("note")
+    @classmethod
+    def strip_note(cls, v: str) -> str:
+        return " ".join(v.split())
+
+
+class TripUpdate(BaseModel):
+    """A partial edit, merged onto the stored trip and held to `TripIn`."""
+
+    mode: TripMode | None = None
+    ride_date: date | None = None
+    departure_time: time | None = None
+    origin: str | None = Field(default=None, max_length=120)
+    destination: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=200)
+
+
+class TripRead(BaseModel):
+    id: int
+    mode: TripMode
+    ride_date: date
+    departure_time: time
+    origin: str
+    destination: str
+    note: str
+    author_id: int
+    author: str
+    # Everyone going, whoever posted it first.
+    riders: list[BusRider]
+
+
+class BusDayRead(BaseModel):
+    """Who has a seat on one line on one day; a day nobody took is not listed."""
+
+    line_id: int
+    date: date
+    riders: list[BusRider]
+
+
+class BusSeatIn(BaseModel):
+    date: date
+
+
+class BusAnnouncementIn(BaseModel):
+    """What the provider says through its link. An admin's (`BusAnnouncementAdminIn`)
+    also names the provider."""
+
+    line_id: int | None = None
+    day: date | None = None
+    kind: BusKind = "info"
+    delay_minutes: int | None = Field(default=None, ge=5, le=240)
+    body: str = Field(default="", max_length=MAX_MESSAGE)
+
+    @field_validator("body")
+    @classmethod
+    def clean_body(cls, v: str) -> str:
+        return "\n".join(line for line in (" ".join(line.split()) for line in v.strip().splitlines()) if line)
+
+    @model_validator(mode="after")
+    def says_enough(self) -> "BusAnnouncementIn":
+        if self.kind != "info" and self.day is None:
+            raise ValueError("Pick the day this is about")
+        if self.kind == "delay" and self.delay_minutes is None:
+            raise ValueError("Say how many minutes late the bus is")
+        if self.kind == "info" and not self.body:
+            raise ValueError("Write what the announcement says")
+        if self.kind != "delay":
+            self.delay_minutes = None
+        return self
+
+
+class BusAnnouncementAdminIn(BusAnnouncementIn):
+    provider_id: int
+
+
+class BusAnnouncementRead(BaseModel):
+    id: int
+    provider_id: int
+    provider: str
+    line_id: int | None
+    day: date | None
+    kind: str
+    delay_minutes: int | None
+    body: str
+    author: str
+    by_provider: bool
+    until: date
+    created_at: datetime
+
+
+class BusBoardRead(BaseModel):
+    """GET /api/buses: the timetable, who is on which bus in the days asked
+    for, and what the providers have said that still holds."""
+
+    lines: list[BusLineRead]
+    days: list[BusDayRead]
+    announcements: list[BusAnnouncementRead]
+    trips: list[TripRead]
+
+
+class BusAdminRead(BaseModel):
+    """The admin's desk: every provider, and every line, retired ones too."""
+
+    providers: list[BusProviderRead]
+    lines: list[BusLineRead]
+
+
+class BusCountRead(BaseModel):
+    line_id: int
+    date: date
+    taken: int
+
+
+class BusDeskRead(BaseModel):
+    """What the provider's link shows: its lines, how many are coming on each
+    in the days ahead (a count, never who), and what it has announced."""
+
+    provider: str
+    lines: list[BusLineRead]
+    counts: list[BusCountRead]
+    announcements: list[BusAnnouncementRead]
 
 
 CarStateRead.model_rebuild()

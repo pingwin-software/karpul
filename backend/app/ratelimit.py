@@ -95,6 +95,9 @@ reset_attempts = Limiter(20, 15 * 60)
 reset_asks_by_ip = Limiter(10, 60 * 60)
 reset_asks_by_account = Limiter(3, 60 * 60)
 
+# A bus provider's link (app/buses.py): wrong keys, per address.
+provider_key_attempts = Limiter(20, 15 * 60)
+
 # Place searches and pin lookups (app/geo.py), per account: typing a place asks
 # once per pause, so this is a lot of typing; it keeps one browser from
 # spending the public geocoder's patience for everyone.
@@ -121,6 +124,11 @@ WRITES = {
     # The screens opened (routers/usage.py): the app sends a batch a minute at
     # most, and one more each time the tab is hidden.
     "usage": Limiter(120, 60 * 60),
+    # A bus announcement pushes everyone on that bus; counted per provider
+    # (its link has no account) and per admin.
+    "bus_news": Limiter(20, 60 * 60),
+    # A trip by train shows on everyone's board.
+    "trip": Limiter(20, 60 * 60),
 }
 
 # And a ceiling on every write at all, per signed-in browser (the bearer
@@ -129,15 +137,17 @@ WRITES = {
 writes_by_token = Limiter(int(os.getenv("KARPUL_WRITES_PER_MINUTE", "300")), 60)
 
 
-def spend(kind: str, user_id: int | None) -> None:
-    """429 once `user_id` has used up `kind` (WRITES), else count this one."""
+def spend(kind: str, user_id: int | str | None) -> None:
+    """429 once `user_id` has used up `kind` (WRITES), else count this one.
+    The key is an account's id, or a word for whoever has none (a bus
+    provider, "provider:3")."""
     limiter = WRITES[kind]
     key = str(user_id)
     limiter.check(key)
     limiter.hit(key)
 
 
-ALL = (login_failures_by_account, login_failures_by_ip, passkey_challenges, registrations, reset_attempts, reset_asks_by_ip, reset_asks_by_account, place_lookups, writes_by_token, *WRITES.values())
+ALL = (login_failures_by_account, login_failures_by_ip, passkey_challenges, registrations, reset_attempts, reset_asks_by_ip, reset_asks_by_account, provider_key_attempts, place_lookups, writes_by_token, *WRITES.values())
 
 
 def reset_all() -> None:

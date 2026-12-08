@@ -42,9 +42,10 @@ export default defineConfig({
       KARPUL_VAPID_PRIVATE_KEY: '',
       // ana for the smoke test; e2e/admin.spec.ts signs up a boss and a chief per
       // project and attempt (p, d, p2, d2, ...: a retry or --repeat-each), eight deep.
+      // e2e/bus.spec.ts signs up a `bus.<tag>` the same way.
       KARPUL_ADMINS: [
         'ana',
-        ...['p', 'd'].flatMap((p) => ['', '2', '3', '4', '5', '6', '7', '8'].flatMap((n) => [`boss.${p}${n}`, `chief.${p}${n}`])),
+        ...['p', 'd'].flatMap((p) => ['', '2', '3', '4', '5', '6', '7', '8'].flatMap((n) => [`boss.${p}${n}`, `chief.${p}${n}`, `bus.${p}${n}`])),
       ].join(','),
       // Every test registers its own people, all from one address.
       KARPUL_REGISTRATIONS_PER_HOUR: '100',

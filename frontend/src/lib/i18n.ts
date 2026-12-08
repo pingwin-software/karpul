@@ -1,6 +1,6 @@
 import { getLocale, useLocale, type Locale } from './locale'
 import type { SupportTopic } from './support'
-import type { CostKind, DueKind, IssueStatus, PushCategory } from './types'
+import type { BusKind, CostKind, DueKind, IssueStatus, PushCategory, TripMode } from './types'
 import type { TourStep } from './tour'
 import type { DemoKey } from './whatsNew'
 
@@ -140,6 +140,10 @@ const en = {
     ownHint: 'You drive, colleagues ride along',
     ask: 'I need a seat',
     askHint: 'Someone else drives',
+    bus: 'Shared bus',
+    busHint: 'A seat on the hired bus',
+    trip: 'By train or bus',
+    tripHint: 'Say when you go, colleagues come along',
   },
 
   /** The card on top of the list: the next ride you are part of. */
@@ -234,11 +238,12 @@ const en = {
     kinds: 'What to tell you',
     kindsOff: 'Takes effect once notifications are on.',
     category: {
-      seats: ['Seats', 'Someone gets in or out, or a seat frees up for you. Losing your seat always reaches you'],
+      seats: ['Seats', 'Someone gets in or out, comes along by train, or a seat frees up for you. Losing your seat always reaches you'],
       changes: ['Ride changes', 'A ride you are in moves, runs late or is removed, or you are put down to drive'],
       reminders: ['Reminders', 'Before you leave, and to note the odometer when a shared car is back'],
       messages: ['Messages', 'Someone writes in the thread of your ride'],
       requests: ['Ride requests', 'Someone asks for a ride on a road you drive, or a driver offers you the one you asked for'],
+      bus: ['Shared bus', 'The company that runs it says something about a bus you take. A cancelled bus always reaches you'],
       approvals: ['Shared-car approvals', 'An ask past the share, and the answer to yours'],
       cars: ['Shared-car reports', "Someone reports a problem with a shared car, or a car's paperwork or service is due"],
     } as Record<PushCategory, [string, string]>,
@@ -1024,6 +1029,26 @@ const en = {
           return `${admin} added the fuel price from ${subject}`
         case 'fuel_price_removed':
           return `${admin} removed the fuel price from ${subject}`
+        case 'bus_provider_added':
+          return `${admin} added the bus provider ${subject}`
+        case 'bus_provider_edited':
+          return `${admin} edited the bus provider ${subject}`
+        case 'bus_provider_removed':
+          return `${admin} removed the bus provider ${subject}`
+        case 'bus_link_issued':
+          return `${admin} made a new link for the bus provider ${subject}`
+        case 'bus_link_revoked':
+          return `${admin} turned off the link of the bus provider ${subject}`
+        case 'bus_line_added':
+          return `${admin} added the bus line ${subject}`
+        case 'bus_line_edited':
+          return `${admin} edited the bus line ${subject}`
+        case 'bus_line_removed':
+          return `${admin} removed the bus line ${subject}`
+        case 'bus_announced':
+          return `${admin} posted a bus announcement for ${subject}`
+        case 'bus_announcement_removed':
+          return `${admin} took back a bus announcement of ${subject}`
         case 'settings_changed':
           return `${admin} changed the shared-car share or the allowance`
         default:
@@ -1083,6 +1108,10 @@ const en = {
       share_max_hours: 'Hours in a row',
       allowance_fuel: 'Allowance fuel',
       allowance_cap: 'Tax-free a month',
+      arrival_time: 'Arrives',
+      phone: 'Phone',
+      note: 'Note',
+      provider_id: 'Provider',
     } as Record<string, string>,
   },
 
@@ -1534,6 +1563,14 @@ const en = {
         ],
       },
       {
+        title: 'Bus and train',
+        steps: [
+          'Tap **New ride**, then **Shared bus**: pick the day and **Take a seat**, so the driver knows how many to wait for. **Give up seat** hands it back.',
+          'Your seat shows among that day\'s rides, and a bus that runs once shows there for everyone. When the bus company says the bus is late or off, you get a notification and a card on top of **Rides**.',
+          'Going by train, or by a bus of your own? **New ride**, then **By train or bus**, tells everyone. On a colleague\'s trip, **I\'m coming too** is all it takes; nothing is booked, it says who goes together.',
+        ],
+      },
+      {
         title: 'Messages',
         steps: [
           'Every ride has **Messages**. Everyone in the car is told when you write: a late start, a detour, a big suitcase.',
@@ -1567,6 +1604,7 @@ const en = {
           'In **Shared cars**, ⋯ on a car edits, retires or deletes it and **Add shared car** is at the foot. **Mark as fixed** clears a reported problem, ⋯ on a report puts it right or removes it, and **Usage** shows how the cars are used.',
           '**People** makes admins, issues a password reset link (pass it on yourself) and deletes accounts.',
           '**All rides** is every ride in a date range, with a spreadsheet download. **Admin log** lists every change made to someone else\'s ride, a car or an account.',
+          '**Shared buses** keeps the bus companies and their departures, each **Once** for a day or **Every week**. **Make a link** gives a company its own page for announcements, no account needed; **Announce** passes on what it told you some other way.',
         ],
       },
     ] as HowToTopic[],
@@ -1634,6 +1672,158 @@ const en = {
   },
 
   /** "You lost a seat", on top of the board until seen: components/SeatNotices.tsx. */
+  /** The bus (components/BusSheet.tsx, BusAdmin.tsx, ProviderDesk.tsx; lib/buses.ts). */
+  bus: {
+    title: 'Shared bus',
+    /** The admins' screen. */
+    manage: 'Shared buses',
+    takeSeat: 'Take a seat',
+    giveUp: 'Give up seat',
+    youreIn: "You're in",
+    full: 'Full',
+    gone: 'Left',
+    cancelled: 'Cancelled',
+    late: (min: number) => `${min} min late`,
+    seatsLeft: (n: number) => `${enPlural(n, 'seat', 'seats')} left`,
+    arrives: (time: string) => `arrives ${time}`,
+    via: (stops: string) => `via ${stops}`,
+    onBoard: (n: number) => `${enPlural(n, 'person', 'people')} on the bus`,
+    noBusDay: 'No bus on this day',
+    nextBus: (day: string) => `Next bus: ${day}`,
+    none: 'No bus yet',
+    setUp: 'Set up the bus',
+    call: (name: string) => `Call ${name}`,
+    /** A seat of yours in the Rides list: under the way, where a ride names its driver. */
+    seat: (provider: string) => `Bus · ${provider}`,
+    row: (time: string, origin: string, destination: string, provider: string) => `Bus, ${time}, ${origin} to ${destination}, ${provider}`,
+    /** Monday first, as `BusLine.days` counts them. */
+    days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    everyDay: 'Every day',
+    news: {
+      label: 'From the bus company',
+      cancelled: 'The bus is cancelled',
+      delayed: (min: number) => `The bus is running ${min} min late`,
+      info: (provider: string) => `${provider}: about the bus`,
+      allLines: (provider: string) => `Every bus by ${provider}`,
+      /** An admin passing on what the provider said. */
+      via: (provider: string, author: string) => `${provider}, passed on by ${author}`,
+      see: 'See the bus',
+      more: (n: number) => `${n} more`,
+    },
+    announce: {
+      title: 'New announcement',
+      kind: 'What happened',
+      kinds: { delay: 'Late', cancelled: 'Cancelled', info: 'Notice' } as Record<BusKind, string>,
+      line: 'Which bus',
+      allLines: 'Every bus',
+      day: 'Day',
+      oneDay: 'About one day',
+      minutes: 'How late',
+      minutesChoice: (min: number) => `${min} min`,
+      text: 'Message',
+      post: 'Post',
+      posting: 'Posting…',
+      posted: 'Posted',
+      list: 'Announced',
+      none: 'Nothing announced.',
+      takeBack: 'Take back',
+      shownUntil: (day: string) => `shown until ${day}`,
+    },
+    admin: {
+      providers: 'Providers',
+      lines: 'Departures',
+      addProvider: 'Add a provider',
+      addLine: 'Add a departure',
+      newProvider: 'New provider',
+      editProvider: 'Edit provider',
+      company: 'Company',
+      phone: 'Dispatcher phone',
+      noProviders: 'Start with the company that runs the bus.',
+      noLines: 'No departures yet.',
+      linkOn: (day: string) => `Link made ${day}`,
+      linkOff: 'No link',
+      makeLink: 'Make a link',
+      newLink: 'Make a new link',
+      revokeLink: 'Turn the link off',
+      linkTitle: (name: string) => `Link for ${name}`,
+      linkHint: 'Whoever opens this link posts announcements as the provider and sees how many people are coming, never who. It is shown only now, and a new link stops the old one.',
+      linkCopied: 'Link copied',
+      linkOffDone: 'Link turned off',
+      announce: 'Announce',
+      removeProvider: (name: string) => `Remove ${name}?`,
+      removeProviderBody: 'Its announcements go with it.',
+      newLine: 'New departure',
+      editLine: 'Edit departure',
+      provider: 'Provider',
+      from: 'From',
+      to: 'To',
+      stops: 'Stops on the way',
+      stopsHint: 'One per line.',
+      departs: 'Leaves',
+      arrives: 'Arrives',
+      noArrival: 'Not said',
+      setArrival: 'Add an arrival time',
+      /** Once (the bus hired for one day) or every week on its weekdays. */
+      runs: 'Runs',
+      once: 'Once',
+      weekly: 'Every week',
+      day: 'Day',
+      runsOn: 'Runs on',
+      seats: 'Seats',
+      name: 'Name',
+      note: 'Note',
+      noteHint: 'Shown with the bus: where it stops, what to bring.',
+      retire: 'Retire',
+      bringBack: 'Bring back',
+      retired: 'Retired',
+      removeLine: (label: string) => `Remove ${label}?`,
+      removeLineBody: 'Everyone with a seat on it loses it and is told.',
+      retireBody: 'Everyone with a seat on it loses it and is told. It can be brought back.',
+      saved: 'Saved',
+    },
+    desk: {
+      tagline: 'What you post here reaches the people with a seat on your bus.',
+      coming: 'Who is coming',
+      count: (taken: number, seats: number) => `${taken} of ${seats}`,
+      nobody: 'Nobody has taken a seat yet.',
+      deadLink: 'This link does not work any more. Ask the office for a new one.',
+      noLines: 'The office has not added your buses yet.',
+    },
+  },
+
+  /** A colleague's own trip by train or bus (components/TripForm.tsx, TripSheet.tsx; lib/buses.ts). */
+  trip: {
+    newTitle: 'Going by train or bus',
+    editTitle: 'Edit trip',
+    mode: 'How',
+    modes: { train: 'Train', bus: 'Bus' } as Record<TripMode, string>,
+    day: 'Day',
+    leaves: 'Leaves',
+    from: 'From',
+    to: 'To',
+    note: 'Note',
+    notePlaceholder: 'Which train, where to meet',
+    post: 'Post',
+    posted: 'Posted. Colleagues can come along',
+    saved: 'Saved',
+    /** A row in the Rides list: under the way, where a ride names its driver. */
+    by: (mode: TripMode, name: string) => `${mode === 'train' ? 'Train' : 'Bus'} · ${name}`,
+    row: (mode: TripMode, time: string, origin: string, destination: string, name: string) =>
+      `${mode === 'train' ? 'Train' : 'Bus'}, ${time}, ${origin} to ${destination}, ${name}`,
+    going: (n: number) => `${n} going`,
+    /** The row's state when you are one of them (a seat is a car's or a bus's word). */
+    mine: "You're in",
+    people: (n: number) => `${enPlural(n, 'person', 'people')} going`,
+    join: "I'm coming too",
+    leave: 'Not coming after all',
+    callOff: 'Call it off',
+    callOffTitle: 'Call the trip off?',
+    callOffBody: (n: number) => (n === 0 ? 'Nobody is coming along yet.' : n === 1 ? 'The colleague coming along is told.' : `The ${n} colleagues coming along are told.`),
+    calledOff: 'Trip called off',
+    left: 'Left',
+    missing: 'That trip is no longer there',
+  },
+
   notices: {
     label: 'Lost seats',
     takenOut: (by: string) => `${by} took you out of the car`,
@@ -1669,6 +1859,18 @@ const en = {
     done: 'Got it',
     step: (n: number, of: number) => `${n} of ${of}`,
     entries: {
+      train: {
+        title: 'The train has room for colleagues',
+        body: "Taking the train? Say so. **New ride**, then **By train or bus**: the day, the time, the way and a word on which one. It shows on everyone's **Rides** beside the cars, and one tap on **I'm coming too** puts a colleague in the seat next to you. Nobody drives and nothing is booked, it only says who goes together. Pretending you did not see each other on the platform is officially over.",
+      },
+      bus: {
+        title: 'The bus has joined the carpool',
+        body: "When the office hires a bus, for the team day or for every Monday, it now lives in Karpul. A bus that runs once shows on **Rides** on its day; any bus is under **New ride**, **Shared bus** (and under **You**). **Take a seat**, so the driver knows how many to wait for. When the bus company says it is late or off, you hear it straight from them: a notification and a card on top of **Rides**. No more keeping a bus stop company for a bus that stayed in bed.",
+      },
+      busAdmin: {
+        title: 'You run a bus company now (sort of)',
+        body: "**Shared buses** under **Manage** keeps the departures: add the company, then each bus, **Once** for a day or **Every week** (the way back is a departure of its own). **Make a link** gives the company a page of its own, no account needed: there it posts delays and cancellations straight to the people with a seat, and sees how many are coming each day, never who. The link went to the wrong inbox? Make a new one and the old one stops. Heard it over the phone instead? **Announce** passes it on in their name.",
+      },
       privateRide: {
         title: 'Guest list only',
         body: "Some rides are not for the whole office. Drive your own car, switch **Private ride** on in the ride form (under **Advanced**), and the ride is only for the people on your **Guest list**, plus anyone you put in yourself. Nobody else sees it: not on the board, not through its link. The list lives under **You**, holds for every private ride you drive, and takes your friend's mechanic as gladly as a colleague, so long as they have an account. The shared cars stay everyone's, so they have no such switch. Velvet rope not included.",
@@ -1964,6 +2166,39 @@ const SR_API_ERRORS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^repeat_until may be at most (\d+) weeks after ride_date$/, (m) => `Ponavljanje može trajati najviše ${srPlural(Number(m[1]), 'sedmicu', 'sedmice', 'sedmica')}`],
   [/^at most (\d+) extra pickup points$/, (m) => `Najviše ${m[1]} dodatna mesta ulaska`],
   [/^a pickup point may have at most (\d+) characters$/, (m) => `Mesto ulaska može imati najviše ${m[1]} znakova`],
+  // The bus (routers/buses.py, schemas.py).
+  [/^Bus line not found$/, () => 'Autobuska linija nije pronađena'],
+  [/^Bus provider not found$/, () => 'Prevoznik nije pronađen'],
+  [/^Announcement not found$/, () => 'Obaveštenje nije pronađeno'],
+  [/^Take a seat at most three months ahead$/, () => 'Mesto možeš zauzeti najviše tri meseca unapred'],
+  // A colleague's trip by train or bus (routers/trips.py).
+  [/^Trip not found$/, () => 'Put nije pronađen'],
+  [/^Only whoever posted the trip can change it$/, () => 'Put može da menja samo onaj ko ga je objavio'],
+  [/^Post a trip at most three months ahead$/, () => 'Put možeš da objaviš najviše tri meseca unapred'],
+  [/^That time has already passed$/, () => 'To vreme je već prošlo'],
+  [/^That trip has already left$/, () => 'Taj polazak je već prošao'],
+  [/^It is your own trip$/, () => 'To je tvoj put'],
+  [/^You are already coming along$/, () => 'Već ideš'],
+  [/^You are not on that trip$/, () => 'Ne ideš na taj put'],
+  [/^That bus does not run that day$/, () => 'Taj autobus ne vozi tog dana'],
+  [/^That bus has already left$/, () => 'Taj autobus je već otišao'],
+  [/^That bus is cancelled that day$/, () => 'Taj autobus je otkazan tog dana'],
+  [/^You already have a seat on that bus$/, () => 'Već imaš mesto u tom autobusu'],
+  [/^The bus is full$/, () => 'Autobus je pun'],
+  [/^You have no seat on that bus$/, () => 'Nemaš mesto u tom autobusu'],
+  [/^Another bus provider already goes by (.+)$/, (m) => `Već postoji prevoznik pod nazivom ${m[1]}`],
+  [/^(.+) still has bus lines; remove them first$/, (m) => `Prevoznik ${m[1]} još ima linije; prvo njih ukloni`],
+  [
+    /^(\d+) people already have a seat on (\S+); the bus cannot have fewer seats$/,
+    (m) => `Dana ${m[2]} mesto već ima ${srPlural(Number(m[1]), 'osoba', 'osobe', 'osoba')}; autobus ne može imati manje mesta`,
+  ],
+  [/^This link does not work any more; ask the office for a new one$/, () => 'Ovaj link više ne radi; zatraži novi od kancelarije'],
+  [/^Pick at least one day of the week$/, () => 'Izaberi bar jedan dan u sedmici'],
+  [/^at most (\d+) stops on a bus line$/, (m) => `Autobuska linija može imati najviše ${m[1]} usputne stanice`],
+  [/^arrival_time must be after departure_time$/, () => 'Vreme dolaska mora biti posle polaska'],
+  [/^Pick the day this is about$/, () => 'Izaberi dan na koji se odnosi'],
+  [/^Say how many minutes late the bus is$/, () => 'Upiši koliko minuta autobus kasni'],
+  [/^Write what the announcement says$/, () => 'Napiši šta obaveštenje kaže'],
   // Pydantic (schemas.py), possibly prefixed with the field by api.ts: "origin: must not be empty".
   [/^return_time must be after departure_time$/, () => 'Vreme povratka mora biti posle polaska'],
   [/^corporate_car_id is required for a corporate car$/, () => 'Izaberi zajednički auto'],
@@ -2001,6 +2236,11 @@ const SR_FIELDS: Record<string, string> = {
   body: 'Poruka',
   note: 'Napomena',
   token: 'Link',
+  arrival_time: 'Vreme dolaska',
+  days: 'Dani',
+  day: 'Dan',
+  delay_minutes: 'Kašnjenje',
+  provider_id: 'Prevoznik',
 }
 
 const SR_FIELD_MSGS: [RegExp, string][] = [
@@ -2132,6 +2372,10 @@ const sr: Messages = {
     ownHint: 'Voziš ti, kolege idu s tobom',
     ask: 'Treba mi mesto',
     askHint: 'Vozi neko drugi',
+    bus: 'Zajednički autobus',
+    busHint: 'Mesto u naručenom autobusu',
+    trip: 'Vozom ili autobusom',
+    tripHint: 'Javi kad ideš, kolege ti se pridruže',
   },
 
   next: {
@@ -2225,11 +2469,12 @@ const sr: Messages = {
     kinds: 'O čemu da te obaveštavamo',
     kindsOff: 'Važi kada uključiš obaveštenja.',
     category: {
-      seats: ['Mesta', 'Neko uđe ili izađe, ili se oslobodi mesto za tebe. Kad ostaneš bez mesta, obaveštenje stiže uvek'],
+      seats: ['Mesta', 'Neko uđe ili izađe, pridruži ti se u vozu, ili se oslobodi mesto za tebe. Kad ostaneš bez mesta, obaveštenje stiže uvek'],
       changes: ['Izmene vožnji', 'Vožnja u kojoj si se pomeri, kasni ili ukloni, ili te upišu kao vozača'],
       reminders: ['Podsetnici', 'Pre polaska, i da upišeš kilometražu kad se zajednički auto vrati'],
       messages: ['Poruke', 'Neko napiše nešto u razgovoru tvoje vožnje'],
       requests: ['Zahtevi za prevoz', 'Neko traži prevoz na putu koji voziš, ili ti vozač ponudi prevoz koji si tražio/la'],
+      bus: ['Zajednički autobus', 'Prevoznik javi nešto o autobusu kojim ideš. Kad je autobus otkazan, obaveštenje stiže uvek'],
       approvals: ['Odobrenja zajedničkog auta', 'Zahtev preko dozvoljenog i odgovor na tvoj'],
       cars: ['Prijave o zajedničkom autu', 'Neko prijavi problem sa zajedničkim autom, ili autu ističe registracija ili dolazi servis'],
     },
@@ -2864,6 +3109,26 @@ const sr: Messages = {
           return `${admin} je dodao/la cenu goriva od ${subject}`
         case 'fuel_price_removed':
           return `${admin} je uklonio/la cenu goriva od ${subject}`
+        case 'bus_provider_added':
+          return `${admin} je dodao/la prevoznika: ${subject}`
+        case 'bus_provider_edited':
+          return `${admin} je izmenio/la prevoznika: ${subject}`
+        case 'bus_provider_removed':
+          return `${admin} je uklonio/la prevoznika: ${subject}`
+        case 'bus_link_issued':
+          return `${admin} je napravio/la novi link za prevoznika: ${subject}`
+        case 'bus_link_revoked':
+          return `${admin} je isključio/la link prevoznika: ${subject}`
+        case 'bus_line_added':
+          return `${admin} je dodao/la autobusku liniju: ${subject}`
+        case 'bus_line_edited':
+          return `${admin} je izmenio/la autobusku liniju: ${subject}`
+        case 'bus_line_removed':
+          return `${admin} je uklonio/la autobusku liniju: ${subject}`
+        case 'bus_announced':
+          return `${admin} je objavio/la obaveštenje o autobusu u ime prevoznika: ${subject}`
+        case 'bus_announcement_removed':
+          return `${admin} je povukao/la obaveštenje o autobusu prevoznika: ${subject}`
         case 'settings_changed':
           return `${admin} je promenio/la pravo na zajednički auto ili naknadu`
         default:
@@ -2923,6 +3188,10 @@ const sr: Messages = {
       share_max_hours: 'Sati zaredom',
       allowance_fuel: 'Gorivo za naknadu',
       allowance_cap: 'Neoporezivo mesečno',
+      arrival_time: 'Dolazak',
+      phone: 'Telefon',
+      note: 'Napomena',
+      provider_id: 'Prevoznik',
     },
   },
 
@@ -3492,6 +3761,14 @@ const sr: Messages = {
         ],
       },
       {
+        title: 'Autobus i voz',
+        steps: [
+          'Dodirni **Nova vožnja**, pa **Zajednički autobus**: izaberi dan i **Zauzmi mesto**, da vozač zna koliko ljudi da sačeka. **Oslobodi mesto** ga vraća.',
+          'Tvoje mesto se vidi među vožnjama tog dana, a autobus koji vozi jednom tamo vide svi. Kad prevoznik javi da autobus kasni ili ne vozi, stiže ti obaveštenje i kartica na vrhu **Vožnji**.',
+          'Ideš vozom ili nekim svojim autobusom? **Nova vožnja**, pa **Vozom ili autobusom**, i svi to vide. Na putu kolege dovoljno je **Idem i ja**; ništa se ne rezerviše, samo se zna ko putuje zajedno.',
+        ],
+      },
+      {
         title: 'Poruke',
         steps: [
           'Svaka vožnja ima **Poruke**. Svi u autu dobijaju obaveštenje kad napišeš nešto: kašnjenje, skretanje, veliki kofer.',
@@ -3525,6 +3802,7 @@ const sr: Messages = {
           'U **Zajedničkim automobilima**, ⋯ na autu ga menja, povlači ili briše, a dodavanje je na dnu liste. **Označi kao rešeno** briše prijavljeni problem, ⋯ na prijavi je ispravlja ili uklanja, a **Korišćenje** pokazuje kako se automobili koriste.',
           '**Ljudi** služi da postaviš administratore, napraviš link za novu lozinku (prosleđuješ ga lično) i obrišeš naloge.',
           '**Sve vožnje** su sve vožnje u izabranom periodu, uz preuzimanje kao tabelu. **Dnevnik administratora** beleži svaku izmenu tuđe vožnje, auta ili naloga.',
+          '**Zajednički autobusi** čuvaju prevoznike i njihove polaske, svaki **Jednom** za jedan dan ili **Svake sedmice**. **Napravi link** daje prevozniku njegovu stranicu za obaveštenja, bez naloga; **Objavi obaveštenje** prenosi ono što ti je javio na drugi način.',
         ],
       },
     ],
@@ -3589,6 +3867,148 @@ const sr: Messages = {
     nameNeeded: 'Daj ime ovom mestu.',
   },
 
+  bus: {
+    title: 'Zajednički autobus',
+    manage: 'Zajednički autobusi',
+    takeSeat: 'Zauzmi mesto',
+    giveUp: 'Oslobodi mesto',
+    youreIn: 'Imaš mesto',
+    full: 'Pun',
+    gone: 'Otišao',
+    cancelled: 'Otkazan',
+    late: (min) => `kasni ${min} min`,
+    seatsLeft: (n) => `još ${srPlural(n, 'mesto', 'mesta', 'mesta')}`,
+    arrives: (time) => `stiže u ${time}`,
+    via: (stops) => `preko: ${stops}`,
+    onBoard: (n) => `${srPlural(n, 'putnik', 'putnika', 'putnika')} u autobusu`,
+    noBusDay: 'Ovog dana nema autobusa',
+    nextBus: (day) => `Sledeći autobus: ${day}`,
+    none: 'Još nema autobusa',
+    setUp: 'Podesi autobus',
+    call: (name) => `Pozovi: ${name}`,
+    seat: (provider) => `Autobus · ${provider}`,
+    row: (time, origin, destination, provider) => `Autobus, ${time}, ${origin} do ${destination}, ${provider}`,
+    days: ['Pon', 'Uto', 'Sre', 'Čet', 'Pet', 'Sub', 'Ned'],
+    everyDay: 'Svakog dana',
+    news: {
+      label: 'Od prevoznika',
+      cancelled: 'Autobus je otkazan',
+      delayed: (min) => `Autobus kasni ${min} min`,
+      info: (provider) => `${provider}: o autobusu`,
+      allLines: (provider) => `Svi autobusi prevoznika ${provider}`,
+      via: (provider, author) => `${provider}, preneo/la ${author}`,
+      see: 'Pogledaj autobus',
+      more: (n) => `još ${n}`,
+    },
+    announce: {
+      title: 'Novo obaveštenje',
+      kind: 'Šta se desilo',
+      kinds: { delay: 'Kasni', cancelled: 'Otkazan', info: 'Vest' },
+      line: 'Koji autobus',
+      allLines: 'Svi autobusi',
+      day: 'Dan',
+      oneDay: 'Odnosi se na jedan dan',
+      minutes: 'Koliko kasni',
+      minutesChoice: (min) => `${min} min`,
+      text: 'Poruka',
+      post: 'Objavi',
+      posting: 'Objavljivanje…',
+      posted: 'Objavljeno',
+      list: 'Objavljeno',
+      none: 'Ništa nije objavljeno.',
+      takeBack: 'Povuci',
+      shownUntil: (day) => `prikazuje se do ${day}`,
+    },
+    admin: {
+      providers: 'Prevoznici',
+      lines: 'Polasci',
+      addProvider: 'Dodaj prevoznika',
+      addLine: 'Dodaj polazak',
+      newProvider: 'Novi prevoznik',
+      editProvider: 'Izmeni prevoznika',
+      company: 'Firma',
+      phone: 'Telefon dispečera',
+      noProviders: 'Počni od firme koja vozi autobus.',
+      noLines: 'Još nema polazaka.',
+      linkOn: (day) => `Link napravljen ${day}`,
+      linkOff: 'Nema link',
+      makeLink: 'Napravi link',
+      newLink: 'Napravi novi link',
+      revokeLink: 'Isključi link',
+      linkTitle: (name) => `Link za prevoznika ${name}`,
+      linkHint: 'Ko otvori ovaj link, objavljuje obaveštenja u ime prevoznika i vidi koliko ljudi dolazi, ali ne i ko. Prikazuje se samo sada, a novi link gasi stari.',
+      linkCopied: 'Link je kopiran',
+      linkOffDone: 'Link je isključen',
+      announce: 'Objavi obaveštenje',
+      removeProvider: (name) => `Ukloniti prevoznika ${name}?`,
+      removeProviderBody: 'Sa njim odlaze i njegova obaveštenja.',
+      newLine: 'Novi polazak',
+      editLine: 'Izmeni polazak',
+      provider: 'Prevoznik',
+      from: 'Od',
+      to: 'Do',
+      stops: 'Usputne stanice',
+      stopsHint: 'Po jedna u redu.',
+      departs: 'Polazak',
+      arrives: 'Dolazak',
+      noArrival: 'Nije navedeno',
+      setArrival: 'Dodaj vreme dolaska',
+      runs: 'Vozi',
+      once: 'Jednom',
+      weekly: 'Svake sedmice',
+      day: 'Dan',
+      runsOn: 'Vozi danima',
+      seats: 'Mesta',
+      name: 'Naziv',
+      note: 'Napomena',
+      noteHint: 'Prikazuje se uz autobus: gde staje, šta poneti.',
+      retire: 'Povuci iz saobraćaja',
+      bringBack: 'Vrati u saobraćaj',
+      retired: 'Ne vozi',
+      removeLine: (label) => `Ukloniti polazak ${label}?`,
+      removeLineBody: 'Svi koji imaju mesto u tom autobusu ostaju bez njega i dobijaju obaveštenje.',
+      retireBody: 'Svi koji imaju mesto u tom autobusu ostaju bez njega i dobijaju obaveštenje. Polazak može da se vrati.',
+      saved: 'Sačuvano',
+    },
+    desk: {
+      tagline: 'Ono što ovde objaviš stiže ljudima koji imaju mesto u tvom autobusu.',
+      coming: 'Ko dolazi',
+      count: (taken, seats) => `${taken} od ${seats}`,
+      nobody: 'Još niko nije zauzeo mesto.',
+      deadLink: 'Ovaj link više ne radi. Zatraži novi od kancelarije.',
+      noLines: 'Kancelarija još nije dodala tvoje autobuse.',
+    },
+  },
+
+  trip: {
+    newTitle: 'Idem vozom ili autobusom',
+    editTitle: 'Izmeni put',
+    mode: 'Čime',
+    modes: { train: 'Voz', bus: 'Autobus' },
+    day: 'Dan',
+    leaves: 'Polazak',
+    from: 'Od',
+    to: 'Do',
+    note: 'Napomena',
+    notePlaceholder: 'Koji voz, gde se nalazimo',
+    post: 'Objavi',
+    posted: 'Objavljeno. Kolege mogu da ti se pridruže',
+    saved: 'Sačuvano',
+    by: (mode, name) => `${mode === 'train' ? 'Voz' : 'Autobus'} · ${name}`,
+    row: (mode, time, origin, destination, name) => `${mode === 'train' ? 'Voz' : 'Autobus'}, ${time}, ${origin} do ${destination}, ${name}`,
+    going: (n) => srPassengers(n),
+    mine: 'Ideš',
+    people: (n) => `Putuje: ${srPlural(n, 'osoba', 'osobe', 'osoba')}`,
+    join: 'Idem i ja',
+    leave: 'Ipak ne idem',
+    callOff: 'Otkaži put',
+    callOffTitle: 'Otkazati put?',
+    callOffBody: (n) => (n === 0 ? 'Još ti se niko nije pridružio.' : n === 1 ? 'Obaveštenje stiže kolegi koji ide s tobom.' : 'Obaveštenje stiže kolegama koje idu s tobom.'),
+    calledOff: 'Put je otkazan',
+    left: 'Prošao',
+    missing: 'Tog puta više nema',
+  },
+
   notices: {
     label: 'Izgubljena mesta',
     takenOut: (by) => `${by} te je uklonio/la iz auta`,
@@ -3623,6 +4043,18 @@ const sr: Messages = {
     done: 'Važi',
     step: (n, of) => `${n} od ${of}`,
     entries: {
+      train: {
+        title: 'U vozu ima mesta i za kolege',
+        body: 'Ideš vozom? Javi. **Nova vožnja**, pa **Vozom ili autobusom**: dan, vreme, pravac i reč-dve o tome koji je voz. Put se vidi svima na **Vožnjama**, pored automobila, a jedan dodir na **Idem i ja** dovodi kolegu na sedište do tvog. Niko ne vozi i ništa se ne rezerviše, samo se zna ko putuje zajedno. Pravljenje da se niste videli na peronu zvanično je ukinuto.',
+      },
+      bus: {
+        title: 'Autobus je ušao u Karpul',
+        body: "Kad firma iznajmi autobus, za tim-bilding ili za svaki ponedeljak, on je sada u Karpulu. Autobus koji vozi jednom vidi se na **Vožnjama** tog dana; svaki autobus je pod **Nova vožnja**, **Zajednički autobus** (i pod **Ti**). **Zauzmi mesto**, da vozač zna koliko ljudi da sačeka. Kad prevoznik javi da autobus kasni ili ne vozi, to čuješ pravo od njega: stiže obaveštenje i kartica na vrhu **Vožnji**. Nema više pravljenja društva stanici dok autobus spava.",
+      },
+      busAdmin: {
+        title: 'Sada vodiš autobusku firmu (skoro)',
+        body: "**Zajednički autobusi** pod **Upravljanje** čuvaju polaske: dodaj firmu, pa svaki autobus, **Jednom** za jedan dan ili **Svake sedmice** (povratak je poseban polazak). **Napravi link** daje prevozniku njegovu stranicu, bez naloga: tamo objavljuje kašnjenja i otkazivanja pravo ljudima koji imaju mesto i vidi koliko ih dolazi svakog dana, ali ne i ko. Link je otišao na pogrešnu adresu? Napravi novi i stari prestaje da radi. Javili su telefonom? **Objavi obaveštenje** prenosi poruku u njihovo ime.",
+      },
       privateRide: {
         title: 'Samo sa spiska',
         body: 'Nije svaka vožnja za celu firmu. Voziš svoj auto? Uključi **Privatna vožnja** u formi za vožnju (pod **Napredno**) i vožnja je samo za ljude sa tvoje **liste gostiju**, plus one koje ti dodaš. Niko drugi je ne vidi, ni na tabli ni preko linka. Lista je pod **Ti**, važi za svaku tvoju privatnu vožnju, a na nju može i drugarov majstor, samo da ima nalog. Zajednički automobili ostaju svačiji, pa tog prekidača kod njih nema. Crveni tepih nije u ponudi.',

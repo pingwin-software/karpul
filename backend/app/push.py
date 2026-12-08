@@ -65,20 +65,23 @@ class Target:
 # What a person can switch off, kind by kind (`User.push_muted`, the
 # Notifications sheet). Every `kind` notify() sends belongs to exactly one.
 CATEGORIES: dict[str, tuple[str, ...]] = {
-    "seats": ("got_in", "got_out", "taken_out", "guest_taken_out", "seat_freed", "passenger_here", "no_show"),
-    "changes": ("change_asked", "change_agreed", "change_declined", "time_suggested", "suggestion_accepted", "suggestion_declined", "running_late", "ride_changed", "ride_removed", "ride_assigned", "ride_given", "stop_added", "driver_needed", "driver_still_needed", "driver_found", "no_driver", "car_blocked"),
+    "seats": ("got_in", "got_out", "taken_out", "guest_taken_out", "seat_freed", "passenger_here", "no_show", "trip_joined", "trip_left"),
+    "changes": ("change_asked", "change_agreed", "change_declined", "time_suggested", "suggestion_accepted", "suggestion_declined", "running_late", "ride_changed", "ride_removed", "ride_assigned", "ride_given", "stop_added", "driver_needed", "driver_still_needed", "driver_found", "no_driver", "car_blocked", "trip_changed", "trip_off"),
     "reminders": ("leaving_soon", "note_km", "log_yours", "log_claim"),
     "messages": ("message",),
     "requests": ("request_made", "request_answered"),
     "approvals": ("approval_requested", "reset_requested", "ride_approved", "ride_declined", "garage_plate", "plate_registered", "approval_waiting", "driver_wanted"),
     "cars": ("car_issue", "fleet_registration", "fleet_insurance", "fleet_service", "fleet_tyres"),
+    "bus": ("bus_news", "bus_delayed", "bus_cancelled", "bus_off"),
 }
 CATEGORY_OF = {kind: category for category, kinds in CATEGORIES.items() for kind in kinds}
 # Losing a seat someone counted on cannot be switched off: muting "seats"
 # silences the rest of that category, never these.
 # Nor is the shared car you asked for being approved: it is the cue to tell
 # the office, and the record of who told it is kept by that.
-ALWAYS_SENT = frozenset({"taken_out", "guest_taken_out", "ride_removed", "car_blocked", "ride_approved"})
+# Nor a bus you have a seat on that will not come (app/buses.py), nor a
+# colleague's trip you were joining being called off (app/trips.py).
+ALWAYS_SENT = frozenset({"taken_out", "guest_taken_out", "ride_removed", "car_blocked", "ride_approved", "bus_cancelled", "bus_off", "trip_off"})
 # Kinds whose body names the car before the "when and where", and whose tap
 # opens the mail to the office about the ride (`/ride/{id}?mail=1`): days
 # later, the driver will not remember which booking it was.
@@ -157,6 +160,14 @@ TEXTS: dict[str, dict[str, Any]] = {
         "fleet_service": lambda car, days=None, km=None: f"{car}: the service is due "
         + (f"in {km} km" if km is not None and km > 0 and (days is None or days > 0) else "now" if (km is not None and km <= 0) or (days is not None and days <= 0) else f"in {days} days"),
         "fleet_tyres": lambda car, days=None, km=None: f"{car} still has summer tyres in the winter season",
+        "bus_news": lambda provider: f"{provider}: about the bus",
+        "bus_delayed": lambda minutes: f"The bus is running {minutes} min late",
+        "bus_cancelled": lambda: "The bus is cancelled",
+        "bus_off": lambda: "Your bus no longer runs",
+        "trip_joined": lambda name, mode: f"{name} is coming with you by {mode}",
+        "trip_left": lambda name, mode: f"{name} is not coming by {mode} after all",
+        "trip_changed": lambda name, mode: f"{name} changed the trip by {mode}",
+        "trip_off": lambda name, mode: f"{name} is not going by {mode} after all",
         "when": lambda day, hhmm, origin, destination: f"{day} {hhmm}, {origin} to {destination}",
         "back": lambda hhmm: f"back {hhmm}",
         # Not strftime: its names follow the server's locale, not the reader's.
@@ -216,6 +227,14 @@ TEXTS: dict[str, dict[str, Any]] = {
         "fleet_service": lambda car, days=None, km=None: f"{car}: servis je "
         + (f"za {km} km" if km is not None and km > 0 and (days is None or days > 0) else "na redu sada" if (km is not None and km <= 0) or (days is not None and days <= 0) else f"za {_sr_days(days)}"),
         "fleet_tyres": lambda car, days=None, km=None: f"{car} još ima letnje gume u zimskom periodu",
+        "bus_news": lambda provider: f"{provider}: o autobusu",
+        "bus_delayed": lambda minutes: f"Autobus kasni {minutes} min",
+        "bus_cancelled": lambda: "Autobus je otkazan",
+        "bus_off": lambda: "Tvoj autobus više ne vozi",
+        "trip_joined": lambda name, mode: f"{name} ide s tobom {_sr_by(mode)}",
+        "trip_left": lambda name, mode: f"{name} ipak ne ide s tobom {_sr_by(mode)}",
+        "trip_changed": lambda name, mode: f"{name} je izmenio/la put {_sr_by(mode)}",
+        "trip_off": lambda name, mode: f"{name} ipak ne ide {_sr_by(mode)}",
         "when": lambda day, hhmm, origin, destination: f"{day} {hhmm}, {origin} do {destination}",
         "back": lambda hhmm: f"povratak {hhmm}",
         "day": lambda d: f"{('pon', 'uto', 'sre', 'čet', 'pet', 'sub', 'ned')[d.weekday()]} {d.day}. "
@@ -249,6 +268,11 @@ def _sr_due(days: int | None, ran_out: str = "je istekla") -> str:
     if days == 0:
         return "ističe danas"
     return f"ističe za {_sr_days(days)}"
+
+
+def _sr_by(mode: str) -> str:
+    """Serbian "by train" / "by bus" (a colleague's trip, app/trips.py)."""
+    return "autobusom" if mode == "bus" else "vozom"
 
 
 def _sr_cars(n: int) -> str:
@@ -412,4 +436,20 @@ def notify(
         lambda locale: ride_message(kind, snapshot, locale, url=url, body=body, request=asked, **args),
         identity,
     )
+    return len(targets)
+
+
+def notify_with(session: Session, user_ids: list[int | None], kind: str, make_message) -> int:
+    """`notify` for news that is about no ride (a bus, app/buses.py):
+    `make_message(locale)` builds the notification for each browser's
+    language. The same rules hold: nothing without a key, nobody who muted
+    the kind's category. Whatever `make_message` reads must already be plain
+    values: it runs on the push thread, after the request's session is gone."""
+    identity = vapid()
+    if identity is None:
+        return 0
+    targets = targets_for(session, user_ids, kind)
+    if not targets:
+        return 0
+    _executor.submit(deliver_all, targets, make_message, identity)
     return len(targets)

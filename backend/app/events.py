@@ -21,6 +21,7 @@ Event shapes (JSON):
     {"type": "request.deleted", "request_id": 4}
     {"type": "photos.changed"}    # a profile photo came, went or changed name
     {"type": "guests.changed"}    # a guest list you own or are on changed; only those accounts hear
+    {"type": "buses.changed"}     # a bus line, a seat on one or an announcement changed
     {"type": "ping"}              # keepalive, sent when nothing else happened
 
 If the app is ever run with several workers this hub has to be replaced by a
@@ -198,3 +199,9 @@ def guests_changed(user_ids: list[int] | set[int]) -> None:
     fetch theirs again (which private rides open for them). Nobody else hears."""
     for uid in user_ids:
         hub.publish({"type": "guests.changed"}, user_id=uid)
+
+
+def buses_changed() -> None:
+    """The bus timetable, who is on a bus, or what a provider announced
+    changed (app/buses.py): every tab fetches the buses again."""
+    hub.publish({"type": "buses.changed"})

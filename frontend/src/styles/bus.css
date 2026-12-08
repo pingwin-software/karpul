@@ -1,0 +1,455 @@
+/* --- The bus (components/BusSheet.tsx, BusNote.tsx, BusAdmin.tsx, ProviderDesk.tsx) ---
+   Cells on the grouped ground like the rest: a card per departure with the
+   time leading and one capsule to press, and the provider's word as a card
+   with a megaphone on a tile whose colour is the kind (red off, amber late,
+   the tint for plain news). Nothing bounces: what arrives fades up once. */
+.tile-purple {
+  background: #5e5ce6;
+}
+.tile-teal {
+  background: #30b0c7;
+}
+
+/* A colleague's trip by train or bus (components/TripSheet.tsx): the bus's
+   card for when and where, then who is going as a plain list. */
+.trip-sheet .section-title {
+  margin-top: 1.1rem;
+}
+.trip-riders {
+  --group-inset: 3.5rem;
+  margin-bottom: 1rem;
+}
+.trip-riders .group-row {
+  min-height: 48px;
+}
+.trip-own {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+/* An announcement. */
+.bus-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.bus-news {
+  margin-bottom: 0.9rem;
+}
+.bus-note {
+  --note: var(--green);
+  --note-soft: var(--green-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  animation: bus-in var(--dur-gentle) var(--ease-glide) both;
+}
+.bus-note-delay {
+  --note: #a15c00;
+  --note-soft: #fef3c7;
+}
+.bus-note-cancelled {
+  --note: var(--red);
+  --note-soft: var(--red-soft);
+}
+.bus-note-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.bus-note-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--note-soft);
+  color: var(--note);
+}
+.bus-note-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.bus-note-text strong {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.bus-note-text span,
+.bus-note-text small {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.bus-note-text p {
+  margin: 0.2rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.bus-note-arrow {
+  display: inline-block;
+  vertical-align: -1px;
+}
+.bus-note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.bus-news-more {
+  margin-right: auto;
+  align-self: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.bus-note-actions .btn {
+  min-height: 36px;
+}
+@keyframes bus-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* A day's departures. */
+.bus-trips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.bus-trip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.95rem 1rem 1rem;
+  transition: opacity var(--dur-normal) var(--ease-glide);
+}
+.bus-trip-closed {
+  opacity: 0.62;
+}
+.bus-trip-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.bus-trip-time {
+  flex: none;
+  min-width: 3.1rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.bus-trip-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bus-trip-text strong {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.3rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.bus-trip-text small {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.bus-state {
+  flex: none;
+  padding-top: 0.15rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.bus-state-mine {
+  color: var(--green);
+  font-weight: 600;
+}
+.bus-state-off {
+  color: var(--red);
+  font-weight: 600;
+}
+.bus-trip-late {
+  align-self: flex-start;
+}
+.bus-trip-note {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.bus-riders {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+.bus-riders .avatar {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.bus-riders .avatar + .avatar {
+  margin-left: -3px;
+}
+.bus-riders-count {
+  margin-left: 0.6rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.bus-phones a.group-row {
+  text-decoration: none;
+}
+.bus-phones .drawer-item-icon {
+  color: var(--green);
+}
+.bus-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
+}
+.bus-empty-action {
+  margin-top: 0.6rem;
+}
+
+/* The admins' screen. */
+.bus-admin .section-title:not(:first-child) {
+  margin-top: 0.4rem;
+}
+.bus-admin-add {
+  align-self: flex-start;
+}
+.bus-admin-time {
+  flex: none;
+  width: 48px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.bus-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.bus-line-arrives {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.bus-line-arrives > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.bus-announce textarea {
+  resize: vertical;
+}
+
+/* The provider's own page. */
+.desk {
+  max-width: 480px;
+  gap: 1.4rem;
+}
+.desk-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.desk-day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.desk .upcoming-head {
+  position: static;
+  font-size: 1.05rem;
+  backdrop-filter: none;
+  background: none;
+}
+.desk-count-n {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.desk-posted {
+  margin: 0;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--green);
+  animation: bus-in var(--dur-gentle) var(--ease-glide) both;
+}
+.desk .lang {
+  align-self: center;
+}
+
+/* --- What's new: the bus (components/WhatsNewArt.tsx) -------------------------
+   Loops of 6s; the styles here are each loop's last frame, which is what
+   stays on screen when motion is reduced. */
+.wn-busdemo {
+  gap: 0.6rem;
+}
+.wn-bus-time {
+  flex: none;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.wn-bus-in {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  animation: wn-bus-in 6s var(--ease-glide) infinite;
+}
+.wn-bus-btn {
+  justify-content: center;
+  animation: wn-bus-press 6s var(--ease-glide) infinite;
+}
+.wn-bus-btn .wn-line {
+  flex: none;
+  width: 45%;
+}
+.wn-bus-late {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: #fef3c7;
+  color: #a15c00;
+  animation: wn-bus-late 6s var(--ease-glide) infinite;
+}
+.wn-bus-late .wn-line {
+  flex: 1;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+/* A megaphone, in two strokes: a cone and its handle. */
+.wn-bus-horn {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-block: 0.4rem solid transparent;
+  border-right: 0.75rem solid currentColor;
+  border-radius: 2px;
+}
+.wn-bus-min {
+  flex: none;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.wn-bus-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+}
+.wn-bus-link .wn-line {
+  flex: 1;
+}
+.wn-bus-key {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 0.18rem solid var(--green);
+  border-radius: 50%;
+}
+.wn-bus-copied {
+  width: 1.2rem;
+  height: 1.2rem;
+  animation-name: wn-bus-copied;
+}
+.wn-bus-word {
+  background: var(--green-soft);
+  color: var(--green-dark);
+  animation-name: wn-bus-word;
+}
+.wn-bus-count {
+  animation: wn-bus-count 6s var(--ease-glide) infinite;
+}
+.wn-bus-n {
+  flex: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--green-dark);
+}
+.wn-train-faces {
+  display: flex;
+  gap: 0.3rem;
+}
+.wn-train-face {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.wn-train-b {
+  background: #dbeafe;
+  color: #1d4ed8;
+  animation: wn-bus-in 6s var(--ease-glide) infinite;
+}
+.wn-train-c {
+  background: #fef3c7;
+  color: #a15c00;
+  animation: wn-train-c 6s var(--ease-glide) infinite;
+}
+@keyframes wn-train-c {
+  0%, 50% { opacity: 0; transform: scale(0.6); }
+  60%, 94% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes wn-bus-press {
+  0%, 16% { opacity: 1; transform: scale(1); }
+  22% { opacity: 1; transform: scale(0.96); }
+  30%, 100% { opacity: 0.45; transform: scale(1); }
+}
+@keyframes wn-bus-in {
+  0%, 26% { opacity: 0; transform: scale(0.6); }
+  36%, 94% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes wn-bus-late {
+  0%, 50% { opacity: 0; transform: translateY(6px); }
+  60%, 94% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(0); }
+}
+@keyframes wn-bus-copied {
+  0%, 10% { opacity: 0; transform: scale(0.6); }
+  20%, 94% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes wn-bus-word {
+  0%, 34% { opacity: 0; transform: translateY(6px); }
+  44%, 94% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(0); }
+}
+@keyframes wn-bus-count {
+  0%, 58% { opacity: 0; transform: translateY(6px); }
+  68%, 94% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(0); }
+}
