@@ -31,7 +31,17 @@ export function BusAnnounceForm({ lines, busy, error, onPost }: Props) {
   const t = useT()
   const [kind, setKind] = useState<BusKind>('delay')
   const [lineId, setLineId] = useState<number>(lines.length === 1 ? lines[0].id : ALL)
-  const [day, setDay] = useState(todayISO)
+  // A bus that runs once is about its own day.
+  const dayOf = (id: number) => lines.find((l) => l.id === id)?.day ?? null
+  const [day, setDay] = useState(() => {
+    const once = dayOf(lineId)
+    return once !== null && once >= todayISO() ? once : todayISO()
+  })
+  const pickLine = (id: number) => {
+    setLineId(id)
+    const once = dayOf(id)
+    if (once !== null && once >= todayISO()) setDay(once)
+  }
   const [oneDay, setOneDay] = useState(false)
   const [minutes, setMinutes] = useState(15)
   const [body, setBody] = useState('')
@@ -61,7 +71,7 @@ export function BusAnnounceForm({ lines, busy, error, onPost }: Props) {
         <Select
           label={t.bus.announce.line}
           value={lineId}
-          onChange={setLineId}
+          onChange={pickLine}
           options={[{ value: ALL, label: t.bus.announce.allLines }, ...lines.map((l) => ({ value: l.id, label: lineLabel(l) }))]}
         />
       </div>

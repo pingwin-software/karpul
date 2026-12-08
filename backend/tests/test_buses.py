@@ -429,3 +429,81 @@ def test_bus_pushes_can_be_muted_except_a_bus_that_will_not_come():
 
     assert {k for k, c in CATEGORY_OF.items() if c == "bus"} == {"bus_news", "bus_delayed", "bus_cancelled", "bus_off"}
     assert {"bus_cancelled", "bus_off"} <= ALWAYS_SENT
+
+
+# --- a bus that runs once -----------------------------------------------------
+
+
+@pytest.fixture()
+def charter(client, admin_auth, provider):
+    """The bus to the team day: once, eight days from now, three seats."""
+    day = date.today() + timedelta(days=8)
+    r = client.post(
+        "/api/buses/lines",
+        json={"provider_id": provider["id"], "name": "Team day", "origin": "Novi Sad", "destination": "Zlatibor", "departure_time": "07:00", "day": day.isoformat(), "seats": 3},
+        headers=admin_auth,
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_a_bus_that_runs_once_runs_only_that_day(client, charter):
+    day = date.fromisoformat(charter["day"])
+    # Its weekdays are that day's, whatever was sent.
+    assert charter["days"] == str(day.isoweekday())
+    week_later = take(client, charter, day + timedelta(days=7), "Ana Anić")
+    assert week_later.status_code == 422 and week_later.json()["detail"] == "That bus does not run that day"
+    assert take(client, charter, day, "Ana Anić").status_code == 201
+    board = client.get("/api/buses").json()
+    assert [(b["name"], b["day"]) for b in board["lines"]] == [("Team day", day.isoformat())]
+
+
+def test_a_bus_cannot_be_set_for_a_day_gone_by(client, admin_auth, provider, charter):
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    body = {"provider_id": provider["id"], "origin": "Novi Sad", "destination": "Zlatibor", "departure_time": "07:00", "day": yesterday, "seats": 3}
+    r = client.post("/api/buses/lines", json=body, headers=admin_auth)
+    assert r.status_code == 422 and r.json()["detail"] == "That day is already over"
+    r = client.patch(f"/api/buses/lines/{charter['id']}", json={"day": yesterday}, headers=admin_auth)
+    assert r.status_code == 422 and r.json()["detail"] == "That day is already over"
+
+
+def test_a_bus_moved_to_another_day_takes_its_seats(client, admin_auth, charter, pushes):
+    day = date.fromisoformat(charter["day"])
+    take(client, charter, day, "Ana Anić")
+    r = client.patch(f"/api/buses/lines/{charter['id']}", json={"day": (day + timedelta(days=1)).isoformat()}, headers=admin_auth)
+    assert r.status_code == 200 and r.json()["day"] == (day + timedelta(days=1)).isoformat()
+    assert client.get("/api/buses").json()["days"] == []
+    assert [p[0] for p in pushes] == ["bus_off"]
+
+
+def test_a_bus_goes_from_once_to_every_week_and_back(client, admin_auth, charter):
+    r = client.patch(f"/api/buses/lines/{charter['id']}", json={"day": None, "days": "15"}, headers=admin_auth)
+    assert r.status_code == 200 and (r.json()["day"], r.json()["days"]) == (None, "15")
+    assert take(client, charter, next_weekday(1), "Ana Anić").status_code == 201
+    # A weekly line with no weekday is still refused.
+    r = client.patch(f"/api/buses/lines/{charter['id']}", json={"days": ""}, headers=admin_auth)
+    assert r.status_code == 422
+
+
+def test_a_bus_that_ran_once_is_history_the_day_after(client, admin_auth, charter, session_factory):
+    from app.models import BusLine
+
+    with session_factory() as s:
+        row = s.get(BusLine, charter["id"])
+        row.day = date.today() - timedelta(days=1)
+        s.add(row)
+        s.commit()
+    assert client.get("/api/buses").json()["lines"] == []
+    assert client.get("/api/buses/admin", headers=admin_auth).json()["lines"] == []
+
+
+def test_the_provider_counts_heads_for_a_bus_far_off(client, admin_auth, provider, key):
+    day = date.today() + timedelta(days=40)
+    far = client.post(
+        "/api/buses/lines",
+        json={"provider_id": provider["id"], "origin": "Novi Sad", "destination": "Zlatibor", "departure_time": "07:00", "day": day.isoformat(), "seats": 50},
+        headers=admin_auth,
+    ).json()
+    take(client, far, day, "Ana Anić")
+    desk = client.anon.get("/api/buses/provider", headers={"X-Provider-Key": key}).json()
+    assert desk["counts"] == [{"line_id": far["id"], "date": day.isoformat(), "taken": 1}]

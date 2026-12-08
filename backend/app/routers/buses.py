@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, s
 from pydantic import ValidationError
 from sqlmodel import Session, col, delete, func, select
 
-from .. import audit, buses, ratelimit
+from .. import audit, buses, ratelimit, trips
 from ..admin import require_admin
 from ..auth import CredsDep, require_user
 from ..database import get_session, get_write_session
@@ -86,8 +86,9 @@ def bus_board(
     date_to: date | None = Query(default=None, alias="to"),
 ):
     """The timetable (the lines that run), who has a seat on which bus between
-    `from` and `to` (today and the three months ahead when left out), and the
-    announcements that still hold."""
+    `from` and `to` (today and the three months ahead when left out), the
+    announcements that still hold, and the colleagues' own trips by train or
+    bus in those days (app/trips.py)."""
     require_user(session, creds)
     start = date_from or date.today()
     end = date_to or start + timedelta(days=buses.MAX_AHEAD_DAYS)
@@ -99,6 +100,7 @@ def bus_board(
         "lines": buses.lines_read(session),
         "days": buses.days_read(session, start, end),
         "announcements": buses.announcements_read(session),
+        "trips": trips.trips_read(session, start, end),
     }
 
 
@@ -233,17 +235,17 @@ def _line_dict(line: BusLine) -> dict:
     return {**line.model_dump(exclude={"id", "created_at", "stops"}), "stops": stops_from_text(line.stops)}
 
 
-def _coming_riders(session: Session, line: BusLine, only: str | None = None) -> list[int]:
-    """The accounts with a seat on `line` from today on; with `only`, the ISO
-    weekdays to look at (the days it stops running on)."""
-    rows = session.exec(select(BusSeat).where(BusSeat.line_id == line.id, BusSeat.ride_date >= date.today())).all()
-    return sorted({s.user_id for s in rows if only is None or str(s.ride_date.isoweekday()) in only})
+def _coming_riders(session: Session, line: BusLine) -> list[int]:
+    """The accounts with a seat on `line` from today on."""
+    return sorted(set(session.exec(select(BusSeat.user_id).where(BusSeat.line_id == line.id, BusSeat.ride_date >= date.today())).all()))
 
 
 @router.post("/lines", response_model=BusLineRead, status_code=status.HTTP_201_CREATED)
 def add_line(payload: BusLineIn, session: WriteSessionDep, creds: CredsDep):
     admin = require_admin(session, creds)
     provider = _provider_or_404(session, payload.provider_id)
+    if payload.day is not None and payload.day < date.today():
+        raise HTTPException(422, "That day is already over")
     line = BusLine(**payload.model_dump(exclude={"stops"}), stops=stops_to_text(payload.stops))
     session.add(line)
     audit.record(session, admin, "bus_line_added", buses.line_label(line))
@@ -257,16 +259,19 @@ def add_line(payload: BusLineIn, session: WriteSessionDep, creds: CredsDep):
 def edit_line(line_id: int, payload: BusLineUpdate, session: WriteSessionDep, creds: CredsDep):
     """A partial edit, held to the rules of a new line. A bus cannot shrink
     under the people already on it, and whoever has a seat on a day it stops
-    running on (retired, or a weekday dropped) loses it and is told."""
+    running on (retired, a weekday dropped, moved to another day) loses it
+    and is told."""
     admin = require_admin(session, creds)
     line = _line_or_404(session, line_id)
     before = _line_dict(line)
-    sent = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None or k == "arrival_time"}
+    sent = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None or k in ("arrival_time", "day")}
     try:
         merged = BusLineIn.model_validate({**before, **sent})
     except ValidationError as exc:
         raise HTTPException(422, [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]) from exc
     provider = _provider_or_404(session, merged.provider_id)
+    if merged.day is not None and merged.day != line.day and merged.day < date.today():
+        raise HTTPException(422, "That day is already over")
     if merged.seats < line.seats:
         fullest = session.exec(
             select(BusSeat.ride_date, func.count())
@@ -280,17 +285,16 @@ def edit_line(line_id: int, payload: BusLineUpdate, session: WriteSessionDep, cr
                 status.HTTP_409_CONFLICT,
                 f"{seat_count} people already have a seat on {busy_date}; the bus cannot have fewer seats",
             )
-    # Seats on days the bus will no longer run: gone, and their people told.
-    dropped = "1234567" if not merged.active else "".join(d for d in line.days if d not in merged.days)
-    losers = _coming_riders(session, line, dropped) if dropped else []
-    if dropped:
-        for seat in session.exec(select(BusSeat).where(BusSeat.line_id == line.id, BusSeat.ride_date >= date.today())).all():
-            if str(seat.ride_date.isoweekday()) in dropped:
-                session.delete(seat)
     after = merged.model_dump()
     changes = [(k, before[k], v) for k, v in after.items() if before[k] != v]
     for key, value in after.items():
         setattr(line, key, stops_to_text(value) if key == "stops" else value)
+    # Seats on days the bus no longer runs: gone, and their people told.
+    losers: set[int] = set()
+    for seat in session.exec(select(BusSeat).where(BusSeat.line_id == line.id, BusSeat.ride_date >= date.today())).all():
+        if not line.active or not buses.runs_on(line, seat.ride_date):
+            losers.add(seat.user_id)
+            session.delete(seat)
     session.add(line)
     if changes:
         shown = [(k, ", ".join(a) if k == "stops" else a, ", ".join(b) if k == "stops" else b) for k, a, b in changes]
@@ -298,7 +302,7 @@ def edit_line(line_id: int, payload: BusLineUpdate, session: WriteSessionDep, cr
     session.commit()
     session.refresh(line)
     if losers:
-        buses.tell(session, losers, "bus_off", provider, line, tag=f"bus-off-{line.id}")
+        buses.tell(session, sorted(losers), "bus_off", provider, line, tag=f"bus-off-{line.id}")
     buses_changed()
     return buses.line_read(line, provider)
 
@@ -397,14 +401,15 @@ def _require_provider(session: Session, request: Request, key: str | None) -> Bu
 @router.get("/provider", response_model=BusDeskRead)
 def provider_desk(session: SessionDep, request: Request, key: ProviderKey = None):
     """What the provider's link shows: its lines, how many are coming on each
-    in the next DESK_DAYS days, and what it has announced."""
+    in the next DESK_DAYS days (and on its buses that run once, however far
+    off), and what it has announced."""
     provider = _require_provider(session, request, key)
     lines = buses.lines_read(session, provider_id=provider.id)
     today = date.today()
     return {
         "provider": provider.name,
         "lines": lines,
-        "counts": buses.counts_read(session, [line["id"] for line in lines], today, today + timedelta(days=buses.DESK_DAYS)),
+        "counts": buses.counts_read(session, [line["id"] for line in lines], today, buses.desk_until(lines, today)),
         "announcements": buses.announcements_read(session, provider_id=provider.id),
     }
 

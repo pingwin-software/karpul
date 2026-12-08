@@ -1,12 +1,13 @@
-"""The bus: a company bus between the offices, run by an outside provider.
+"""The shared bus: a bus the office pays for, run by an outside provider.
 
 Not everyone drives and not every day has a car going, so the office also
 pays for a bus. Karpul keeps its timetable and its seats beside the cars:
 
 * a **provider** (`BusProvider`) is the company that runs it;
-* a **line** (`BusLine`) is one scheduled departure: a way, a time, the
-  weekdays it runs on and how many seats the bus has. The way back is a line
-  of its own. Admins keep both (`routers/buses.py`);
+* a **line** (`BusLine`) is one departure: a way, a time, how many seats the
+  bus has, and when it runs: once, on one day (the bus to the team day, which
+  is what the office mostly hires one for), or every week on its weekdays.
+  The way back is a line of its own. Admins keep both (`routers/buses.py`);
 * a **seat** (`BusSeat`) is one account on one line on one day, taken and
   given up by the person themself, so the provider knows how many to expect;
 * an **announcement** (`BusAnnouncement`) is the provider's word: the bus is
@@ -34,7 +35,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlmodel import Session, col, delete, select
+from sqlmodel import Session, col, delete, or_, select
 
 from . import push
 from .auth import TOKEN_BYTES, hash_token
@@ -55,6 +56,9 @@ REGULAR_DAYS = 30
 
 
 def runs_on(line: BusLine, day: date) -> bool:
+    """A bus that runs once runs on its day; any other on its weekdays."""
+    if line.day is not None:
+        return day == line.day
     return str(day.isoweekday()) in line.days
 
 
@@ -77,8 +81,13 @@ def line_read(line: BusLine, provider: BusProvider) -> dict[str, Any]:
 
 
 def lines_read(session: Session, *, provider_id: int | None = None, retired: bool = False) -> list[dict[str, Any]]:
-    """The lines in timetable order (departure, then id), each with its provider."""
-    stmt = select(BusLine, BusProvider).join(BusProvider, col(BusLine.provider_id) == col(BusProvider.id))
+    """The lines in timetable order (departure, then id), each with its
+    provider. A bus that ran once is history from the day after."""
+    stmt = (
+        select(BusLine, BusProvider)
+        .join(BusProvider, col(BusLine.provider_id) == col(BusProvider.id))
+        .where(or_(col(BusLine.day).is_(None), col(BusLine.day) >= date.today()))
+    )
     if provider_id is not None:
         stmt = stmt.where(BusLine.provider_id == provider_id)
     if not retired:
@@ -140,6 +149,13 @@ def counts_read(session: Session, line_ids: list[int], date_from: date, date_to:
     for line_id, day in rows:
         taken[(line_id, day)] = taken.get((line_id, day), 0) + 1
     return [{"line_id": line_id, "date": day, "taken": n} for (line_id, day), n in taken.items()]
+
+
+def desk_until(lines: list[dict[str, Any]], today: date | None = None) -> date:
+    """The last day the provider's page counts heads for: DESK_DAYS ahead, or
+    as far as its furthest bus that runs once (it is hired for that day)."""
+    end = (today or date.today()) + timedelta(days=DESK_DAYS)
+    return max([end, *(line["day"] for line in lines if line["day"] is not None)])
 
 
 def forget_rider(session: Session, user_id: int) -> bool:

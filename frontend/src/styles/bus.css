@@ -6,6 +6,27 @@
 .tile-purple {
   background: #5e5ce6;
 }
+.tile-teal {
+  background: #30b0c7;
+}
+
+/* A colleague's trip by train or bus (components/TripSheet.tsx): the bus's
+   card for when and where, then who is going as a plain list. */
+.trip-sheet .section-title {
+  margin-top: 1.1rem;
+}
+.trip-riders {
+  --group-inset: 3.5rem;
+  margin-bottom: 1rem;
+}
+.trip-riders .group-row {
+  min-height: 48px;
+}
+.trip-own {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
 
 /* An announcement. */
 .bus-notes {
@@ -371,6 +392,36 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--green-dark);
+}
+.wn-train-faces {
+  display: flex;
+  gap: 0.3rem;
+}
+.wn-train-face {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.wn-train-b {
+  background: #dbeafe;
+  color: #1d4ed8;
+  animation: wn-bus-in 6s var(--ease-glide) infinite;
+}
+.wn-train-c {
+  background: #fef3c7;
+  color: #a15c00;
+  animation: wn-train-c 6s var(--ease-glide) infinite;
+}
+@keyframes wn-train-c {
+  0%, 50% { opacity: 0; transform: scale(0.6); }
+  60%, 94% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes wn-bus-press {
   0%, 16% { opacity: 1; transform: scale(1); }

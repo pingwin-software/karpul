@@ -53,6 +53,8 @@ import type {
   ResetAskStatus,
   Road,
   SeatNotice,
+  Trip,
+  TripInput,
   WaitingResetAsk,
 } from './types'
 
@@ -511,6 +513,12 @@ export const api = {
   buses: () => request<BusBoard>('/api/buses'),
   takeBusSeat: (lineId: number, date: string) => request<BusDay>(`/api/buses/${lineId}/seats`, json('POST', { date })),
   leaveBusSeat: (lineId: number, date: string) => request<BusDay>(`/api/buses/${lineId}/seats?date=${date}`, { method: 'DELETE' }),
+  // A colleague's own trip by train or bus (backend: routers/trips.py).
+  addTrip: (input: TripInput) => request<Trip>('/api/buses/trips', json('POST', input)),
+  updateTrip: (id: number, patch: Partial<TripInput>) => request<Trip>(`/api/buses/trips/${id}`, json('PATCH', patch)),
+  deleteTrip: (id: number) => request<void>(`/api/buses/trips/${id}`, { method: 'DELETE' }),
+  joinTrip: (id: number) => request<Trip>(`/api/buses/trips/${id}/mates`, { method: 'POST' }),
+  leaveTrip: (id: number) => request<Trip>(`/api/buses/trips/${id}/mates`, { method: 'DELETE' }),
   /** Admins: every provider, and every line, retired ones too. */
   busAdmin: () => request<BusAdminDesk>('/api/buses/admin'),
   addBusProvider: (input: { name: string; phone: string | null }) => request<BusProvider>('/api/buses/providers', json('POST', input)),

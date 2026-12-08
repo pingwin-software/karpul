@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import { daysLabel, lineLabel, lineOf, useBuses } from '../lib/buses'
-import { fmtShortDate, fmtTime } from '../lib/dates'
+import { daysLabel, isoWeekday, lineLabel, lineOf, useBuses } from '../lib/buses'
+import { addDays, fmtShortDate, fmtTime, parseISODate, toISODate, todayISO } from '../lib/dates'
 import { errMsg } from '../lib/errors'
 import { useT } from '../lib/i18n'
 import type { BusAdminDesk, BusAnnouncementInput, BusLine, BusLineInput, BusProvider } from '../lib/types'
 import { BusAnnounceForm } from './BusAnnounceForm'
 import { BusNote } from './BusNote'
 import { ConfirmDialog } from './ConfirmDialog'
+import { DatePicker } from './DatePicker'
+import { SegThumb } from './Segmented'
 import { ArrowRightIcon, BusIcon, CopyIcon, KebabIcon, KeyIcon, MegaphoneIcon, PencilIcon, PlusIcon, RepeatIcon, TrashIcon, XIcon } from './icons'
 import { Menu } from './Menu'
 import { Select } from './Select'
@@ -186,7 +188,7 @@ export function BusAdmin({ onNotice, onClose }: Props) {
                         {l.origin} <ArrowRightIcon size={14} className="session-arrow" /> {l.destination}
                         {!l.active && <span className="tag tag-muted">{a.retired}</span>}
                       </strong>
-                      <span>{[l.provider, daysLabel(l.days, t.bus.days, t.bus.everyDay), t.upcoming.seats(l.seats)].join(' · ')}</span>
+                      <span>{[l.provider, l.day !== null ? fmtShortDate(l.day) : daysLabel(l.days, t.bus.days, t.bus.everyDay), t.upcoming.seats(l.seats)].join(' · ')}</span>
                     </span>
                     <Menu
                       trigger={<KebabIcon />}
@@ -357,13 +359,17 @@ function LineForm({ line, providers, busy, error, onSave, onClose }: LineFormPro
   const [destination, setDestination] = useState(line?.destination ?? '')
   const [departs, setDeparts] = useState(line?.departure_time.slice(0, 5) ?? '07:00')
   const [arrives, setArrives] = useState<string | null>(line?.arrival_time?.slice(0, 5) ?? null)
-  const [days, setDays] = useState(line?.days ?? '12345')
+  // Mostly a bus is hired for one day, so a new one starts as that.
+  const today = todayISO()
+  const [once, setOnce] = useState(line ? line.day !== null : true)
+  const [day, setDay] = useState(line?.day ?? toISODate(addDays(parseISODate(today), 1)))
+  const [days, setDays] = useState(line && line.day === null ? line.days : '12345')
   const [seats, setSeats] = useState(String(line?.seats ?? 30))
   const [stops, setStops] = useState(line?.stops.join('\n') ?? '')
   const [name, setName] = useState(line?.name ?? '')
   const [note, setNote] = useState(line?.note ?? '')
   const seatCount = Number(seats)
-  const ready = providerId !== null && origin.trim() !== '' && destination.trim() !== '' && days !== '' && Number.isInteger(seatCount) && seatCount > 0
+  const ready = providerId !== null && origin.trim() !== '' && destination.trim() !== '' && (once ? day >= today || day === line?.day : days !== '') && Number.isInteger(seatCount) && seatCount > 0
 
   return (
     <Sheet
@@ -386,7 +392,8 @@ function LineForm({ line, providers, busy, error, onSave, onClose }: LineFormPro
             .filter(Boolean),
           departure_time: departs,
           arrival_time: arrives,
-          days,
+          day: once ? day : null,
+          days: once ? String(isoWeekday(day)) : days,
           seats: seatCount,
           note: note.trim(),
           active: line?.active ?? true,
@@ -438,24 +445,43 @@ function LineForm({ line, providers, busy, error, onSave, onClose }: LineFormPro
         </div>
       </div>
       <div className="field">
-        <span className="field-label">{a.runsOn}</span>
-        <div className="bus-days" role="group" aria-label={a.runsOn}>
-          {WEEKDAYS.map((d, i) => {
-            const on = days.includes(d)
-            return (
-              <button
-                key={d}
-                type="button"
-                className={on ? 'chip chip-on' : 'chip'}
-                aria-pressed={on}
-                onClick={() => setDays(WEEKDAYS.filter((x) => (x === d ? !on : days.includes(x))).join(''))}
-              >
-                {t.bus.days[i]}
-              </button>
-            )
-          })}
+        <span className="field-label">{a.runs}</span>
+        <div className="segmented" role="radiogroup" aria-label={a.runs}>
+          <SegThumb count={2} index={once ? 0 : 1} />
+          <button type="button" role="radio" aria-checked={once} className={once ? 'seg seg-on' : 'seg'} onClick={() => setOnce(true)}>
+            {a.once}
+          </button>
+          <button type="button" role="radio" aria-checked={!once} className={!once ? 'seg seg-on' : 'seg'} onClick={() => setOnce(false)}>
+            {a.weekly}
+          </button>
         </div>
       </div>
+      {once ? (
+        <div className="field">
+          <span className="field-label">{a.day}</span>
+          <DatePicker label={a.day} value={day} onChange={(iso) => setDay(iso < today ? today : iso)} />
+        </div>
+      ) : (
+        <div className="field">
+          <span className="field-label">{a.runsOn}</span>
+          <div className="bus-days" role="group" aria-label={a.runsOn}>
+            {WEEKDAYS.map((d, i) => {
+              const on = days.includes(d)
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  className={on ? 'chip chip-on' : 'chip'}
+                  aria-pressed={on}
+                  onClick={() => setDays(WEEKDAYS.filter((x) => (x === d ? !on : days.includes(x))).join(''))}
+                >
+                  {t.bus.days[i]}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
       <label className="field">
         <span className="field-label">{a.seats}</span>
         <input type="number" inputMode="numeric" min={1} max={100} value={seats} onChange={(e) => setSeats(e.target.value)} />

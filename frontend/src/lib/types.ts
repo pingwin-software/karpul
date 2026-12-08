@@ -741,7 +741,7 @@ export interface GuestList {
 
 // --- the bus (backend: app/buses.py, routers/buses.py) ---
 
-/** One scheduled departure of a bus; the way back is a line of its own. */
+/** One departure of a bus, once or every week; the way back is a line of its own. */
 export interface BusLine {
   id: number
   provider_id: number
@@ -755,6 +755,8 @@ export interface BusLine {
   stops: string[]
   departure_time: string
   arrival_time: string | null
+  /** A bus that runs once: the day it runs. Null, it runs every week on `days`. */
+  day: string | null
   /** The ISO weekdays it runs on, as digits: "12345" is Monday to Friday. */
   days: string
   seats: number
@@ -770,6 +772,7 @@ export interface BusLineInput {
   stops: string[]
   departure_time: string
   arrival_time: string | null
+  day: string | null
   days: string
   seats: number
   note: string
@@ -816,11 +819,43 @@ export interface BusAnnouncementInput {
   body: string
 }
 
+export type TripMode = 'train' | 'bus'
+
+/**
+ * A colleague's own trip by train or bus that others come along on (backend:
+ * app/trips.py): nobody drives and nothing is booked, it says who goes together.
+ */
+export interface Trip {
+  id: number
+  mode: TripMode
+  ride_date: string
+  departure_time: string
+  origin: string
+  destination: string
+  /** Which train, where to meet: the author's own words. */
+  note: string
+  author_id: number
+  author: string
+  /** Everyone going, whoever posted it first. */
+  riders: BusRider[]
+}
+
+export interface TripInput {
+  mode: TripMode
+  ride_date: string
+  departure_time: string
+  origin: string
+  destination: string
+  note: string
+}
+
 /** GET /api/buses */
 export interface BusBoard {
   lines: BusLine[]
   days: BusDay[]
   announcements: BusAnnouncement[]
+  /** The colleagues' trips by train or bus from today on, in board order. */
+  trips: Trip[]
 }
 
 export interface BusProvider {

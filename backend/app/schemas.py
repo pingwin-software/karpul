@@ -5,7 +5,7 @@ import re
 from datetime import date, datetime, time, timezone
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from .models import CarType
 
@@ -1313,6 +1313,8 @@ class BusLineIn(BaseModel):
     stops: list[str] = Field(default_factory=list)
     departure_time: time
     arrival_time: time | None = None
+    # A bus that runs once runs on `day`; its `days` is then that day's weekday.
+    day: date | None = None
     days: str = Field(default="12345", max_length=20)
     seats: int = Field(ge=1, le=MAX_BUS_SEATS)
     note: str = Field(default="", max_length=200)
@@ -1335,13 +1337,17 @@ class BusLineIn(BaseModel):
 
     @field_validator("days")
     @classmethod
-    def clean_days(cls, v: str) -> str:
-        return _clean_days(v)
+    def clean_days(cls, v: str, info: ValidationInfo) -> str:
+        once = info.data.get("day")
+        return str(once.isoweekday()) if once is not None else _clean_days(v)
 
     @model_validator(mode="after")
     def arrives_later(self) -> "BusLineIn":
         if self.arrival_time is not None and self.arrival_time <= self.departure_time:
             raise ValueError("arrival_time must be after departure_time")
+        if self.day is not None:
+            # Also when `days` was left out: a default is not validated.
+            self.days = str(self.day.isoweekday())
         return self
 
 
@@ -1356,6 +1362,7 @@ class BusLineUpdate(BaseModel):
     stops: list[str] | None = None
     departure_time: time | None = None
     arrival_time: time | None = None
+    day: date | None = None
     days: str | None = Field(default=None, max_length=20)
     seats: int | None = None
     note: str | None = Field(default=None, max_length=200)
@@ -1373,6 +1380,7 @@ class BusLineRead(BaseModel):
     stops: list[str]
     departure_time: time
     arrival_time: time | None
+    day: date | None
     days: str
     seats: int
     note: str
@@ -1382,6 +1390,55 @@ class BusLineRead(BaseModel):
 class BusRider(BaseModel):
     id: int
     name: str
+
+
+# --- a colleague's trip by train or bus (app/trips.py) --------------------------
+
+TripMode = Literal["train", "bus"]
+
+
+class TripIn(BaseModel):
+    mode: TripMode = "train"
+    ride_date: date
+    departure_time: time
+    origin: str = Field(min_length=1, max_length=120)
+    destination: str = Field(min_length=1, max_length=120)
+    note: str = Field(default="", max_length=200)
+
+    @field_validator("origin", "destination")
+    @classmethod
+    def clean_place(cls, v: str) -> str:
+        return _clean_name(v)
+
+    @field_validator("note")
+    @classmethod
+    def strip_note(cls, v: str) -> str:
+        return " ".join(v.split())
+
+
+class TripUpdate(BaseModel):
+    """A partial edit, merged onto the stored trip and held to `TripIn`."""
+
+    mode: TripMode | None = None
+    ride_date: date | None = None
+    departure_time: time | None = None
+    origin: str | None = Field(default=None, max_length=120)
+    destination: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=200)
+
+
+class TripRead(BaseModel):
+    id: int
+    mode: TripMode
+    ride_date: date
+    departure_time: time
+    origin: str
+    destination: str
+    note: str
+    author_id: int
+    author: str
+    # Everyone going, whoever posted it first.
+    riders: list[BusRider]
 
 
 class BusDayRead(BaseModel):
@@ -1450,6 +1507,7 @@ class BusBoardRead(BaseModel):
     lines: list[BusLineRead]
     days: list[BusDayRead]
     announcements: list[BusAnnouncementRead]
+    trips: list[TripRead]
 
 
 class BusAdminRead(BaseModel):

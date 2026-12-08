@@ -714,9 +714,10 @@ class BusProvider(SQLModel, table=True):
 
 
 class BusLine(SQLModel, table=True):
-    """One scheduled departure of a bus: Novi Sad to Beograd at 06:45 on
-    working days. The way back is a line of its own. A retired line
-    (`active` off) is off the timetable but keeps its history."""
+    """One departure of a bus: Novi Sad to Beograd at 06:45, either once (on
+    `day`: the bus to the team day) or every week on `days`. The way back is
+    a line of its own. A retired line (`active` off) is off the timetable but
+    keeps its history."""
 
     id: int | None = Field(default=None, primary_key=True)
     provider_id: int = Field(foreign_key="busprovider.id", index=True)
@@ -728,7 +729,10 @@ class BusLine(SQLModel, table=True):
     stops: str = ""
     departure_time: time
     arrival_time: time | None = None
-    # The ISO weekdays it runs on, as digits: "12345" is Monday to Friday.
+    # A bus that runs once: the day it runs. None, it runs every week on `days`.
+    day: date | None = Field(default=None, index=True)
+    # The ISO weekdays it runs on, as digits: "12345" is Monday to Friday
+    # (for a bus that runs once, the weekday of `day`).
     days: str = "12345"
     seats: int
     note: str = ""
@@ -745,6 +749,36 @@ class BusSeat(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     line_id: int = Field(foreign_key="busline.id", index=True)
     ride_date: date = Field(index=True)
+    user_id: int = Field(foreign_key="appuser.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Trip(SQLModel, table=True):
+    """A colleague's own trip by train or bus that others may come along on
+    (app/trips.py): "I'm on the 07:32 to Beograd, who's coming?". Nobody
+    drives and nothing is booked: it says who goes together. `author_id` is
+    whoever posted it and goes in any case; the rest are `TripMate`s."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    author_id: int = Field(foreign_key="appuser.id", index=True)
+    # "train" or "bus" (schemas.TripMode).
+    mode: str = "train"
+    ride_date: date = Field(index=True)
+    departure_time: time
+    origin: str
+    destination: str
+    # Which train, where to meet: the author's own words.
+    note: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class TripMate(SQLModel, table=True):
+    """Someone coming along on a colleague's trip. Only the account, like a bus seat."""
+
+    __table_args__ = (UniqueConstraint("trip_id", "user_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    trip_id: int = Field(foreign_key="trip.id", index=True)
     user_id: int = Field(foreign_key="appuser.id", index=True)
     created_at: datetime = Field(default_factory=utcnow)
 

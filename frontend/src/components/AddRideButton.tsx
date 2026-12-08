@@ -80,8 +80,8 @@ export function NewRideButton({ onClick }: { onClick: () => void }) {
   )
 }
 
-/** What a new ride can be: you drive a shared car, you drive your own, you need a seat, or you take the bus. */
-export type NewRideKind = CarType | 'ask' | 'bus'
+/** What a new ride can be: you drive a shared car, you drive your own, you need a seat, you take the shared bus, or you go by train and say so. */
+export type NewRideKind = CarType | 'ask' | 'bus' | 'trip'
 
 interface SheetProps {
   /** Which rows to offer: a shared car needs a pool, the bus a timetable. */
@@ -95,6 +95,7 @@ const MARK: Record<NewRideKind, [NavName, string]> = {
   own: ['car', 'tile-blue'],
   ask: ['hand', 'tile-orange'],
   bus: ['bus', 'tile-purple'],
+  trip: ['train', 'tile-teal'],
 }
 
 /** *New ride*: who drives? One row each, the answer in the row's own words. */
@@ -105,6 +106,7 @@ export function NewRideSheet({ kinds, onPick, onClose }: SheetProps) {
     own: [t.newRide.own, t.newRide.ownHint],
     ask: [t.newRide.ask, t.newRide.askHint],
     bus: [t.newRide.bus, t.newRide.busHint],
+    trip: [t.newRide.trip, t.newRide.tripHint],
   }
   return (
     <Sheet title={t.newRide.title} id="new-ride-title" onClose={onClose} className="panel-short">

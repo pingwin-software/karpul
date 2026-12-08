@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { concerns, daysLabel, hasLeft, isoWeekday, lineLabel, mySeats, newsForMe, nextBusDay, runsOn, tripOf, tripsOn } from './buses'
-import type { BusAnnouncement, BusBoard, BusLine } from './types'
+import { boardBuses, concerns, daysLabel, hasLeft, inTrip, isoWeekday, lineLabel, mySeats, newsForMe, nextBusDay, runsOn, tripLeft, tripOf, tripsFrom, tripsOn, tripStart } from './buses'
+import type { BusAnnouncement, BusBoard, BusLine, Trip } from './types'
 
 const line = (over: Partial<BusLine> = {}): BusLine => ({
   id: 1,
@@ -13,6 +13,7 @@ const line = (over: Partial<BusLine> = {}): BusLine => ({
   stops: [],
   departure_time: '06:45:00',
   arrival_time: null,
+  day: null,
   days: '12345',
   seats: 3,
   note: '',
@@ -42,7 +43,7 @@ const WED = '2026-12-09'
 const SAT = '2026-12-12'
 const morning = line()
 const evening = line({ id: 2, origin: 'Beograd', destination: 'Novi Sad', departure_time: '16:30:00' })
-const board = (over: Partial<BusBoard> = {}): BusBoard => ({ lines: [evening, morning], days: [], announcements: [], ...over })
+const board = (over: Partial<BusBoard> = {}): BusBoard => ({ lines: [evening, morning], days: [], announcements: [], trips: [], ...over })
 
 describe('the timetable', () => {
   it('knows the ISO weekday of a local date', () => {
@@ -149,5 +150,80 @@ describe('what is yours', () => {
     expect(concerns(said({ line_id: 2 }), morning, TUE)).toBe(false)
     expect(concerns(said({ day: WED }), morning, TUE)).toBe(false)
     expect(concerns(said(), morning, TUE)).toBe(true)
+  })
+})
+
+describe('a bus that runs once', () => {
+  // The bus to the team day: Saturday, when the weekly lines rest.
+  const charter = line({ id: 3, name: 'Team day', destination: 'Zlatibor', departure_time: '07:00:00', day: SAT, days: '6' })
+  const NOON_TUE = new Date(2026, 11, 8, 12, 0)
+
+  it('runs on its day and no other', () => {
+    expect(runsOn(charter, SAT)).toBe(true)
+    // The Saturday after is the same weekday, and still not its day.
+    expect(runsOn(charter, '2026-12-19')).toBe(false)
+    expect(tripsOn(board({ lines: [charter, morning] }), SAT, 7).map((t) => t.line.id)).toEqual([3])
+  })
+
+  it('is on the board for everyone until it leaves, a weekly one only with a seat', () => {
+    const b = board({ lines: [morning, charter], days: [{ line_id: 1, date: WED, riders: [{ id: 7, name: 'Ana' }] }] })
+    expect(boardBuses(b, 7, TUE, NOON_TUE).map((t) => [t.line.id, t.date, t.mine])).toEqual([
+      [1, WED, true],
+      [3, SAT, false],
+    ])
+    expect(boardBuses(b, 8, TUE, NOON_TUE).map((t) => t.line.id)).toEqual([3])
+    // Gone by Saturday noon, and off the board for whoever was not on it.
+    expect(boardBuses(b, 8, SAT, new Date(2026, 11, 12, 12, 0))).toEqual([])
+    // A seat on it is listed once, not twice.
+    const taken = board({ lines: [charter], days: [{ line_id: 3, date: SAT, riders: [{ id: 7, name: 'Ana' }] }] })
+    expect(boardBuses(taken, 7, TUE, NOON_TUE).map((t) => [t.line.id, t.mine])).toEqual([[3, true]])
+  })
+
+  it('is the next bus day however far off', () => {
+    const far = line({ id: 4, day: '2027-02-20', days: '6' })
+    expect(nextBusDay(board({ lines: [far] }), TUE)).toBe('2027-02-20')
+    // A weekly line that runs sooner wins; a day gone by is no day.
+    expect(nextBusDay(board({ lines: [far, morning] }), SAT)).toBe('2026-12-14')
+    expect(nextBusDay(board({ lines: [line({ id: 5, day: '2026-12-01', days: '2' })] }), TUE)).toBe(TUE)
+  })
+})
+
+describe("a colleague's trip", () => {
+  const trip = (over: Partial<Trip> = {}): Trip => ({
+    id: 1,
+    mode: 'train',
+    ride_date: WED,
+    departure_time: '07:32:00',
+    origin: 'Novi Sad',
+    destination: 'Beograd Centar',
+    note: '',
+    author_id: 7,
+    author: 'Ana',
+    riders: [{ id: 7, name: 'Ana' }],
+    ...over,
+  })
+
+  it('counts whoever posted it and whoever comes along as going', () => {
+    const t = trip({ riders: [{ id: 7, name: 'Ana' }, { id: 8, name: 'Marko' }] })
+    expect([inTrip(t, 7), inTrip(t, 8), inTrip(t, 9)]).toEqual([true, true, false])
+  })
+
+  it('has left from its minute on', () => {
+    expect(tripLeft(trip(), new Date(2026, 11, 9, 7, 31))).toBe(false)
+    expect(tripLeft(trip(), new Date(2026, 11, 9, 7, 32))).toBe(true)
+  })
+
+  it('lists the trips from a day on', () => {
+    const b = board({ trips: [trip({ id: 1, ride_date: TUE }), trip({ id: 2, ride_date: WED }), trip({ id: 3, ride_date: SAT })] })
+    expect(tripsFrom(b, WED).map((t) => t.id)).toEqual([2, 3])
+  })
+
+  it('starts a new one an hour from now on the half hour, or at 07:00 on another day', () => {
+    expect(tripStart(TUE, TUE, new Date(2026, 11, 8, 9, 10))).toEqual({ day: TUE, time: '10:30' })
+    expect(tripStart(TUE, TUE, new Date(2026, 11, 8, 9, 30))).toEqual({ day: TUE, time: '10:30' })
+    expect(tripStart(TUE, TUE, new Date(2026, 11, 8, 9, 31))).toEqual({ day: TUE, time: '11:00' })
+    // Late in the evening there is no hour left today.
+    expect(tripStart(TUE, TUE, new Date(2026, 11, 8, 23, 20))).toEqual({ day: WED, time: '07:00' })
+    expect(tripStart(SAT, TUE, new Date(2026, 11, 8, 9, 10))).toEqual({ day: SAT, time: '07:00' })
   })
 })

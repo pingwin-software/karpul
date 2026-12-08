@@ -127,6 +127,8 @@ WRITES = {
     # A bus announcement pushes everyone on that bus; counted per provider
     # (its link has no account) and per admin.
     "bus_news": Limiter(20, 60 * 60),
+    # A trip by train shows on everyone's board.
+    "trip": Limiter(20, 60 * 60),
 }
 
 # And a ceiling on every write at all, per signed-in browser (the bearer

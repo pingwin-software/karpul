@@ -341,6 +341,8 @@ function screenLabel(key: string): string {
     guests: t.guests.title,
     bus: t.bus.title,
     busAdmin: t.bus.manage,
+    trip: t.newRide.trip,
+    tripForm: t.trip.newTitle,
   }
   const label = kind === 'view' ? views[name] : kind === 'plan' ? shapes[name] : kind === 'sheet' ? sheets[name] : undefined
   if (!label) return key

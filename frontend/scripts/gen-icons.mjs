@@ -16,13 +16,13 @@ const NAMES = [
   'log-out-outline', 'mail-outline', 'map-outline', 'megaphone-outline', 'menu', 'moon-outline', 'navigate-outline',
   'notifications-outline', 'options-outline', 'pencil-outline', 'people-outline', 'person-outline', 'remove',
   'reorder-two-outline', 'repeat-outline', 'search-outline', 'send', 'share-outline', 'shield-checkmark-outline',
-  'shield-outline', 'speedometer-outline', 'sunny-outline', 'time-outline', 'trail-sign-outline', 'trash-outline',
+  'shield-outline', 'speedometer-outline', 'sunny-outline', 'time-outline', 'trail-sign-outline', 'train-outline', 'trash-outline',
   'water',
   // components/NavIcon.tsx: the filled twins of the navigation marks
   'battery-charging', 'book', 'book-outline', 'bug', 'bus', 'business', 'calendar', 'car-sport', 'clipboard', 'download',
   'grid', 'help-buoy', 'list', 'map', 'notifications', 'people', 'person', 'settings', 'settings-outline', 'shield',
   'sparkles', 'sparkles-outline', 'time', 'trail-sign',
-  'key', 'hand-left', 'search', 'lock-closed', 'megaphone',
+  'key', 'hand-left', 'search', 'lock-closed', 'megaphone', 'train',
 ]
 
 const dir = new URL('../node_modules/ionicons/dist/svg/', import.meta.url)

@@ -10,6 +10,8 @@ import { AuthGate } from './components/AuthGate'
 import { BusAdmin } from './components/BusAdmin'
 import { BusNews } from './components/BusNews'
 import { BusSheet } from './components/BusSheet'
+import { TripForm } from './components/TripForm'
+import { TripSheet } from './components/TripSheet'
 import { ProviderDesk } from './components/ProviderDesk'
 import { SharedCars, type SharedCarsTab } from './components/SharedCars'
 import { CarGuide } from './components/CarGuide'
@@ -52,7 +54,7 @@ import { useSlideDir } from './lib/motion'
 import { isMyRequest, MeContext, myBooking, runs, type Me } from './lib/me'
 import { resubscribePush } from './lib/push'
 import { useUpdateNotices, useUpdateReady } from './lib/pwa'
-import type { CarType, Ride, RideInput, RideRequest } from './lib/types'
+import type { CarType, Ride, RideInput, RideRequest, TripInput } from './lib/types'
 import { boardRange, upcomingSelection, VIEWS, type View } from './lib/selection'
 import { keepFor, restoreScroll, useKept } from './lib/keep'
 import { useBoard } from './lib/useBoard'
@@ -70,7 +72,7 @@ import { SeatNotices } from './components/SeatNotices'
 import { Tour } from './components/Tour'
 import { clearNotices } from './lib/notices'
 import { clearGuests } from './lib/guests'
-import { clearBuses, mySeats, nextBusDay, useBuses } from './lib/buses'
+import { boardBuses, clearBuses, nextBusDay, putTrip, tripsFrom, useBuses, useBusesReady } from './lib/buses'
 import { sameRide } from './lib/share'
 
 /** `kind` and `car` are what *New ride* or a car's *Book* already answered: whose car, and which shared one. */
@@ -107,6 +109,8 @@ type Overlay =
   | 'garage'
   | 'bus'
   | 'busAdmin'
+  | 'trip'
+  | 'tripForm'
 
 function loadView(): View {
   try {
@@ -316,7 +320,48 @@ function Board({ session }: { session: Session }) {
   const buses = useBuses()
   const [busDate, setBusDate] = useKept('bus.date', todayISO)
   const hasBus = buses.lines.some((l) => l.active)
-  const busSeats = useMemo(() => mySeats(buses, user.id, todayISO()), [buses, user.id])
+  // On the board: your seats, and every bus that runs once.
+  const busSeats = useMemo(() => boardBuses(buses, user.id, todayISO()), [buses, user.id])
+  // A colleague's trip by train or bus (components/TripSheet.tsx, TripForm.tsx).
+  const busesReady = useBusesReady()
+  const trips = useMemo(() => tripsFrom(buses, todayISO()), [buses])
+  const [tripId, setTripId] = useKept<number | null>('trip.id', null)
+  const [tripEdit, setTripEdit] = useKept<number | null>('trip.edit', null)
+  const [tripDate, setTripDate] = useKept('trip.date', todayISO)
+  const [tripBusy, setTripBusy] = useState(false)
+  const [tripError, setTripError] = useState<string | null>(null)
+  const openTrip = (id: number) => {
+    setTripId(id)
+    show('trip')
+  }
+  const openTripForm = (editId: number | null, iso?: string) => {
+    setTripEdit(editId)
+    setTripDate(iso ?? todayISO())
+    setTripError(null)
+    hide('trip')
+    show('tripForm')
+  }
+  async function saveTrip(input: TripInput) {
+    setTripBusy(true)
+    setTripError(null)
+    try {
+      putTrip(await (tripEdit === null ? api.addTrip(input) : api.updateTrip(tripEdit, input)))
+      hide('tripForm')
+      notice(tripEdit === null ? messages().trip.posted : messages().trip.saved)
+    } catch (e) {
+      setTripError(errMsg(e))
+    } finally {
+      setTripBusy(false)
+    }
+  }
+  // A trip's notification, /trips/<id>: that trip, then a tidy URL.
+  useEffect(() => {
+    const m = /^\/trips\/(\d+)\/?$/.exec(window.location.pathname)
+    if (!m) return
+    window.history.replaceState(null, '', '/')
+    setTripId(Number(m[1]))
+    show('trip')
+  }, [setTripId, show])
   const openBus = (iso?: string | null) => {
     const today = todayISO()
     setBusDate(iso && iso >= today ? iso : nextBusDay(buses, today))
@@ -509,10 +554,11 @@ function Board({ session }: { session: Session }) {
   const pageRide = !wide && carSel !== null ? (rides.find((r) => r.id === carSel) ?? null) : null
 
   // *New ride* asks who drives first (AddRideButton.tsx); a shared car needs a pool.
-  const newKinds: NewRideKind[] = [...(cars.length > 0 ? (['corporate'] as const) : []), 'own', 'ask', ...(hasBus ? (['bus'] as const) : [])]
+  const newKinds: NewRideKind[] = [...(cars.length > 0 ? (['corporate'] as const) : []), 'own', 'ask', ...(hasBus ? (['bus'] as const) : []), 'trip']
   const pickNewRide = (kind: NewRideKind) => {
     hide('newRide')
     if (kind === 'bus') openBus(upcoming ? null : selected)
+    else if (kind === 'trip') openTripForm(null, upcoming ? todayISO() : selected)
     else if (kind === 'ask') openAsk(upcoming ? todayISO() : selected)
     else setForm({ mode: 'create', kind })
   }
@@ -715,7 +761,7 @@ function Board({ session }: { session: Session }) {
                       </span>
                     ))}
                   </div>
-                ) : rides.length === 0 && openRequests.length === 0 && busSeats.length === 0 ? (
+                ) : rides.length === 0 && openRequests.length === 0 && busSeats.length === 0 && trips.length === 0 ? (
                   <>
                     {wide && <NewRideButton onClick={() => show('newRide')} />}
                     <AddCarCard isPast={false} emptyTitle={t.empty.noUpcoming} />
@@ -731,6 +777,8 @@ function Board({ session }: { session: Session }) {
                           requests={openRequests}
                           bus={busSeats}
                           onBus={openBus}
+                          trips={trips}
+                          onTrip={openTrip}
                           busy={busyId !== null}
                           onOffer={onOffer}
                           onWithdraw={(r) => void onWithdraw(r)}
@@ -886,6 +934,20 @@ function Board({ session }: { session: Session }) {
           />
         )}
         {is('busAdmin') && isAdmin && <BusAdmin onNotice={notice} onClose={closer('busAdmin')} />}
+        {is('trip') && tripId !== null && (busesReady || trips.some((x) => x.id === tripId)) && (
+          <TripSheet trip={buses.trips.find((x) => x.id === tripId) ?? null} onEdit={(x) => openTripForm(x.id)} onNotice={notice} onClose={closer('trip')} />
+        )}
+        {is('tripForm') && (
+          <TripForm
+            key={tripEdit ?? 'new'}
+            trip={tripEdit === null ? null : (buses.trips.find((x) => x.id === tripEdit) ?? null)}
+            date={tripDate}
+            submitting={tripBusy}
+            error={tripError}
+            onSubmit={(input) => void saveTrip(input)}
+            onClose={closer('tripForm')}
+          />
+        )}
 
         {is('rideLog') && isAdmin && <RideLog onClose={closer('rideLog')} />}
 

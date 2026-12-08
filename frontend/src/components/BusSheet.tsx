@@ -146,7 +146,7 @@ export function BusSheet({ date, onDate, onSetUp, onClose }: Props) {
                       <Avatar key={r.id} name={r.name} size="sm" />
                     ))}
                     {trip.riders.length > 8 && <span className="session-crew-more">+{trip.riders.length - 8}</span>}
-                    <span className="bus-riders-count">{trip.mine || trip.free === 0 || closed ? t.bus.onBoard(trip.riders.length) : t.bus.seatsLeft(trip.free)}</span>
+                    <span className="bus-riders-count">{t.bus.onBoard(trip.riders.length)}</span>
                   </div>
                 )}
                 {!closed && (trip.mine || trip.free > 0) && (
