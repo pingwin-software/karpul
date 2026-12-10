@@ -1194,6 +1194,14 @@ class RoadRead(BaseModel):
     line: list[list[float]]
 
 
+class DonateRead(BaseModel):
+    # Off unless the server has a usable account (app/donate.py).
+    enabled: bool
+    # The 18 figures, without dashes, as the IPS code wants them.
+    account: str | None
+    name: str | None
+
+
 class MapConfigRead(BaseModel):
     # Who has the maps: "everyone", "admins" (while they are tried out) or "off".
     audience: Literal["everyone", "admins", "off"]

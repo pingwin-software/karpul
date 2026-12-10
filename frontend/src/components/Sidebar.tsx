@@ -45,6 +45,8 @@ interface Content {
   onBus?: () => void
   /** Admins: the providers and the timetable (components/BusAdmin.tsx). */
   onBusAdmin: () => void
+  /** A donation (components/DonateSheet.tsx); absent while the server has no account for one. */
+  onDonate?: () => void
   onNotifications: () => void
   /** Present while this browser can install the app (lib/install.ts). */
   onInstall?: () => void
@@ -87,7 +89,7 @@ function loadOpen(): Record<GroupKey, boolean> {
  * groups fold and the settings sit in a card at the foot; `flat` (the *You*
  * tab) lays everything out as iOS's grouped lists, each row with its chevron.
  */
-function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces, onRideLog, onAdminLog, onApprovals, approvals, onGarage, garage, onGuide, onHowTo, onSupport, onFeedback, onWhatsNew, onTour, onMyRides, onGuests, onBus, onBusAdmin, onNotifications, onInstall, onSharedCars, flat = false }: Omit<Content, 'view' | 'onView'> & { flat?: boolean }) {
+function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces, onRideLog, onAdminLog, onApprovals, approvals, onGarage, garage, onGuide, onHowTo, onSupport, onFeedback, onWhatsNew, onTour, onMyRides, onGuests, onBus, onBusAdmin, onDonate, onNotifications, onInstall, onSharedCars, flat = false }: Omit<Content, 'view' | 'onView'> & { flat?: boolean }) {
   const pick = (fn: () => void) => fn
   const t = useT()
   const [open, setOpen] = useState(loadOpen)
@@ -154,6 +156,7 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
       icon: 'bug',
       onSelect: pick(onFeedback),
     },
+    ...(onDonate ? [{ label: t.donate.title, icon: 'coffee' as const, onSelect: pick(onDonate) }] : []),
   ]
   // How the app behaves on this device and for this account.
   const settings: Item[] = [

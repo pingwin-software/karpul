@@ -46,6 +46,9 @@ services:
       KARPUL_BACKUP_S3_REGION: ${KARPUL_BACKUP_S3_REGION:-}
       # Who has the maps (app/geo.py): everyone, admins (to try something first) or off.
       KARPUL_MAPS: ${KARPUL_MAPS:-everyone}
+      # Donations by IPS QR code (app/donate.py). Unset = no Support Karpul entry.
+      KARPUL_DONATE_ACCOUNT: ${KARPUL_DONATE_ACCOUNT:-}
+      KARPUL_DONATE_NAME: ${KARPUL_DONATE_NAME:-}
       # Caddy is the only thing that can reach the container (the port below is
       # loopback-only), so uvicorn may believe its X-Forwarded-For. That is what
       # gives the sign-in rate limit (app/ratelimit.py) the visitor's address

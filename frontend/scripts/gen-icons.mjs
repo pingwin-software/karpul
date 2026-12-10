@@ -22,7 +22,7 @@ const NAMES = [
   'battery-charging', 'book', 'book-outline', 'bug', 'bus', 'business', 'calendar', 'car-sport', 'clipboard', 'download',
   'grid', 'help-buoy', 'list', 'map', 'notifications', 'people', 'person', 'settings', 'settings-outline', 'shield',
   'sparkles', 'sparkles-outline', 'time', 'trail-sign',
-  'key', 'hand-left', 'search', 'lock-closed', 'megaphone', 'train',
+  'key', 'hand-left', 'search', 'lock-closed', 'megaphone', 'train', 'cafe',
 ]
 
 const dir = new URL('../node_modules/ionicons/dist/svg/', import.meta.url)

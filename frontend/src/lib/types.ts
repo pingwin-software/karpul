@@ -278,6 +278,14 @@ export interface KnownPlace {
   last_used: string
 }
 
+/** Where a donation goes (GET /api/donate, backend app/donate.py); off unless the server has an account. */
+export interface DonateConfig {
+  enabled: boolean
+  /** The 18 figures, without dashes. */
+  account: string | null
+  name: string | null
+}
+
 /** Where the map's tiles come from (GET /api/map/config); `tiles` "" is no map. */
 export interface MapConfig {
   /** Who has the maps (`KARPUL_MAPS`): everyone, admins only, or nobody. */

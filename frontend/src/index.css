@@ -36,6 +36,8 @@
 @import './styles/fleet.css';
 /* the bus: departures, the provider's announcements, its own page */
 @import './styles/bus.css';
+/* Support Karpul: the IPS QR sheet */
+@import './styles/donate.css';
 /* the phone layout, later additions: hints, pickup rows, week tiles, the upcoming filters, empty states, figures, all rides, the appearance switch */
 @import './styles/extras.css';
 /* the dark theme, fingers not cursors, wide screens, hover, support and feedback */
