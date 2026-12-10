@@ -1,0 +1,115 @@
+/* --- Support Karpul (components/DonateSheet.tsx) ---------------------------
+   The IPS QR code on a white card whatever the theme (a scanner wants dark on
+   light), the amount under it, then who and where to. */
+.donate-qr {
+  width: min(15rem, 70vw);
+  aspect-ratio: 1;
+  margin: 0.25rem auto 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #fff;
+}
+.donate-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.donate-hint {
+  margin: 0.6rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+  text-wrap: balance;
+}
+.donate-amounts {
+  margin-bottom: 1rem;
+}
+.donate-facts {
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.donate-fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0.9rem;
+}
+.donate-fact + .donate-fact {
+  border-top: 1px solid var(--border);
+}
+.donate-fact dt {
+  color: var(--muted);
+}
+.donate-fact dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-weight: 500;
+}
+.donate-account {
+  font-variant-numeric: tabular-nums;
+}
+
+/* What's new: the amount slides from 200 to 500 to 1000 and the code redraws each time. */
+.wn-donate .wn-card {
+  align-items: center;
+  gap: 0.65rem;
+}
+.wn-donate-qr {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  width: 5.2rem;
+  padding: 0.35rem;
+  border-radius: 0.5rem;
+  background: #fff;
+  animation: wn-donate-redraw 6s var(--ease-glide) infinite;
+}
+.wn-donate-qr span {
+  aspect-ratio: 1;
+  border-radius: 1px;
+}
+.wn-donate-qr .on {
+  background: #111;
+}
+.wn-donate-seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--border);
+}
+.wn-donate-thumb {
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / 3);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+  transform: translateX(200%);
+  animation: wn-donate-slide 6s var(--ease-glide) infinite;
+}
+.wn-donate-seg b {
+  position: relative;
+  padding: 0.2rem 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-align: center;
+}
+@keyframes wn-donate-slide {
+  0%, 28% { transform: translateX(0); }
+  36%, 62% { transform: translateX(100%); }
+  70%, 100% { transform: translateX(200%); }
+}
+@keyframes wn-donate-redraw {
+  0%, 30% { opacity: 1; }
+  33% { opacity: 0.25; }
+  38%, 64% { opacity: 1; }
+  67% { opacity: 0.25; }
+  72%, 100% { opacity: 1; }
+}

@@ -37,6 +37,7 @@ import { RideForm } from './components/RideForm'
 import { Dock, YouPage } from './components/Sidebar'
 import { SlideSwitch } from './components/SlideSwitch'
 import { SupportSheet } from './components/SupportSheet'
+import { DonateSheet } from './components/DonateSheet'
 import { WhatsNew } from './components/WhatsNew'
 import { forReader, loadSeen, markSeen, unseen, WHATS_NEW, type WhatsNewEntry } from './lib/whatsNew'
 import { Upcoming } from './components/Upcoming'
@@ -54,7 +55,7 @@ import { useSlideDir } from './lib/motion'
 import { isMyRequest, MeContext, myBooking, runs, type Me } from './lib/me'
 import { resubscribePush } from './lib/push'
 import { useUpdateNotices, useUpdateReady } from './lib/pwa'
-import type { CarType, Ride, RideInput, RideRequest, TripInput } from './lib/types'
+import type { CarType, DonateConfig, Ride, RideInput, RideRequest, TripInput } from './lib/types'
 import { boardRange, upcomingSelection, VIEWS, type View } from './lib/selection'
 import { keepFor, restoreScroll, useKept } from './lib/keep'
 import { useBoard } from './lib/useBoard'
@@ -97,6 +98,7 @@ type Overlay =
   | 'guests'
   | 'notif'
   | 'support'
+  | 'donate'
   | 'whatsNew'
   | 'feedback'
   | 'update'
@@ -168,7 +170,20 @@ function Board({ session }: { session: Session }) {
   // What's new (lib/whatsNew.ts): what landed since this account last looked
   // in this browser opens by itself once; the drawer shows all of it again.
   // An entry about the admins' own screens is shown to admins only.
-  const news = useMemo(() => forReader(WHATS_NEW, user.is_admin), [user.is_admin])
+  // Where a donation goes (backend app/donate.py): asked once; with no
+  // account on the server there is no way to donate on screen, and no news of one.
+  const [donate, setDonate] = useState<(DonateConfig & { account: string; name: string }) | null>(null)
+  useEffect(() => {
+    let live = true
+    api
+      .donate()
+      .then((c) => live && c.enabled && c.account && c.name && setDonate({ ...c, account: c.account, name: c.name }))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
+  const news = useMemo(() => forReader(WHATS_NEW, user.is_admin).filter((e) => e.id !== 'donate' || donate), [user.is_admin, donate])
   const [newsShown, setNewsShown] = useState<readonly WhatsNewEntry[]>(() => unseen(news, loadSeen(user.id), user.created_at))
   useEffect(() => {
     const fresh = unseen(news, loadSeen(user.id), user.created_at)
@@ -705,6 +720,7 @@ function Board({ session }: { session: Session }) {
     onGuests: () => show('guests'),
     onBus: hasBus ? () => openBus() : undefined,
     onBusAdmin: () => show('busAdmin'),
+    onDonate: donate ? () => show('donate') : undefined,
     onNotifications: () => show('notif'),
     onSharedCars: () => openSharedCars(),
     onInstall: installMode
@@ -844,6 +860,7 @@ function Board({ session }: { session: Session }) {
         {tour}
         {is('whatsNew') && <WhatsNew entries={newsShown.length ? newsShown : news} onClose={closeNews} />}
         {is('support') && <SupportSheet onFeedback={() => show('feedback')} onClose={closer('support')} />}
+        {is('donate') && donate && <DonateSheet config={donate} onClose={closer('donate')} />}
 
         {is('feedback') && <FeedbackSheet user={`${userName} (@${user.username})`} view={page} onClose={closer('feedback')} />}
 

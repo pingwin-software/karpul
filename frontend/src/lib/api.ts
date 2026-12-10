@@ -2,6 +2,7 @@ import { authToken, clearSession, type AuthUser, type Session } from './auth'
 import type { Person } from './people'
 import type { NewStop } from './stops'
 import type {
+  DonateConfig,
   BusAdminDesk,
   BusAnnouncement,
   BusAnnouncementInput,
@@ -202,6 +203,9 @@ async function download(path: string, fallbackName: string): Promise<void> {
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
 
 export const api = {
+  /** The account a donation goes to, if the server has one (backend: app/donate.py). */
+  donate: () => request<DonateConfig>('/api/donate'),
+
   // --- places on the map (backend: app/geo.py, routers/places.py) ---
 
   /** Where the map's tiles come from; open, like the push config. */

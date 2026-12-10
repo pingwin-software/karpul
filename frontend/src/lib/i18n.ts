@@ -290,6 +290,18 @@ const en = {
     } as Record<SupportTopic, { title: string; body: string }>,
   },
 
+  donate: {
+    title: 'Support Karpul',
+    hint: "Scan it with IPS skeniraj in your bank's app.",
+    amount: 'Amount',
+    dinars: (n: number) => `${n} RSD`,
+    qrLabel: (n: number) => `IPS QR code for ${n} RSD`,
+    payee: 'To',
+    account: 'Account',
+    copy: 'Copy the account number',
+    copied: 'Copied',
+  },
+
   carMail: {
     title: 'Let the office know',
     to: 'To',
@@ -1859,6 +1871,10 @@ const en = {
     done: 'Got it',
     step: (n: number, of: number) => `${n} of ${of}`,
     entries: {
+      donate: {
+        title: 'Buy the app a coffee',
+        body: "Karpul runs on a server, some electricity and an unreasonable amount of coffee. If it has saved you a wait at the bus stop or two, **Support Karpul** under **Help** (the **You** tab) shows an IPS QR code: pick an amount, open your bank's app, **IPS skeniraj**, done. Entirely optional: the seats stay free either way, and nobody is told who gave.",
+      },
       train: {
         title: 'The train has room for colleagues',
         body: "Taking the train? Say so. **New ride**, then **By train or bus**: the day, the time, the way and a word on which one. It shows on everyone's **Rides** beside the cars, and one tap on **I'm coming too** puts a colleague in the seat next to you. Nobody drives and nothing is booked, it only says who goes together. Pretending you did not see each other on the platform is officially over.",
@@ -2519,6 +2535,18 @@ const sr: Messages = {
       app: { title: 'Problemi sa aplikacijom', body: 'Karpul prikazuje nešto pogrešno, ne da prijavu ili rezervaciju, ili se ruši.' },
       org: { title: 'Organizaciona pitanja', body: 'Ko sme da uzme zajednički auto, pravila, odobrenja i sve ostalo oko dogovora.' },
     },
+  },
+
+  donate: {
+    title: 'Podrži Karpul',
+    hint: 'Skeniraj ga opcijom IPS skeniraj u aplikaciji svoje banke.',
+    amount: 'Iznos',
+    dinars: (n) => `${n} RSD`,
+    qrLabel: (n) => `IPS QR kod za ${n} RSD`,
+    payee: 'Primalac',
+    account: 'Račun',
+    copy: 'Kopiraj broj računa',
+    copied: 'Kopirano',
   },
 
   carMail: {
@@ -4043,6 +4071,10 @@ const sr: Messages = {
     done: 'Važi',
     step: (n, of) => `${n} od ${of}`,
     entries: {
+      donate: {
+        title: 'Časti aplikaciju kafom',
+        body: 'Karpul radi na server, malo struje i nerazumnu količinu kafe. Ako ti je uštedeo poneko čekanje na stanici, **Podrži Karpul** pod **Pomoć** (kartica **Ti**) prikazuje IPS QR kod: izaberi iznos, otvori aplikaciju banke, **IPS skeniraj**, gotovo. Potpuno dobrovoljno: mesta u kolima ostaju besplatna u svakom slučaju, i niko ne saznaje ko je dao.',
+      },
       train: {
         title: 'U vozu ima mesta i za kolege',
         body: 'Ideš vozom? Javi. **Nova vožnja**, pa **Vozom ili autobusom**: dan, vreme, pravac i reč-dve o tome koji je voz. Put se vidi svima na **Vožnjama**, pored automobila, a jedan dodir na **Idem i ja** dovodi kolegu na sedište do tvog. Niko ne vozi i ništa se ne rezerviše, samo se zna ko putuje zajedno. Pravljenje da se niste videli na peronu zvanično je ukinuto.',
