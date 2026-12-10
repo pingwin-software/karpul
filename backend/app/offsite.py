@@ -125,11 +125,11 @@ def put(url: str, body: bytes, headers: dict[str, str]) -> int:
         return response.status
 
 
-def upload(snapshot: Path, where: Target, now: datetime | None = None) -> str:
-    """PUT `snapshot` into the bucket under its own name; the object's address.
-    Raises on anything but a 2xx answer."""
+def upload(snapshot: Path, where: Target, now: datetime | None = None, prefix: str = "") -> str:
+    """PUT `snapshot` into the bucket under its own name (after `prefix`, the
+    firm's folder); the object's address. Raises on anything but a 2xx answer."""
     body = snapshot.read_bytes()
-    url = f"{where.url}/{snapshot.name}"
+    url = f"{where.url}/{prefix}{snapshot.name}"
     digest = hashlib.sha256(body).hexdigest()
     headers = sign(
         "PUT",
@@ -153,7 +153,7 @@ def marker(snapshot: Path) -> Path:
     return snapshot.with_name(snapshot.name + MARKER)
 
 
-def send_newest(snapshots: list[Path]) -> str | None:
+def send_newest(snapshots: list[Path], prefix: str = "") -> str | None:
     """Upload the newest snapshot unless it is up already (its marker). The
     address it went to, or None when nothing was due or the copy is off. A
     failure is logged and left for the next pass; it never stops the app."""
@@ -164,7 +164,7 @@ def send_newest(snapshots: list[Path]) -> str | None:
     if marker(newest).exists():
         return None
     try:
-        url = upload(newest, where)
+        url = upload(newest, where, prefix=prefix)
     except Exception as exc:  # noqa: BLE001 - logged, retried next hour
         log.warning("off-site copy of %s failed: %s", newest.name, exc)
         return None

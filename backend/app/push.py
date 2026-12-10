@@ -18,6 +18,7 @@ the server only ever knows English otherwise.
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import os
@@ -371,9 +372,9 @@ def deliver(target: Target, message: dict[str, str], identity: Vapid) -> int:
 def forget(endpoints: list[str]) -> None:
     """Drop subscriptions the push service no longer knows. Runs on the push
     thread with its own session; module-level so tests can replace it."""
-    from .database import engine
+    from .tenancy import current_engine
 
-    with Session(engine) as session:
+    with Session(current_engine()) as session:
         for endpoint in endpoints:
             sub = session.exec(select(PushSubscription).where(PushSubscription.endpoint == endpoint)).first()
             if sub is not None:
@@ -430,7 +431,10 @@ def notify(
         return 0
     snapshot = Ride.model_validate(ride.model_dump()) if ride is not None else None
     asked = RideRequest.model_validate(request.model_dump()) if request is not None else None
+    # The send outlives the request; the copied context keeps its firm, which
+    # `forget` needs to find the dead subscriptions.
     _executor.submit(
+        contextvars.copy_context().run,
         deliver_all,
         targets,
         lambda locale: ride_message(kind, snapshot, locale, url=url, body=body, request=asked, **args),
@@ -451,5 +455,5 @@ def notify_with(session: Session, user_ids: list[int | None], kind: str, make_me
     targets = targets_for(session, user_ids, kind)
     if not targets:
         return 0
-    _executor.submit(deliver_all, targets, make_message, identity)
+    _executor.submit(contextvars.copy_context().run, deliver_all, targets, make_message, identity)
     return len(targets)

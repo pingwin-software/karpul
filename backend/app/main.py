@@ -18,8 +18,8 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlmodel import Session
 
-from . import backfill, backfill_notice, geo, ratelimit
-from .database import engine, get_session, init_db
+from . import backfill, backfill_notice, geo, ratelimit, tenancy
+from .database import get_session
 from .fleet import seed_fuel_prices
 from .geofence import GeoFence
 from .housekeeping import backup_status, housekeeping_loop
@@ -74,12 +74,32 @@ FRONTEND_DIST = Path(
 )
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    init_db()
+def start_firm(tenant_id: str) -> None:
+    """The one-off work on start for one firm. The cars from
+    `CORPORATE_CARS` and the shared Mazda's paper log belong to the first firm
+    (the one from before there were firms) and are never given to another."""
+    engine = tenancy.engine_for(tenant_id)
+    first = tenant_id == tenancy.default_tenant()
     with Session(engine) as session:
-        seed_corporate_cars(session)
+        if first:
+            seed_corporate_cars(session)
         seed_fuel_prices(session)
+    if first:
+        start_first_firm(engine)
+    # The road between the offices is a known length (app/offices.py): rides
+    # on it from before that was so get their distance.
+    try:
+        fill_office_distances(engine)
+    except Exception:
+        log.exception("Filling in the office distances failed for %s", tenant_id)
+    # The offices as places on the map, and the pins of old rides to them (app/geo.py).
+    try:
+        geo.seed_places(engine)
+    except Exception:
+        log.exception("Seeding the known places failed for %s", tenant_id)
+
+
+def start_first_firm(engine) -> None:
     # The shared Mazda's 2026 paper log, once (app/backfill.py). It must never
     # keep the app from starting.
     try:
@@ -98,17 +118,16 @@ async def lifespan(_: FastAPI):
         backfill_notice.run_once(engine)
     except Exception:
         backfill.log.exception("Telling people about the shared-car log failed")
-    # The road between the offices is a known length (app/offices.py): rides
-    # on it from before that was so get their distance.
-    try:
-        fill_office_distances(engine)
-    except Exception:
-        log.exception("Filling in the office distances failed")
-    # The offices as places on the map, and the pins of old rides to them (app/geo.py).
-    try:
-        geo.seed_places(engine)
-    except Exception:
-        log.exception("Seeding the known places failed")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # The platform database, the old single file moved in as the first firm,
+    # every firm's schema up to date (app/tenancy.py); then each firm's own
+    # start, as that firm (a push sent on start must know whose it is).
+    for tenant_id in tenancy.start():
+        with tenancy.use(tenant_id):
+            start_firm(tenant_id)
     # Departure reminders (app/reminders.py); a no-op tick while push is off.
     reminders = asyncio.create_task(reminder_loop())
     # The nightly backup and the purge of expired rows (app/housekeeping.py).
@@ -133,6 +152,10 @@ app.add_middleware(
 # The 90-day board is the biggest thing on the wire and every tab reloads it on
 # reconnect; compressed it is a fraction of the size on the office Wi-Fi.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# Which firm a request is for, from its host (app/tenancy.py). Every route,
+# the socket included, runs inside it; a host that is no firm gets a 404.
+app.add_middleware(tenancy.TenantMiddleware)
 
 # Outermost: a request from outside KARPUL_ALLOWED_COUNTRIES gets nothing at all.
 app.add_middleware(GeoFence)
@@ -284,7 +307,7 @@ def mount_frontend(app: FastAPI, dist: Path, load_ride=None) -> None:
 
 
 def _load_ride(ride_id: int) -> Ride | None:
-    with Session(engine) as session:
+    with Session(tenancy.current_engine()) as session:
         ride = session.get(Ride, ride_id)
         if ride is not None:
             ride.bookings  # noqa: B018 - load before the session closes

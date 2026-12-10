@@ -30,8 +30,8 @@ from datetime import date
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
-from . import backfill
-from .database import begin_write, engine
+from . import backfill, tenancy
+from .database import begin_write
 from .models import DataMigration, Ride, User
 from .push import notify, vapid
 from .services import SIMILAR_NAME, is_person, name_likeness
@@ -152,7 +152,7 @@ def run_once(target: Engine, today: date | None = None) -> list[tuple[str, str]]
 
 
 def main() -> None:
-    with Session(engine) as session:
+    with Session(tenancy.engine_for(tenancy.default_tenant())) as session:
         notices = candidates(session, date.today())
         print("\n".join(describe(notices, date.today())) or "Nobody to tell.")
         print("Dry run. The app sends these once by itself on start, while push is on.")

@@ -222,26 +222,44 @@ in your shell profile first):
 make deploy     # git pull + rebuild on the server
 make logs       # tail container logs
 make ssh        # shell into the server
-make backup     # consistent snapshot of the live SQLite DB to ./karpul-<date>.db
+make backup     # consistent snapshot of the first firm's SQLite DB to ./karpul-<date>.db
 ```
 
-The database is untouched by rebuilds: it lives in the `karpul_karpul_data`
+The databases are untouched by rebuilds: they live in the `karpul_karpul_data`
 named volume. Only `docker compose -f docker-compose.prod.yml down -v` would
-delete it. Tables are created on boot if missing.
+delete them. Tables are created on boot if missing.
 
-SQLite runs in WAL mode, so the volume holds `karpul.db-wal` and `karpul.db-shm`
-next to `karpul.db`. Never copy `karpul.db` on its own: the newest commits are
-in the `-wal` file until SQLite checkpoints them. `make backup` (or
-`docker compose exec -T app python -m app.backup > snapshot.db` on the server)
-takes a consistent single-file snapshot through SQLite's backup API while the
-app keeps running; a restore is that file dropped in as `/data/karpul.db` with
-the `-wal` / `-shm` files removed and the container restarted.
+**One file per firm** (`backend/app/tenancy.py`, `docs/multi-tenancy-plan.md`).
+The volume holds:
+
+| Path | What |
+| --- | --- |
+| `/data/platform.db` | the list of firms |
+| `/data/tenants/<firm>.db` | one firm's whole Karpul; the first firm is `se` |
+| `/data/backups/<firm>/` | that firm's nightly snapshots |
+| `/data/karpul.db.moved-<date>` | the single database from before firms, kept after it was moved into `tenants/se.db` on the first start of that release. Delete it by hand once you are happy. |
+
+The first start after the firms release moves `/data/karpul.db` into
+`/data/tenants/se.db` by itself (a consistent copy, then the old file is
+renamed, never deleted). The snapshots from before stay in `/data/backups/`
+itself; new ones go to `/data/backups/se/`, so the old ones are no longer
+pruned. Delete them by hand when they are no longer wanted.
+
+SQLite runs in WAL mode, so each firm file has `-wal` and `-shm` files beside it.
+Never copy a `.db` on its own: the newest commits are in the `-wal` file until
+SQLite checkpoints them. `make backup` (or
+`docker compose exec -T app python -m app.backup [firm] > snapshot.db` on the
+server) takes a consistent single-file snapshot through SQLite's backup API while
+the app keeps running; a restore is that file dropped in as
+`/data/tenants/<firm>.db` with the `-wal` / `-shm` files removed and the
+container restarted.
 
 ### Nightly backups
 
 The app backs itself up (`backend/app/housekeeping.py`): once a day it writes
-the same kind of snapshot to `/data/backups/karpul-<date>-<time>.db` inside the
-volume and keeps the newest 14 (`KARPUL_BACKUP_DIR`, `KARPUL_BACKUP_KEEP` in
+the same kind of snapshot of every firm to
+`/data/backups/<firm>/karpul-<date>-<time>.db` inside the volume and keeps each
+firm's newest 14 (`KARPUL_BACKUP_DIR`, `KARPUL_BACKUP_KEEP` in
 `.env`). That covers a bad deploy or a fat finger; a wrong
 `docker compose down -v`, or losing the server, is survived only by a copy
 elsewhere.
@@ -323,16 +341,16 @@ Return to automatic updates by checking out `main` again and pushing.
 ### Restoring the database
 
 A snapshot is a plain single-file SQLite database (no `-wal` beside it). Stop
-the app, put the snapshot in place of `karpul.db` (dropping the old WAL files
-with it), and start again:
+the app, put the snapshot in place of the firm's file (dropping the old WAL files
+with it), and start again. For the first firm, `se`:
 
 ```bash
 cd /opt/karpul
 docker compose -f docker-compose.prod.yml stop app
 # A snapshot from the bucket, downloaded to the host, goes into the volume first:
-#   docker compose -f docker-compose.prod.yml cp ./karpul-<date>-<time>.db app:/data/backups/
+#   docker compose -f docker-compose.prod.yml cp ./karpul-<date>-<time>.db app:/data/backups/se/
 docker compose -f docker-compose.prod.yml run --rm --no-deps app sh -c \
-  'cp /data/backups/karpul-<date>-<time>.db /data/karpul.db && rm -f /data/karpul.db-wal /data/karpul.db-shm'
+  'cp /data/backups/se/karpul-<date>-<time>.db /data/tenants/se.db && rm -f /data/tenants/se.db-wal /data/tenants/se.db-shm'
 docker compose -f docker-compose.prod.yml up -d
 ```
 

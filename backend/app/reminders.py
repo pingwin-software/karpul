@@ -221,17 +221,19 @@ def send_due_reminders(session: Session, now: datetime | None = None) -> int:
 
 async def reminder_loop() -> None:
     """Runs for the life of the process; each tick is one short write on a worker thread."""
-    from .database import engine
+    from . import tenancy
 
-    def tick() -> None:
-        with Session(engine) as session:
+    def tick(tenant_id: str) -> None:
+        with tenancy.use(tenant_id), Session(tenancy.engine_for(tenant_id)) as session:
             drop_driverless(session)
             if vapid() is not None:
                 send_due_reminders(session)
 
     while True:
-        try:
-            await asyncio.to_thread(tick)
-        except Exception as exc:  # noqa: BLE001 - keep the loop alive whatever happened
-            log.warning("reminder tick failed: %s", exc)
+        # Each firm in turn; one firm's failure never holds up the others.
+        for tenant_id in tenancy.active_tenants():
+            try:
+                await asyncio.to_thread(tick, tenant_id)
+            except Exception as exc:  # noqa: BLE001 - keep the loop alive whatever happened
+                log.warning("reminder tick for %s failed: %s", tenant_id, exc)
         await asyncio.sleep(CHECK_EVERY_S)

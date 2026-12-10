@@ -24,6 +24,12 @@ Event shapes (JSON):
     {"type": "buses.changed"}     # a bus line, a seat on one or an announcement changed
     {"type": "ping"}              # keepalive, sent when nothing else happened
 
+**Firms never hear each other.** Each subscription remembers the firm it
+signed in to (`tenancy.current`, set from the host by the middleware) and
+`publish` only reaches the subscriptions of the firm it is called for. Every
+publisher runs inside a request or a firm's turn of a background loop, so the
+firm is always known; publishing with none is a bug and raises.
+
 If the app is ever run with several workers this hub has to be replaced by a
 shared channel (Redis pub/sub or similar) — events published in one worker
 would otherwise only reach the clients connected to that worker.
@@ -41,6 +47,7 @@ from typing import Any
 
 from sqlalchemy.orm import object_session
 
+from . import tenancy
 from .access import audience
 from .models import Ride, RideRequest
 from .schemas import RideRead, RideRequestRead
@@ -52,6 +59,8 @@ Event = dict[str, Any]
 @dataclass
 class Subscription:
     loop: asyncio.AbstractEventLoop
+    # The firm the socket belongs to; events of other firms never reach it.
+    tenant: str
     # The account the socket signed in as, so it can be shown the door (`disconnect`).
     user_id: int | None = None
     queue: asyncio.Queue[Event] = field(default_factory=asyncio.Queue)
@@ -71,7 +80,7 @@ class Hub:
     @contextmanager
     def subscribe(self, user_id: int | None = None) -> Iterator[Subscription]:
         """Register the calling task; must be entered from inside the event loop."""
-        sub = Subscription(loop=asyncio.get_running_loop(), user_id=user_id)
+        sub = Subscription(loop=asyncio.get_running_loop(), tenant=tenancy.current(), user_id=user_id)
         with self._lock:
             key = next(self._ids)
             self._subs[key] = sub
@@ -84,14 +93,16 @@ class Hub:
     def publish(
         self, event: Event, *, user_id: int | None = None, only: set[int] | None = None, skip: set[int] | None = None
     ) -> None:
-        """Queue `event` for every connection, or only for `user_id`'s, or only
-        for the accounts in `only`, or for everyone but those in `skip`. Safe
-        to call from any thread."""
+        """Queue `event` for every connection of the current firm, or only for
+        `user_id`'s, or only for the accounts in `only`, or for everyone but
+        those in `skip`. Safe to call from any thread."""
+        firm = tenancy.current()
         with self._lock:
             subs = [
                 s
                 for s in self._subs.values()
-                if (user_id is None or s.user_id == user_id)
+                if s.tenant == firm
+                and (user_id is None or s.user_id == user_id)
                 and (only is None or s.user_id in only)
                 and (skip is None or s.user_id not in skip)
             ]
@@ -124,7 +135,7 @@ def ride_payload(ride: Ride) -> dict[str, Any]:
 # went private) is told it is gone from their board, and nobody else hears a
 # word of it. In memory, like the hub: after a restart the first news of a
 # private ride takes it off every other board once.
-_shown: dict[int, set[int]] = {}
+_shown: dict[tuple[str, int], set[int]] = {}
 _shown_lock = threading.Lock()
 
 
@@ -135,10 +146,11 @@ def ride_saved(ride: Ride, *, created: bool) -> None:
     event = {"type": "ride.created" if created else "ride.updated", "ride": ride_payload(ride)}
     session = object_session(ride)
     seen = audience(session, ride) if session is not None else None
+    key = (tenancy.current(), ride.id)
     with _shown_lock:
-        before = _shown.pop(ride.id, None)  # type: ignore[arg-type]
+        before = _shown.pop(key, None)  # type: ignore[arg-type]
         if seen is not None:
-            _shown[ride.id] = seen  # type: ignore[index]
+            _shown[key] = seen  # type: ignore[index]
     if seen is None:
         hub.publish(event)
         return
@@ -156,7 +168,7 @@ def ride_deleted(ride_id: int, ride_date: Any, only: set[int] | None = None) -> 
     """`only`: the ride was private, and these were the people who saw it
     (`access.audience`, asked before it was deleted)."""
     with _shown_lock:
-        _shown.pop(ride_id, None)
+        _shown.pop((tenancy.current(), ride_id), None)
     hub.publish({"type": "ride.deleted", "ride_id": ride_id, "ride_date": str(ride_date)}, only=only)
 
 
