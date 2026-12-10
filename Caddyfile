@@ -10,6 +10,9 @@
 # both names. This needs karpul.dev's DNS to point straight at the server
 # (grey cloud in Cloudflare): behind the orange cloud the HTTP-01 challenge
 # cannot complete and issuance retries forever.
+#
+# Staging (staging.karpul.dev, localhost:3007) has its own block in
+# ./Caddyfile.staging, appended the same way.
 
 # Apex redirects to www, which is the canonical origin (matches CORS_ORIGINS).
 karpul.dev {

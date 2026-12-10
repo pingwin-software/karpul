@@ -328,6 +328,7 @@ function screenLabel(key: string): string {
     myRides: t.myRides.title,
     notif: t.notif.title,
     support: t.support.title,
+    donate: t.donate.title,
     whatsNew: t.whatsNew.title,
     feedback: t.feedback.title,
     update: t.update.title,

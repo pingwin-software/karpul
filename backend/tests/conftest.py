@@ -51,6 +51,9 @@ def clean_env(monkeypatch):
     monkeypatch.delenv("KARPUL_MAP_TILES", raising=False)
     # The maps for everyone (the default), unless a test is about who has them.
     monkeypatch.setenv("KARPUL_MAPS", "everyone")
+    # No donation account from the developer's shell (app/donate.py).
+    monkeypatch.delenv("KARPUL_DONATE_ACCOUNT", raising=False)
+    monkeypatch.delenv("KARPUL_DONATE_NAME", raising=False)
     geo.cache.clear()
     ratelimit.reset_all()
 

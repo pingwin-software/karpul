@@ -32,6 +32,7 @@ from .routers import (
     auth,
     buses,
     cars,
+    donate,
     drivers,
     fleet,
     guests,
@@ -225,6 +226,7 @@ app.include_router(requests.router)
 app.include_router(photos.router)
 app.include_router(buses.router)
 app.include_router(trips.router)
+app.include_router(donate.router)
 
 
 @app.get("/api/health", tags=["meta"])

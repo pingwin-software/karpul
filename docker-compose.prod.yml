@@ -14,11 +14,31 @@
 #
 # The image is built ON THE SERVER from source (docker compose ... up --build),
 # the same as gamgee and flora-find.
+#
+# The same file runs staging (staging.karpul.dev) from its own checkout,
+# /opt/karpul-staging. Three things keep the two apart, and none of them is
+# set in this file, so neither stack can take the other's by default:
+#   * the compose project, which names the container and the volume. It is the
+#     directory's name unless `-p` says otherwise (the deploy workflow always
+#     passes it): `karpul` gives karpul-app-1 and karpul_karpul_data,
+#     `karpul-staging` gives karpul-staging-app-1 and
+#     karpul-staging_karpul_data. Do not add a top-level `name:` here: with one,
+#     a staging checkout would become the production project.
+#   * KARPUL_PORT, the loopback port: 3004 for production (the default), 3007
+#     for staging.
+#   * KARPUL_ENVIRONMENT: `production` (the default) or `staging`, which tags
+#     Sentry and puts a "Staging" ribbon on every screen.
+# Staging's .env comes from .env.staging.example; see docs/deployment-hetzner.md,
+# "Staging".
 
 services:
   app:
     build:
       context: .
+      args:
+        # Baked into the frontend: anything but `production` shows its name on
+        # every screen (frontend/src/lib/environment.ts).
+        VITE_KARPUL_ENVIRONMENT: ${KARPUL_ENVIRONMENT:-production}
     restart: unless-stopped
     environment:
       # Same-origin deploy (browser -> Caddy -> FastAPI), so this is just the
@@ -35,6 +55,9 @@ services:
       KARPUL_RP_ID: ${KARPUL_RP_ID:-}
       # Optional error tracking. Unset = nothing is sent anywhere.
       KARPUL_SENTRY_DSN: ${KARPUL_SENTRY_DSN:-}
+      # The environment its reports are filed under (app/monitoring.py), so
+      # staging's errors never sit among production's.
+      KARPUL_SENTRY_ENVIRONMENT: ${KARPUL_ENVIRONMENT:-production}
       # The nightly snapshots (app/housekeeping.py): where in the volume, how many to keep.
       KARPUL_BACKUP_DIR: ${KARPUL_BACKUP_DIR:-/data/backups}
       KARPUL_BACKUP_KEEP: ${KARPUL_BACKUP_KEEP:-14}
@@ -46,6 +69,9 @@ services:
       KARPUL_BACKUP_S3_REGION: ${KARPUL_BACKUP_S3_REGION:-}
       # Who has the maps (app/geo.py): everyone, admins (to try something first) or off.
       KARPUL_MAPS: ${KARPUL_MAPS:-everyone}
+      # Donations by IPS QR code (app/donate.py). Unset = no Support Karpul entry.
+      KARPUL_DONATE_ACCOUNT: ${KARPUL_DONATE_ACCOUNT:-}
+      KARPUL_DONATE_NAME: ${KARPUL_DONATE_NAME:-}
       # Caddy is the only thing that can reach the container (the port below is
       # loopback-only), so uvicorn may believe its X-Forwarded-For. That is what
       # gives the sign-in rate limit (app/ratelimit.py) the visitor's address
@@ -53,12 +79,15 @@ services:
       FORWARDED_ALLOW_IPS: "*"
     volumes:
       # SQLite persists here across every rebuild/recreate. Only
-      # `docker compose down -v` would delete it.
+      # `docker compose down -v` would delete it. The real volume carries the
+      # project's name in front (karpul_karpul_data, karpul-staging_karpul_data),
+      # so staging can never mount production's.
       - karpul_data:/data
     ports:
       # Loopback only: reachable from Caddy on the same host, not the internet.
-      # gamgee 3000, iris 3001, flora-find 3002, sokola 3003, Karpul 3004.
-      - "127.0.0.1:3004:8000"
+      # gamgee 3000, iris 3001, flora-find 3002, sokola 3003, Karpul 3004,
+      # pingwin 3005, nook 3006, Karpul staging 3007.
+      - "127.0.0.1:${KARPUL_PORT:-3004}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/health', timeout=3).status == 200 else 1)"]
       interval: 10s

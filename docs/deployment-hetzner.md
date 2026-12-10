@@ -38,6 +38,13 @@ port. You only **add** a Karpul block to Caddy and start one more stack.
 Karpul's container is named `karpul-app-1` and its volume `karpul_karpul_data`.
 Neither collides with the other apps.
 
+The box also carries pingwin (`127.0.0.1:3005`, `/opt/pingwin`), nook
+(`127.0.0.1:3006`, `/opt/nook`) and **Karpul's staging copy**
+(`staging.karpul.dev`, `127.0.0.1:3007`, `/opt/karpul-staging`, container
+`karpul-staging-app-1`, volume `karpul-staging_karpul_data`). Staging is set up
+once, after production, in [Staging](#staging) below; the next free loopback
+port after it is 3008.
+
 **How Karpul is shaped internally:** one application container. The FastAPI
 backend serves the API under `/api` and the built React frontend from the same
 origin on port 8000 (see the repo `Dockerfile`). SQLite lives in the named
@@ -167,16 +174,21 @@ curl -sS https://www.karpul.dev.com/api/cars/corporate # seeded car pool
 
 ---
 
-## 6. Automatic deploys via GitHub Actions
+## 6. Deploys via GitHub Actions: staging by itself, production by hand
 
-`.github/workflows/deploy.yml` redeploys Karpul by SSHing in, pulling and
-rebuilding, exactly like the sibling repos, but only once CI has passed: a push
-to `main` runs CI (backend, frontend and the end-to-end tests), and a green run
-starts the deploy (`workflow_run`). It deploys the very commit CI tested; if
-`main` has moved on meanwhile it does nothing, and the newer commit deploys when
-its own CI passes, so a late run never rolls the box back. A red CI run deploys
-nothing. A manual run (*Run workflow*) deploys `main`'s head, and refuses when
+`.github/workflows/deploy.yml` deploys both copies of Karpul by SSHing in,
+pulling and rebuilding, exactly like the sibling repos.
+
+**Staging is automatic.** A push to `main` runs CI (backend, frontend and the
+end-to-end tests), and a green run starts the deploy (`workflow_run`) to
+`staging.karpul.dev`. It deploys the very commit CI tested; if `main` has moved
+on meanwhile it does nothing, and the newer commit deploys when its own CI
+passes, so a late run never rolls staging back. A red CI run deploys nothing.
+A manual run with environment `staging` deploys `main`'s head, and refuses when
 CI has not passed on it.
+
+**Production is a release, run by hand.** Nothing reaches `www.karpul.dev`
+until someone starts it: see [Releasing to production](#releasing-to-production).
 
 Merges wait on CI too, through branch protection on `main` (a repository
 setting, not a file): *Settings → Rules → Rulesets → New branch ruleset*,
@@ -192,18 +204,176 @@ pushes* on.
 | `HETZNER_SSH_KEY` | org secret (already exists) | Private key whose public half is on the server |
 | `HETZNER_PORT` | org secret, optional | SSH port, defaults to 22 |
 
-The deploy directory is **not** a secret. It is hard-coded to `/opt/karpul` in
-the workflow's `env` block, because the LosBobes org already carries a
-`DEPLOY_PATH` secret that points at a sibling app's checkout: a workflow that
-read `secrets.DEPLOY_PATH` would inherit it and rebuild that app instead of
-Karpul (this happened on the very first deploy run). Before it changes
-anything, the script also checks that `/opt/karpul` is a git clone whose
-`origin` is this repository and that its `docker-compose.prod.yml` defines the
-`app` service; otherwise it stops with an error and touches nothing.
+Staging needs no secret of its own: it is the same server, reached with the
+same key.
+
+The deploy directories are **not** secrets. They are hard-coded in the
+workflow's `env` block (`/opt/karpul` for production, `/opt/karpul-staging` for
+staging, next to each one's compose project and loopback port), because the
+LosBobes org already carries a `DEPLOY_PATH` secret that points at a sibling
+app's checkout: a workflow that read `secrets.DEPLOY_PATH` would inherit it and
+rebuild that app instead of Karpul (this happened on the very first deploy
+run). Before it changes anything, the script also checks that the directory is
+a git clone whose `origin` is this repository and that its
+`docker-compose.prod.yml` defines the `app` service; otherwise it stops with an
+error and touches nothing.
 
 Until the `HETZNER_*` secrets exist, the `check-secrets` job skips the deploy
-with a warning instead of failing. Until the one-time bootstrap above is done,
-the deploy job fails at the checkout check with a message pointing here.
+with a warning instead of failing. Until the one-time bootstrap is done (the
+steps above for production, [Staging](#staging) for staging), the deploy job
+fails at the checkout check with a message pointing here.
+
+Each deploy is filed under the repository's `staging` or `production`
+environment (GitHub creates them on first use), so *Deployments* on the
+repository's front page says which commit is where and since when.
+
+---
+
+## Staging
+
+`https://staging.karpul.dev` is a second Karpul on the same box, for trying
+`main` before it is released. Every screen of it wears a **Staging** ribbon, and
+it installs on a phone as "Karpul Staging".
+
+| | Production | Staging |
+| --- | --- | --- |
+| Address | `www.karpul.dev` | `staging.karpul.dev` |
+| Directory | `/opt/karpul` | `/opt/karpul-staging` |
+| Compose project (`-p`) | `karpul` | `karpul-staging` |
+| Container | `karpul-app-1` | `karpul-staging-app-1` |
+| Volume | `karpul_karpul_data` | `karpul-staging_karpul_data` |
+| Loopback port (`KARPUL_PORT`) | `3004` | `3007` |
+| `KARPUL_ENVIRONMENT` | `production` (the default) | `staging` |
+| Deployed | by hand, a release | by itself, every green `main` |
+
+It is the same `docker-compose.prod.yml`. The compose project is what names the
+container and the volume, so staging cannot mount production's data; the port
+and the environment's name come from staging's own `.env`, and the deploy
+workflow passes all three itself as well.
+
+**Staging has its own everything.** Its own database (it starts empty; register
+again and put yourself in `KARPUL_ADMINS`), its own VAPID key (the first deploy
+generates it), no off-site backup, and Sentry reports filed under the
+`staging` environment (the DSN may be production's, the environment tells them
+apart: filter on `environment:production` for the real ones). The deploy
+refuses to run staging when its `.env` does not say `KARPUL_ENVIRONMENT=staging`
+and `KARPUL_PORT=3007`, or when it carries production's VAPID key or backup
+address, and refuses to run production on an `.env` that says `staging`.
+
+### Setting staging up (once)
+
+1. **DNS.** An `A` record `staging.karpul.dev` to the server's IP, grey cloud,
+   like `www`. Wait until it resolves.
+2. **Checkout and `.env`.**
+
+   ```bash
+   git clone https://github.com/pingwin-software/karpul.git /opt/karpul-staging
+   cd /opt/karpul-staging
+   cp .env.staging.example .env
+   nano .env        # KARPUL_ADMINS at least; leave the VAPID key empty
+   ```
+
+3. **Caddy.** Append staging's block (a file of its own, so production's is
+   not appended twice), validate, reload:
+
+   ```bash
+   cat /opt/karpul-staging/Caddyfile.staging >> /etc/caddy/Caddyfile
+   caddy validate --config /etc/caddy/Caddyfile
+   systemctl reload caddy
+   ```
+
+4. **First deploy.** *Actions → Deploy to Hetzner → Run workflow*, environment
+   `staging` (or merge anything to `main`). Then:
+
+   ```bash
+   curl -sS https://staging.karpul.dev/api/health    # {"status":"ok", ...}
+   ```
+
+5. **Uptime check (optional).** Set the repository variable
+   `KARPUL_STAGING_HEALTH_URL` to `https://staging.karpul.dev/api/health`;
+   `uptime.yml` then asks staging too.
+
+By hand on the box, the usual commands work from staging's directory, because
+the project is the directory's name and the port is in its `.env`:
+
+```bash
+cd /opt/karpul-staging
+docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml logs -f
+```
+
+From a laptop: `make logs DEPLOY_PATH=/opt/karpul-staging`.
+
+### Production's data on staging (opt-in)
+
+Staging normally lives on test data. To look at a problem that only shows with
+real data, `make seed-staging CONFIRM=staging` replaces staging's database with
+a fresh snapshot of production's (taken through the app's backup API;
+production is only read). Think before you do: staging then holds real
+colleagues' accounts and rides, and whatever was on staging is gone. People
+sign in with their production passwords; passkeys do not come along (they are
+bound to `www.karpul.dev`), and staging's own VAPID key cannot reach the phones
+in the copied subscriptions, so nobody is notified from staging.
+
+### When firms get their own subdomains
+
+`docs/multi-tenancy-plan.md` gives each firm `<slug>.karpul.dev` under one
+wildcard certificate. A wildcard covers one level, so `*.karpul.dev` already
+covers `staging.karpul.dev` but not a firm on staging. Staging therefore
+mirrors production one level down: `KARPUL_BASE_DOMAIN=staging.karpul.dev`, a
+firm at `<slug>.staging.karpul.dev` (`se.staging.karpul.dev`,
+`admin.staging.karpul.dev`), and `staging.karpul.dev` itself in the apex's
+role. That needs one more DNS record (`*.staging.karpul.dev`) and one more
+wildcard block in Caddy over the same Cloudflare DNS challenge
+(`Caddyfile.staging` has it ready in a comment), and `staging` kept as a
+reserved slug so no firm can take the name. A flat scheme
+(`se-staging.karpul.dev`) would fit under the first certificate, but every firm
+would need its own Caddy block or the production wildcard would catch it, and
+the app would need a second way to read the firm from the host.
+
+---
+
+## Releasing to production
+
+Production moves only when someone releases:
+
+1. Merge to `main`, wait for CI and the staging deploy, and try the change on
+   `https://staging.karpul.dev`.
+2. *Actions → Deploy to Hetzner → Run workflow*: environment **production**,
+   and what to release in **ref**: `main` (its head), a tag (`v2026.12.1`) or a
+   commit. From a terminal:
+
+   ```bash
+   gh workflow run deploy.yml -f environment=production -f ref=main
+   ```
+
+The release goes out only when all of this holds, and stops with a message
+saying which did not:
+
+- **CI passed on that very commit** (a push run of `ci.yml`). CI runs for the
+  commit a push to `main` ends on, so a release is a merge commit on `main` or
+  a tag on one, not a commit from the middle of a pull request.
+- **It is on `main`.**
+- **Staging is healthy and runs it**, or runs a newer commit that contains it.
+  Releasing `main` a minute after a merge therefore fails until staging has
+  caught up: wait for the staging run and start again.
+
+To mark what went out, tag it first and release the tag
+(`git tag v2026.12.1 <sha> && git push origin v2026.12.1`), or make a GitHub
+Release from the commit and put its tag in **ref**. Tagging alone releases
+nothing.
+
+**Rolling back** is releasing an older tag or commit the same way; the run
+says so in a warning. Older commits of `main` are contained in what staging
+runs, so the staging check passes.
+
+**In an emergency** (staging is broken and production needs a fix that has
+passed CI), tick *skip_staging_check*. CI and the on-`main` check still apply.
+To make every release wait for a second person, give the `production`
+environment required reviewers (*Settings → Environments → production*).
+
+`make deploy` still pushes `main`'s head straight to production from a laptop,
+around all of these checks; keep it for when GitHub Actions is down.
 
 ---
 
@@ -303,7 +473,8 @@ other apps' backups go):
 
 ### Uptime monitoring
 
-`.github/workflows/uptime.yml` asks `https://www.karpul.dev/api/health` from
+`.github/workflows/uptime.yml` asks `https://www.karpul.dev/api/health` (and
+staging's, once the repository variable `KARPUL_STAGING_HEALTH_URL` is set) from
 GitHub's machines every 15 minutes and fails when the site does not answer
 200 three times in a minute, when the newest snapshot is more than a day old
 (`"backup": "stale"`), or when it has not reached the bucket hours after it was
@@ -336,7 +507,9 @@ git checkout <known-good-sha>
 docker compose -f docker-compose.prod.yml up --build -d
 ```
 
-Return to automatic updates by checking out `main` again and pushing.
+Releasing an older tag or commit from the *Actions* tab does the same without
+a shell ([Releasing to production](#releasing-to-production)); the next release
+moves production forward again.
 
 ### Restoring the database
 
@@ -353,6 +526,14 @@ docker compose -f docker-compose.prod.yml run --rm --no-deps app sh -c \
   'cp /data/backups/se/karpul-<date>-<time>.db /data/tenants/se.db && rm -f /data/tenants/se.db-wal /data/tenants/se.db-shm'
 docker compose -f docker-compose.prod.yml up -d
 ```
+
+## Removing staging
+
+Delete the `staging.karpul.dev` block from `/etc/caddy/Caddyfile`,
+`systemctl reload caddy`, then in `/opt/karpul-staging`:
+`docker compose -f docker-compose.prod.yml down -v` (the `-v` deletes
+staging's volume; check the directory first, the same command in `/opt/karpul`
+deletes production's data). Releases then need *skip_staging_check*.
 
 ## Removing Karpul
 

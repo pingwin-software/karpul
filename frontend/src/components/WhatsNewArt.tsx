@@ -9,7 +9,7 @@ import type { DemoKey } from '../lib/whatsNew'
 export function WhatsNewArt({ demo }: { demo: DemoKey }) {
   return (
     <div className={`wn-art wn-${demo}`} aria-hidden="true">
-      {demo === 'train' ? <TrainDemo /> : demo === 'bus' ? <BusDemo /> : demo === 'busAdmin' ? <BusAdminDemo /> : demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
+      {demo === 'donate' ? <DonateDemo /> : demo === 'train' ? <TrainDemo /> : demo === 'bus' ? <BusDemo /> : demo === 'busAdmin' ? <BusAdminDemo /> : demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
     </div>
   )
 }
@@ -189,6 +189,28 @@ function ImHereDemo() {
       <div className="wn-here-btn">
         <span className="wn-here-pin" />
         <span className="wn-line" />
+      </div>
+    </div>
+  )
+}
+
+// A made-up code, seven by seven: the three corner squares and a few modules.
+const DONATE_QR = '1110101' + '1010010' + '1110110' + '0001001' + '1110101' + '1010011' + '1110110'
+
+/** Support Karpul: the amount slides along and the code redraws for each. */
+function DonateDemo() {
+  return (
+    <div className="wn-card">
+      <div className="wn-donate-qr">
+        {[...DONATE_QR].map((c, i) => (
+          <span key={i} className={c === '1' ? 'on' : undefined} />
+        ))}
+      </div>
+      <div className="wn-donate-seg">
+        <span className="wn-donate-thumb" />
+        <b>200</b>
+        <b>500</b>
+        <b>1000</b>
       </div>
     </div>
   )
