@@ -1,6 +1,6 @@
 # Karpul for many firms: multi-tenancy plan
 
-Status: agreed design (answers in section 11). Phase 1 (storage split) is built on branch `multi-tenancy/phase-1-storage-split`.
+Status: agreed design (answers in section 11). Phase 1 (storage split) is merged and on staging. Phase 2 (subdomains) is built on branch `multi-tenancy/phase-2-subdomains`, shipping dark: it changes nothing until `KARPUL_BASE_DOMAIN` is set (go-live steps in `docs/deployment-hetzner.md`).
 
 Goal: every firm gets its own Karpul (its people, cars, rides, buses, places, settings), fully isolated from other firms, and we (the platform) get a Backoffice like Iris's to create, run, suspend, export and delete firms.
 
@@ -130,9 +130,9 @@ Health per firm (computed on read): last sign-in, active users in 30 days, rides
 
 ## 9. Phases (each one ships on its own)
 
-0. **Server prep (you + me, before any code).** You add one Cloudflare record `*.karpul.dev` (A, grey cloud, the server's IP) and create a Cloudflare API token limited to *Zone DNS edit* on `karpul.dev`. I add the `caddy-dns/cloudflare` module to the host Caddy (it is shared by every app on the box, so: back up the binary and Caddyfile, `caddy add-package`, `caddy validate`, reload, check every other site answers), put the token in Caddy's environment, and append one block: `*.karpul.dev { tls { dns cloudflare {env.CF_API_TOKEN} } reverse_proxy localhost:3004 }`. `www` and the apex keep their current block.
+0. **Server prep.** Done on 2026-12-10: DNS records `*.karpul.dev` and `*.staging.karpul.dev` (A, grey cloud). Certificates are fetched **on demand** per firm name instead of one wildcard: no Cloudflare token on the box and no rebuilt Caddy under the other apps. Caddy asks Karpul first (`/api/public/tls-ask`), so only real firms get one. The Caddy blocks to add are in `docs/deployment-hetzner.md`.
 1. **Storage split, no visible change.** Contextvar + per-firm engine cache, `platform.db` with `tenants`, a startup migration that moves `karpul.db` to `tenants/se.db` (keeping a copy), loops / hub / backups iterating firms, `TZ=Europe/Belgrade` in the image. `www` still serves `se`. Tests: full suite green; an isolation test that runs every router with two firms and checks neither sees the other.
-2. **Subdomains live.** Host middleware, reserved slugs, token bound to its firm, per-firm passkey RP ID, `se.karpul.dev` serving the firm, `www` turning into finder + handover + 90-day legacy links, push re-subscribe, the passkey and reinstall notices. Registration modes (closed / join link / open) in the firm admin's settings.
+2. **Subdomains live.** Built: `tenancy.site(host)` (firm, finder or nothing; reserved slugs; every host is the first firm while `KARPUL_BASE_DOMAIN` is empty), sessions bound to their firm by construction (each firm's file holds its own), passkeys bound to the host they were made on (no `KARPUL_RP_ID`), `www` as the finder: a signed-in browser is handed over with a one-time code (`/handover#<code>`, 60 s, once, that firm only) to the page it was on, old links are forwarded to `se`, and anyone else is asked for their firm's exact name. Sign-up modes (open / join link / closed) under **People**, where an admin can also add a person and pass on the set-password link. Left for later: an in-app notice about passkeys made on `www`, and an end date for the forwarding of old links (it simply stays).
 3. **Superadmin + platform API on `admin.karpul.dev`.** TOTP, firm create (DB file + `init_db` + first admin with a set-password link) / rename / suspend / users / reset link, audit log, and a CLI (`python -m app.platformctl create-tenant`) for the very first superadmin and for emergencies.
 4. **Backoffice UI** for phase 3, plus Overview metrics and Activity.
 5. **Shared bus providers.** `BusProvider` to `platform.db`, the desk on `bus.karpul.dev` across firms, notices fanned out per firm, providers managed in the Backoffice.
@@ -144,7 +144,7 @@ Docs to update as we go: `CLAUDE.md`, `docs/features/accounts.md`, `docs/feature
 
 ## 10. Deploy
 
-Same container, port 3004, `/opt/karpul`, `karpul_data` volume (now holding `platform.db` and `tenants/`), single uvicorn worker. What is new: the wildcard Caddy block and DNS token (phase 0), `KARPUL_BASE_DOMAIN=karpul.dev`, and `uptime.yml` also checking `se.karpul.dev` and `admin.karpul.dev`. A new firm then needs no DNS or server work: create it in the Backoffice and its subdomain works at once.
+Same container, port 3004, `/opt/karpul`, `karpul_data` volume (now holding `platform.db` and `tenants/`), single uvicorn worker. What is new: the on-demand Caddy blocks and the loopback check router on 3008 (phase 0), `KARPUL_BASE_DOMAIN=karpul.dev`, and `uptime.yml` also checking `se.karpul.dev` and `admin.karpul.dev`. A new firm then needs no DNS or server work: create it in the Backoffice and its subdomain works at once.
 
 ## 11. Decisions
 
@@ -153,7 +153,7 @@ Same container, port 3004, `/opt/karpul`, `karpul_data` volume (now holding `pla
 | Isolation | One SQLite file per firm, plus `platform.db` |
 | How a firm is reached | Its own subdomain, `<slug>.karpul.dev` |
 | First firm | `se.karpul.dev` |
-| TLS for subdomains | One wildcard certificate via Cloudflare DNS challenge |
+| TLS for subdomains | A certificate per firm name, on demand, after Karpul confirms the name (no DNS token) |
 | `www.karpul.dev` | Firm finder (plus old links for 90 days) |
 | Backoffice | `admin.karpul.dev` |
 | Joining a firm | Firm admin chooses closed / join link / open; new firms start closed, `se` stays open |

@@ -28,6 +28,10 @@ import { Logo } from './components/Logo'
 import { MyRides } from './components/MyRides'
 import { NotificationsSheet } from './components/NotificationsSheet'
 import { PeopleAdmin } from './components/PeopleAdmin'
+import { FinderGate } from './components/Finder'
+import { Handover } from './components/Handover'
+import { readHandoverCode } from './lib/handover'
+import { loadSite, useSite } from './lib/site'
 import { PlacesAdmin } from './components/PlacesAdmin'
 import { RideLog } from './components/RideLog'
 import { RequestForm } from './components/RequestForm'
@@ -1063,8 +1067,18 @@ function readResetToken(): string | null {
   return m ? m[1] : null
 }
 
+/** `/join/<code>`: the app was opened on a firm's join link (app/signup.py). */
+function readJoinCode(): string | null {
+  const m = window.location.pathname.match(/^\/join\/([A-Za-z0-9_-]{8,64})\/?$/)
+  return m ? m[1] : null
+}
+
 /**
- * The door. Without a session there is nothing to show and nothing to load, so
+ * The door. First, what this address is (lib/site.ts): the finder on
+ * www.karpul.dev (components/Finder.tsx) has no board at all, and a firm's
+ * page opened by www's handover signs in with its code first.
+ *
+ * Without a session there is nothing to show and nothing to load, so
  * the sign-in screen is the whole app; signing in swaps the board in, keyed by
  * account so switching people never leaves the last one's state behind. A
  * password reset link takes the door's place, signed in or not: it is for
@@ -1073,15 +1087,25 @@ function readResetToken(): string | null {
  */
 export default function App() {
   const session = useSession()
+  const site = useSite()
+  useEffect(() => {
+    void loadSite()
+  }, [])
+  const [handoverCode, setHandoverCode] = useState(readHandoverCode)
+  const doneHandover = useCallback(() => setHandoverCode(null), [])
   const [resetToken, setResetToken] = useState(readResetToken)
   const doneResetting = useCallback(() => {
     window.history.replaceState(null, '', '/')
     setResetToken(null)
   }, [])
+  const [joinCode] = useState(readJoinCode)
   const [providerKey] = useState(readProviderKey)
+  if (!site) return null
+  if (site.kind === 'finder') return <FinderGate site={site} session={session} />
+  if (handoverCode) return <Handover code={handoverCode} onDone={doneHandover} />
   if (providerKey) return <ProviderDesk accessKey={providerKey} />
   if (resetToken) return <AuthGate resetToken={resetToken} onResetDone={doneResetting} />
-  if (!session) return <AuthGate />
+  if (!session) return <AuthGate joinCode={joinCode} />
   keepFor(session.user.id)
   return <Board key={session.user.id} session={session} />
 }

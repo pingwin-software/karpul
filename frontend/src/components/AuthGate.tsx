@@ -5,6 +5,7 @@ import { messages, useT } from '../lib/i18n'
 import { slideClass, useSlideDir } from '../lib/motion'
 import { passkeyProblem, passkeysSupported, signInWithPasskey } from '../lib/passkeys'
 import { clearResetAsk, loadResetAsk, saveResetAsk, type StoredResetAsk } from '../lib/resetAsk'
+import { canSignUp, useSite } from '../lib/site'
 import { LanguageSwitch } from './LanguageSwitch'
 import { Logo } from './Logo'
 import { PasswordField } from './PasswordField'
@@ -27,23 +28,48 @@ const MODES: Mode[] = ['in', 'up']
  * With `resetToken` (the app was opened on an admin's `/reset/<token>` link)
  * it is the "set a new password" card instead (`ResetCard`). *Forgot your
  * password?* opens `ForgotCard`, which asks the admins for a new one.
+ *
+ * Registering is there only when the firm lets newcomers in (lib/site.ts,
+ * app/signup.py): always while sign-up is open, with the join link
+ * (`joinCode`, from `/join/<code>`, which opens on the register tab) while it
+ * is by link, never while it is closed. Otherwise a line says whom to ask.
  */
-export function AuthGate({ resetToken = null, onResetDone }: { resetToken?: string | null; onResetDone?: () => void }) {
+export function AuthGate({
+  resetToken = null,
+  onResetDone,
+  joinCode = null,
+}: {
+  resetToken?: string | null
+  onResetDone?: () => void
+  joinCode?: string | null
+}) {
   if (resetToken) return <ResetCard token={resetToken} onDone={onResetDone ?? (() => undefined)} />
-  return <SignIn />
+  return <SignIn joinCode={joinCode} />
 }
 
-function SignIn() {
+function SignIn({ joinCode }: { joinCode: string | null }) {
   // An ask still open from an earlier visit opens straight on its card.
   const [forgot, setForgot] = useState(() => loadResetAsk() !== null)
   const [login, setLogin] = useState('')
   if (forgot) return <ForgotCard username={login.trim()} onBack={() => setForgot(false)} />
-  return <SignInForm login={login} setLogin={setLogin} onForgot={() => setForgot(true)} />
+  return <SignInForm login={login} setLogin={setLogin} onForgot={() => setForgot(true)} joinCode={joinCode} />
 }
 
-function SignInForm({ login, setLogin, onForgot }: { login: string; setLogin: (v: string) => void; onForgot: () => void }) {
+function SignInForm({
+  login,
+  setLogin,
+  onForgot,
+  joinCode,
+}: {
+  login: string
+  setLogin: (v: string) => void
+  onForgot: () => void
+  joinCode: string | null
+}) {
   const t = useT()
-  const [mode, setMode] = useState<Mode>('in')
+  const site = useSite()
+  const mayJoin = canSignUp(site, joinCode)
+  const [mode, setMode] = useState<Mode>(() => (joinCode && mayJoin ? 'up' : 'in'))
   const [username, setUsername] = useState('')
   const [phone, setPhone] = useState('')
   const [firstName, setFirstName] = useState('')
@@ -91,7 +117,10 @@ function SignInForm({ login, setLogin, onForgot }: { login: string; setLogin: (v
               first_name: firstName.trim(),
               last_name: lastName.trim(),
               password,
+              join_code: joinCode ?? undefined,
             })
+      // A join link is spent on the way in: the address goes back to plain.
+      if (joinCode) window.history.replaceState(null, '', '/')
       // The board is behind this: App re-renders the moment the store changes.
       setSession(session)
     } catch (err) {
@@ -121,23 +150,26 @@ function SignInForm({ login, setLogin, onForgot }: { login: string; setLogin: (v
         <h1 className="auth-title">
           <Logo /> Karpul
         </h1>
+        {site?.firm_url && site.name && <p className="auth-firm">{site.name}</p>}
         <p className="auth-tagline">{t.auth.tagline}</p>
 
-        <div className="segmented" role="tablist" aria-label={t.auth.signIn}>
-          <SegThumb count={MODES.length} index={MODES.indexOf(mode)} />
-          {MODES.map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={m === mode}
-              className={m === mode ? 'seg seg-on' : 'seg'}
-              onClick={() => pick(m)}
-            >
-              {m === 'in' ? t.auth.signInTab : t.auth.signUpTab}
-            </button>
-          ))}
-        </div>
+        {mayJoin && (
+          <div className="segmented" role="tablist" aria-label={t.auth.signIn}>
+            <SegThumb count={MODES.length} index={MODES.indexOf(mode)} />
+            {MODES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={m === mode}
+                className={m === mode ? 'seg seg-on' : 'seg'}
+                onClick={() => pick(m)}
+              >
+                {m === 'in' ? t.auth.signInTab : t.auth.signUpTab}
+              </button>
+            ))}
+          </div>
+        )}
 
         <form className="auth-form" onSubmit={submit}>
           <div key={mode} className={['stack', slideClass(dir)].filter(Boolean).join(' ')}>
@@ -230,9 +262,13 @@ function SignInForm({ login, setLogin, onForgot }: { login: string; setLogin: (v
               {t.auth.passkey}
             </button>
           )}
-          <button type="button" className="link auth-switch" onClick={() => pick(mode === 'in' ? 'up' : 'in')}>
-            {mode === 'in' ? t.auth.switchToSignUp : t.auth.switchToSignIn}
-          </button>
+          {mayJoin ? (
+            <button type="button" className="link auth-switch" onClick={() => pick(mode === 'in' ? 'up' : 'in')}>
+              {mode === 'in' ? t.auth.switchToSignUp : t.auth.switchToSignIn}
+            </button>
+          ) : (
+            <p className="hint auth-switch">{site?.signup === 'link' ? t.site.newHereLink : t.site.newHereClosed}</p>
+          )}
           {mode === 'in' && (
             <button type="button" className="link auth-switch auth-forgot" onClick={onForgot}>
               {t.auth.forgot}

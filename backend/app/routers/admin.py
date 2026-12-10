@@ -7,6 +7,7 @@ and look every ride up in one table (`/rides`), past ones included; the
 app turns what is on screen into a spreadsheet itself.
 """
 
+import secrets
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Annotated
@@ -15,10 +16,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session, col, delete, select
 
-from .. import audit, buses, fleet, trips
+from .. import audit, buses, fleet, signup, trips
 from ..access import audience
 from ..admin import admin_by_config, admin_ids, configured_admins, is_admin, require_admin
-from ..auth import CredsDep, issue_reset, reset_ask_expired
+from ..auth import CredsDep, hash_password, issue_reset, reset_ask_expired
 from ..database import get_session, get_write_session
 from ..driverless import deadline_of
 from ..events import (
@@ -55,6 +56,8 @@ from ..models import (
 from ..offices import needs_garage
 from ..push import notify
 from ..schemas import (
+    AddPersonIn,
+    AddPersonOut,
     AdminActionRead,
     AdminUserRead,
     AdminUserUpdate,
@@ -63,8 +66,10 @@ from ..schemas import (
     ResetAskRead,
     ResetLinkOut,
     RideRead,
+    SignupRead,
+    SignupUpdate,
 )
-from ..services import board_extras, promote_waitlist, to_ride_read_dict
+from ..services import board_extras, claim_rows, new_calendar_token, norm_name, promote_waitlist, to_ride_read_dict
 from . import guests
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -107,6 +112,71 @@ def list_users(session: SessionDep, creds: CredsDep):
     require_admin(session, creds)
     users = session.exec(select(User).order_by(User.first_name, User.last_name, User.id)).all()
     return [_admin_view(u) for u in users]
+
+
+@router.post("/users", response_model=AddPersonOut, status_code=status.HTTP_201_CREATED)
+def add_person(payload: AddPersonIn, session: WriteSessionDep, creds: CredsDep):
+    """Make an account for someone, for a firm whose sign-up is closed (or
+    anyone the admin would rather add by hand). It has no password anyone
+    knows: the answer carries a one-time link that sets it, to pass on."""
+    admin = require_admin(session, creds)
+    name = f"{payload.first_name} {payload.last_name}"
+    name_key = norm_name(name)
+    clash = session.exec(select(User).where((User.username == payload.username) | (User.name_key == name_key))).first()
+    if clash is not None:
+        if clash.username == payload.username:
+            raise HTTPException(status.HTTP_409_CONFLICT, "That username is taken")
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Another account already goes by {name}")
+    user = User(
+        username=payload.username,
+        phone=payload.phone,
+        first_name=payload.first_name,
+        last_name=payload.last_name,
+        name_key=name_key,
+        password_hash=hash_password(secrets.token_urlsafe(32)),
+        calendar_token=new_calendar_token(),
+    )
+    session.add(user)
+    session.flush()
+    claim_rows(session, user)
+    token, row = issue_reset(session, user)
+    audit.record(session, admin, "add_person", user.display_name)
+    session.commit()
+    session.refresh(user)
+    session.refresh(row)
+    return AddPersonOut(user=_admin_view(user), reset=ResetLinkOut(path=f"/reset/{token}", expires_at=row.expires_at))
+
+
+def _signup_view(session: Session) -> SignupRead:
+    mode = signup.mode(session)
+    code = signup.join_code(session) if mode == "link" else None
+    return SignupRead(mode=mode, join_path=f"/join/{code}" if code else None)
+
+
+@router.get("/signup", response_model=SignupRead)
+def get_signup(session: SessionDep, creds: CredsDep):
+    require_admin(session, creds)
+    return _signup_view(session)
+
+
+@router.put("/signup", response_model=SignupRead)
+def put_signup(payload: SignupUpdate, session: WriteSessionDep, creds: CredsDep):
+    """Open, by link, or closed (app/signup.py)."""
+    admin = require_admin(session, creds)
+    signup.set_mode(session, payload.mode)
+    audit.record(session, admin, "signup_mode", payload.mode)
+    session.commit()
+    return _signup_view(session)
+
+
+@router.post("/signup/new-link", response_model=SignupRead)
+def new_join_link(session: WriteSessionDep, creds: CredsDep):
+    """A new join link; the old one stops working at once."""
+    admin = require_admin(session, creds)
+    signup.new_code(session)
+    audit.record(session, admin, "join_link")
+    session.commit()
+    return _signup_view(session)
 
 
 @router.patch("/users/{user_id}", response_model=AdminUserRead)

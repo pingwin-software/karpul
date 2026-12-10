@@ -71,6 +71,27 @@ export interface RegisterInput {
   first_name: string
   last_name: string
   password: string
+  /** The code of the firm's join link (`/join/<code>`). */
+  join_code?: string
+}
+
+/** GET /api/public/site: what this address is (backend: routers/site.py). */
+export interface Site {
+  kind: 'firm' | 'finder'
+  slug: string
+  name: string
+  signup: SignupMode
+  /** `https://<slug>.karpul.dev`; "" when firms have no address of their own. */
+  firm_url: string
+}
+
+export type SignupMode = 'open' | 'link' | 'closed'
+
+/** How people join, as the admin sees it. */
+export interface SignupSettings {
+  mode: SignupMode
+  /** `/join/<code>` while sign-up is by link. */
+  join_path: string | null
 }
 
 export class ApiError extends Error {
@@ -550,4 +571,19 @@ export const api = {
   /** A one-time link for someone who forgot their password; any older one stops working. */
   resetLink: (userId: number) =>
     request<{ path: string; expires_at: string }>(`/api/admin/users/${userId}/reset-link`, { method: 'POST' }),
+
+  /** An account made by an admin, with the one-time link that sets its password. */
+  addPerson: (input: { username: string; first_name: string; last_name: string; phone?: string }) =>
+    request<{ user: AdminUser; reset: { path: string; expires_at: string } }>('/api/admin/users', json('POST', input)),
+
+  // --- the firm's address and how people join (backend: routers/site.py, app/signup.py) ---
+
+  site: () => request<Site>('/api/public/site', {}, { anonymous: true }),
+  findFirm: (name: string) => request<{ name: string; url: string }>('/api/public/find', json('POST', { name }), { anonymous: true }),
+  /** From www: a one-time code that signs this account in on its firm's own address. */
+  handover: () => request<{ url: string }>('/api/auth/handover', { method: 'POST' }),
+  redeemHandover: (code: string) => request<Session>('/api/auth/handover/redeem', json('POST', { code }), { anonymous: true }),
+  signupSettings: () => request<SignupSettings>('/api/admin/signup'),
+  setSignupMode: (mode: SignupMode) => request<SignupSettings>('/api/admin/signup', json('PUT', { mode })),
+  newJoinLink: () => request<SignupSettings>('/api/admin/signup/new-link', { method: 'POST' }),
 }

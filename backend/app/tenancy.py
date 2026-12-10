@@ -20,9 +20,13 @@ firm is set, so a missing firm is a loud bug and never a quiet read of
 someone else's data. Thread pools that outlive the request (the push sender)
 carry the context along with `contextvars.copy_context()`.
 
-For now there is one firm (`KARPUL_DEFAULT_TENANT`, "se") and every host
-resolves to it; on first start the old single file (`DATABASE_URL`) is moved
-into `tenants/se.db` (`adopt_legacy_database`). Subdomains per firm come next.
+**Which firm a host is** (`site`): with `KARPUL_BASE_DOMAIN` set (`karpul.dev`)
+a firm is `<slug>.karpul.dev`; the base domain and `www.` are the finder,
+whose API still answers as the first firm while old links and sessions move
+over; reserved names (`RESERVED`) and unknown slugs are no firm. With no base
+domain (development, tests) every host is the first firm, `KARPUL_DEFAULT_TENANT`
+("se"). On first start the old single file (`DATABASE_URL`) is moved into
+`tenants/se.db` (`adopt_legacy_database`).
 """
 
 from __future__ import annotations
@@ -32,11 +36,13 @@ import os
 import re
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from sqlalchemy import Column, DateTime, MetaData, String, Table, insert, select
 from sqlalchemy.engine import Engine, make_url
@@ -143,6 +149,7 @@ def use_engines(tenants: dict[str, Engine], platform: Engine | None = None) -> N
         _engines.update(tenants)
         if platform is not None:
             _platform = platform
+    forget_slugs()
 
 
 def dispose_engines() -> None:
@@ -154,6 +161,7 @@ def dispose_engines() -> None:
         if _platform is not None:
             _platform.dispose()
         _platform = None
+    forget_slugs()
 
 
 # --- the current firm ---------------------------------------------------------
@@ -198,6 +206,13 @@ def all_tenants() -> list[dict]:
         return [dict(r._mapping) for r in conn.execute(select(tenant_table).order_by(tenant_table.c.id))]
 
 
+def tenant_info(tenant_id: str) -> dict | None:
+    """One firm's row (id, slug, name, created_at, suspended_at), or None."""
+    with platform_engine().connect() as conn:
+        row = conn.execute(select(tenant_table).where(tenant_table.c.id == tenant_id)).first()
+    return dict(row._mapping) if row is not None else None
+
+
 def active_tenants() -> list[str]:
     """The ids of the firms that are not suspended, which is who the
     background loops work for."""
@@ -210,14 +225,104 @@ def add_tenant(tenant_id: str, name: str, slug: str | None = None, now: datetime
         conn.execute(
             insert(tenant_table).values(id=tenant_id, slug=slug or tenant_id, name=name, created_at=now or datetime.now())
         )
+    forget_slugs()
+
+
+# --- which firm a host is ------------------------------------------------------------
+
+# Names under the base domain that are never a firm: the finder (www), the
+# Backoffice (admin), the bus providers' desk (bus), and a few kept back so a
+# firm can never take them.
+RESERVED = frozenset({"www", "admin", "bus", "api", "app", "mail", "static", "status", "staging"})
+
+# slug -> firm id for the active firms, read from platform.db at most every
+# SLUG_CACHE_SECONDS (a new or suspended firm is seen that quickly; add_tenant
+# clears it at once).
+SLUG_CACHE_SECONDS = 30.0
+_slugs: dict[str, str] = {}
+_slugs_read_at = 0.0
+_slugs_lock = threading.Lock()
+
+
+def base_domain() -> str:
+    """`KARPUL_BASE_DOMAIN` (`karpul.dev`, or `staging.karpul.dev` on staging):
+    firms live one label under it. Empty (development, the tests, the
+    end-to-end run) means one firm on every host, as before subdomains."""
+    return os.getenv("KARPUL_BASE_DOMAIN", "").strip().lower().strip(".")
+
+
+def host_name(host: str | None) -> str:
+    """The host without its port, lower case; "" for none."""
+    if not host:
+        return ""
+    try:
+        return (urlsplit(f"//{host}").hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
+
+
+def forget_slugs() -> None:
+    global _slugs_read_at
+    with _slugs_lock:
+        _slugs.clear()
+        _slugs_read_at = 0.0
+
+
+def firm_by_slug(slug: str) -> str | None:
+    """The active firm answering to `slug`, or None."""
+    global _slugs_read_at
+    now = time.monotonic()
+    with _slugs_lock:
+        if not _slugs_read_at or now - _slugs_read_at > SLUG_CACHE_SECONDS:
+            _slugs.clear()
+            for t in all_tenants():
+                if t["suspended_at"] is None:
+                    _slugs[t["slug"]] = t["id"]
+            _slugs_read_at = now
+        return _slugs.get(slug)
+
+
+def firm_by_name(text: str) -> dict | None:
+    """The active firm whose slug or name is `text`, case aside, or None. The
+    finder's lookup: an exact answer or nothing, so it never lists firms."""
+    wanted = " ".join(text.split()).casefold()
+    if not wanted:
+        return None
+    for t in all_tenants():
+        if t["suspended_at"] is None and wanted in (t["slug"].casefold(), " ".join(t["name"].split()).casefold()):
+            return t
+    return None
+
+
+def site(host: str | None) -> tuple[str, str | None]:
+    """What a host is: `("firm", id)` for `<slug>.<base>`, `("finder", id)` for
+    the base domain itself and `www.` (the finder; its API still answers as
+    the first firm while the old links and sessions move over), `("none",
+    None)` for a reserved or unknown name. With no base domain set, or a host
+    outside it (localhost, the container's own health check), every host is
+    the first firm."""
+    base = base_domain()
+    name = host_name(host)
+    if not base or not (name == base or name.endswith("." + base)):
+        return "firm", default_tenant()
+    if name in (base, "www." + base):
+        return "finder", default_tenant()
+    label = name[: -len(base) - 1]
+    if "." in label or label in RESERVED:
+        return "none", None
+    tenant_id = firm_by_slug(label)
+    return ("firm", tenant_id) if tenant_id else ("none", None)
 
 
 def resolve(host: str | None) -> str | None:
-    """The firm a request is for, from its host; None for no firm at all.
+    """The firm a request is for, from its host; None for no firm at all."""
+    return site(host)[1]
 
-    One firm for now: every host is it. Subdomains (`<slug>.karpul.dev`) are
-    the next step and change only this function."""
-    return default_tenant()
+
+def firm_url(slug: str) -> str:
+    """Where a firm lives: `https://<slug>.<base>`; "" with no base domain."""
+    base = base_domain()
+    return f"https://{slug}.{base}" if base else ""
 
 
 # --- moving the old single file in -------------------------------------------------

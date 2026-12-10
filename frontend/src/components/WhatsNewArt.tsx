@@ -9,7 +9,7 @@ import type { DemoKey } from '../lib/whatsNew'
 export function WhatsNewArt({ demo }: { demo: DemoKey }) {
   return (
     <div className={`wn-art wn-${demo}`} aria-hidden="true">
-      {demo === 'donate' ? <DonateDemo /> : demo === 'train' ? <TrainDemo /> : demo === 'bus' ? <BusDemo /> : demo === 'busAdmin' ? <BusAdminDemo /> : demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
+      {demo === 'joinLink' ? <JoinLinkDemo /> : demo === 'donate' ? <DonateDemo /> : demo === 'train' ? <TrainDemo /> : demo === 'bus' ? <BusDemo /> : demo === 'busAdmin' ? <BusAdminDemo /> : demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
     </div>
   )
 }
@@ -632,6 +632,27 @@ function OfficeMailDemo() {
 }
 
 /** Forgot the password: the username goes in, the code comes up, an admin ticks it. */
+/** The admin's door: the way in picked, the join link written out, and a tick. */
+function JoinLinkDemo() {
+  return (
+    <div className="wn-card">
+      {['Join link', 'se.karpul.dev/join/…'].map((text, i) => (
+        <div key={text} className="wn-field" style={{ ['--i' as string]: i }}>
+          <span className="wn-field-empty" />
+          <span className="wn-field-text">{text}</span>
+        </div>
+      ))}
+      <div className="wn-pax">
+        <span className="wn-pax-dot" style={{ ['--i' as string]: 2 }}>
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <path d="M4 8.5 7 11l5-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </div>
+    </div>
+  )
+}
+
 function ForgotPasswordDemo() {
   return (
     <div className="wn-card">

@@ -35,3 +35,18 @@ nobody drove are left out; its spreadsheet is built in the browser (`lib/fleet.t
 (`_clear_coming`, shared with `delete_user`), sessions, push subscriptions and reset links are dropped and sockets closed,
 sign-in and reset answer *This account is switched off*, `/api/people` and `admin_ids` leave them out, and the history keeps
 the id. Not yourself, not a configured admin, not the last admin. Every change is in the admin's log.
+
+## Who can join, and adding a person
+
+Each firm's admins decide who may register (`app/signup.py`, the top of
+**People**, `components/JoinSettings.tsx`): **anyone with the address** (open,
+how Karpul always worked and how the first firm stays), **anyone with the join
+link** (`/join/<code>`, shown there with *Copy link*; *New link* kills the old
+one at once), or **only people an admin adds** (closed, where every new firm
+starts). The sign-in screen shows *Register* only when the mode lets this
+visitor in, and otherwise says whom to ask. **Add a person** makes an account
+with no password anyone knows (`POST /api/admin/users`) and shows the one-time
+link that sets it, exactly like a reset link. The mode, a new link and an
+added person are lines in the admin's log (`signup_mode`, `join_link`,
+`add_person`).
+

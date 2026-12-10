@@ -109,6 +109,10 @@ reset_asks_by_account = Limiter(3, 60 * 60)
 # A bus provider's link (app/buses.py): wrong keys, per address.
 provider_key_attempts = Limiter(20, 15 * 60)
 
+# The firm finder on www.karpul.dev (routers/site.py), per address: a name
+# typed now and then, never a sweep through guesses.
+finder_lookups = Limiter(30, 15 * 60)
+
 # Place searches and pin lookups (app/geo.py), per account: typing a place asks
 # once per pause, so this is a lot of typing; it keeps one browser from
 # spending the public geocoder's patience for everyone.
@@ -158,7 +162,7 @@ def spend(kind: str, user_id: int | str | None) -> None:
     limiter.hit(key)
 
 
-ALL = (login_failures_by_account, login_failures_by_ip, passkey_challenges, registrations, reset_attempts, reset_asks_by_ip, reset_asks_by_account, provider_key_attempts, place_lookups, writes_by_token, *WRITES.values())
+ALL = (login_failures_by_account, login_failures_by_ip, passkey_challenges, registrations, reset_attempts, reset_asks_by_ip, reset_asks_by_account, provider_key_attempts, finder_lookups, place_lookups, writes_by_token, *WRITES.values())
 
 
 def reset_all() -> None:

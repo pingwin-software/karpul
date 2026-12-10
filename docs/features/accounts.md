@@ -66,3 +66,15 @@ lost phone's can be removed from a desktop. *Sign in with a passkey* is on the s
 person closing the browser's sheet (`NotAllowedError`) is not an error and says nothing. Tests: `tests/test_passkeys.py`
 (a software authenticator signing what a phone would), `passkeys.test.ts`, and the virtual authenticator in
 `e2e/onday.spec.ts`.
+
+## Passkeys and firm addresses
+
+A passkey is bound to the address it was made on (`rp_id` is the request's
+host while `KARPUL_RP_ID` is unset, which is how production runs). Once firms
+have their own subdomains (`KARPUL_BASE_DOMAIN`), a passkey made on
+`www.karpul.dev` does not work on `se.karpul.dev`: people sign in with their
+password (the finder usually hands their session over, so they never see the
+door) and make a new passkey under **Your account**. Setting `KARPUL_RP_ID` to
+`karpul.dev` would make one passkey work on every firm's address; it stays
+unset, because a passkey belongs to an account, and an account to one firm.
+

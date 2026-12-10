@@ -34,6 +34,9 @@ ACTIONS = (
     "admin_granted",
     "admin_revoked",
     "reset_link",
+    "add_person",  # an account made by an admin (sign-up closed)
+    "signup_mode",  # how people join: open, by link, closed
+    "join_link",  # a new join link, the old one dead
     "reset_approved",  # a "forgot password" ask from the sign-in screen, let through
     "reset_declined",
     "photo_removed",  # someone's profile photo taken down

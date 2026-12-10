@@ -53,6 +53,9 @@ services:
       KARPUL_VAPID_SUBJECT: ${KARPUL_VAPID_SUBJECT:-}
       # The name passkeys are bound to (app/passkeys.py). Unset = the host the site is opened on.
       KARPUL_RP_ID: ${KARPUL_RP_ID:-}
+      # Firms on their own subdomains, <slug>.<this> (app/tenancy.py). Unset =
+      # every host is the first firm, as before (docs/deployment-hetzner.md).
+      KARPUL_BASE_DOMAIN: ${KARPUL_BASE_DOMAIN:-}
       # Optional error tracking. Unset = nothing is sent anywhere.
       KARPUL_SENTRY_DSN: ${KARPUL_SENTRY_DSN:-}
       # The environment its reports are filed under (app/monitoring.py), so

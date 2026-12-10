@@ -722,6 +722,14 @@
 .auth-title svg {
   color: var(--green);
 }
+/* The firm whose Karpul this is (only once firms have addresses of their own). */
+.auth-firm {
+  margin: -4px 0 0;
+  text-align: center;
+  font-weight: 600;
+  color: var(--text);
+}
+
 .auth-tagline {
   margin: -0.5rem 0 0.15rem;
   color: var(--muted);

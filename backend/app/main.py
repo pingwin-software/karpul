@@ -47,6 +47,7 @@ from .routers import (
     requests,
     rides,
     seats,
+    site,
     stats,
     thread,
     trips,
@@ -227,6 +228,7 @@ app.include_router(photos.router)
 app.include_router(buses.router)
 app.include_router(trips.router)
 app.include_router(donate.router)
+app.include_router(site.router)
 
 
 @app.get("/api/health", tags=["meta"])

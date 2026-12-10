@@ -315,21 +315,107 @@ sign in with their production passwords; passkeys do not come along (they are
 bound to `www.karpul.dev`), and staging's own VAPID key cannot reach the phones
 in the copied subscriptions, so nobody is notified from staging.
 
-### When firms get their own subdomains
+### Firms on their own subdomains (go-live steps)
 
-`docs/multi-tenancy-plan.md` gives each firm `<slug>.karpul.dev` under one
-wildcard certificate. A wildcard covers one level, so `*.karpul.dev` already
-covers `staging.karpul.dev` but not a firm on staging. Staging therefore
-mirrors production one level down: `KARPUL_BASE_DOMAIN=staging.karpul.dev`, a
-firm at `<slug>.staging.karpul.dev` (`se.staging.karpul.dev`,
-`admin.staging.karpul.dev`), and `staging.karpul.dev` itself in the apex's
-role. That needs one more DNS record (`*.staging.karpul.dev`) and one more
-wildcard block in Caddy over the same Cloudflare DNS challenge
-(`Caddyfile.staging` has it ready in a comment), and `staging` kept as a
-reserved slug so no firm can take the name. A flat scheme
-(`se-staging.karpul.dev`) would fit under the first certificate, but every firm
-would need its own Caddy block or the production wildcard would catch it, and
-the app would need a second way to read the firm from the host.
+Each firm lives at `<slug>.karpul.dev`, the finder at `www.karpul.dev`
+(`docs/multi-tenancy-plan.md`, `app/tenancy.py` `site`). The app does it all
+from the `Host` header once `KARPUL_BASE_DOMAIN` is set; **with it empty
+(the default) nothing changes**, so the code ships dark and each environment
+is switched on by hand. Staging mirrors production one level down:
+`KARPUL_BASE_DOMAIN=staging.karpul.dev`, firms at `<slug>.staging.karpul.dev`,
+`staging.karpul.dev` itself as the finder.
+
+**DNS** (done 2026-12-10): `*.karpul.dev` and `*.staging.karpul.dev`, A records
+to the server, DNS only (grey cloud).
+
+**Certificates: on demand, no API token.** Instead of a wildcard certificate
+(which needs a Cloudflare token on the box and a Caddy rebuilt with the
+Cloudflare module, under six other apps), Caddy fetches each firm's own
+certificate over the ordinary HTTP challenge the first time the name is
+opened. Before it does, it asks Karpul whether the name is real
+(`GET /api/public/tls-ask?domain=`: 200 for the finder and an active firm,
+404 for anything else), so nobody can make the server request certificates
+for made-up names. Caddy's `ask` is one address for the whole server, so a
+small loopback-only router on `127.0.0.1:3008` sends staging's names to
+staging and the rest to production. Let's Encrypt allows 50 new certificates
+a week per registered domain: far more firms than will ever join in a week.
+
+The Caddy changes, for the shared `/etc/caddy/Caddyfile` (back it up first,
+`caddy validate` before `systemctl reload caddy`, then check every other site
+still answers). The global block has to be the **first thing in the file**
+(there is none yet); everything else is appended:
+
+```caddyfile
+{
+	on_demand_tls {
+		ask http://127.0.0.1:3008/check
+	}
+}
+```
+
+```caddyfile
+# Karpul: may this name get a certificate? Loopback only, for Caddy's own
+# on-demand check. Staging's names are asked of staging, the rest of production.
+http://127.0.0.1:3008 {
+	bind 127.0.0.1
+	@staging expression {query.domain}.endsWith(".staging.karpul.dev")
+	handle @staging {
+		rewrite * /api/public/tls-ask?domain={query.domain}
+		reverse_proxy localhost:3007
+	}
+	handle {
+		rewrite * /api/public/tls-ask?domain={query.domain}
+		reverse_proxy localhost:3004
+	}
+}
+
+# Karpul firms: <slug>.karpul.dev. www.karpul.dev keeps its own block above.
+*.karpul.dev {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+	reverse_proxy localhost:3004 {
+		lb_try_duration 10s
+		lb_try_interval 500ms
+	}
+}
+
+# Karpul staging firms: <slug>.staging.karpul.dev.
+*.staging.karpul.dev {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy localhost:3007 {
+		lb_try_duration 10s
+		lb_try_interval 500ms
+	}
+}
+```
+
+A site name with a wildcard matches one label only, so `*.karpul.dev` never
+catches `x.staging.karpul.dev`, and the existing `www.karpul.dev` and
+`staging.karpul.dev` blocks, being exact names, win over it. Caddy passes the
+original `Host` on to the app, which is all it needs.
+
+Then, per environment (staging first, production after a release):
+
+1. Set `KARPUL_BASE_DOMAIN` in its `.env` (`staging.karpul.dev`, or `karpul.dev`)
+   and recreate: `docker compose -p <project> -f docker-compose.prod.yml up -d`.
+2. Open `https://se.<base>`: the first visit waits a second or two for its
+   certificate. Sign in, then open the finder (`https://<base>` or `www.`)
+   signed in elsewhere and check it hands the session over and keeps the page
+   (`/ride/<id>`).
+3. Production only: old `www.karpul.dev` links and installed apps keep working
+   through the finder, which forwards them to `se.karpul.dev`. Passkeys made
+   on `www` are bound to that name and do not work on `se`; people make a new
+   one under **Your account**. Notifications keep arriving (a subscription
+   does not care about the address) and open through the finder.
+
+To switch an environment back, empty `KARPUL_BASE_DOMAIN` and recreate: every
+host is the first firm again. The Caddy blocks can stay.
 
 ---
 
