@@ -7,8 +7,8 @@
  * empty optional tag.
  */
 
-/** The payment purpose the payer's bank records; at most 35 characters. */
-export const PURPOSE = 'Donacija za Karpul'
+/** The payment purpose (napomena) the payer's bank records, and the payee sees on the statement; it starts with the app's name so the payment is easy to spot. At most 35 characters. */
+export const PURPOSE = 'Karpul donacija'
 /** A cashless payment ordered by a person (Annex 3 of the NBS decision). */
 export const PAYMENT_CODE = '289'
 /** What the sheet offers, in dinars; the middle one is picked at first. */

@@ -17,7 +17,7 @@ it. Read per request, like the other knobs: a restart with the new `.env` is
 enough. Tests: `tests/test_donate.py`.
 
 **The code.** `lib/ips.ts` builds the text by the NBS's recommendations for a
-code of kind PR: `K:PR|V:01|C:1|R:<18 figures>|N:<name>|I:RSD500,00|SF:289|S:Donacija za Karpul`,
+code of kind PR: `K:PR|V:01|C:1|R:<18 figures>|N:<name>|I:RSD500,00|SF:289|S:Karpul donacija`,
 tags in that order, no `|` at the end, no empty optional tag. The amount is
 mandatory in an IPS code, so the sheet offers three (`AMOUNTS`, 200, 500 and
 1000 dinars) and the code follows the choice; 289 is the payment code for a

@@ -14,7 +14,7 @@ describe('ips', () => {
   })
   it('builds the code in the NBS order, with no separator at the end', () => {
     expect(ipsText({ account: '840000000095584510', name: ' Pera  Perić ', dinars: 500 })).toBe(
-      'K:PR|V:01|C:1|R:840000000095584510|N:Pera Perić|I:RSD500,00|SF:289|S:Donacija za Karpul',
+      'K:PR|V:01|C:1|R:840000000095584510|N:Pera Perić|I:RSD500,00|SF:289|S:Karpul donacija',
     )
   })
   it('never lets a name break the tags', () => {
