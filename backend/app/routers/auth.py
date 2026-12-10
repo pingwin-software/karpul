@@ -15,9 +15,10 @@ import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from sqlmodel import Session, col, delete, select
 
-from .. import passkeys, ratelimit
+from .. import handover, passkeys, ratelimit, signup, tenancy
 from ..admin import admin_ids, is_admin
 from ..auth import (
     CredsDep,
@@ -105,6 +106,7 @@ def register(payload: RegisterIn, request: Request, session: WriteSessionDep):
     ip = f"ip:{ratelimit.client_ip(request)}"
     ratelimit.registrations.check(ip)
     ratelimit.registrations.hit(ip)
+    signup.check(session, payload.join_code)
     name = f"{payload.first_name} {payload.last_name}"
     name_key = norm_name(name)
     clash = _taken(session, username=payload.username, name_key=name_key)
@@ -159,6 +161,43 @@ def login(payload: LoginIn, request: Request, session: WriteSessionDep):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is switched off. Ask an admin")
     ratelimit.login_failures_by_account.forget(account)
     return _signed_in(session, user)  # type: ignore[arg-type]
+
+
+class HandoverOut(BaseModel):
+    # Where to open: the firm's own address with the code in the fragment.
+    url: str
+
+
+class RedeemIn(BaseModel):
+    code: str = Field(min_length=8, max_length=64)
+
+
+@router.post("/handover", response_model=HandoverOut)
+def start_handover(session: WriteSessionDep, creds: CredsDep):
+    """A one-time code that signs this account in on its firm's own address
+    (app/handover.py). Asked for by the page on www.karpul.dev."""
+    user = require_user(session, creds)
+    firm = tenancy.current()
+    info = tenancy.tenant_info(firm)
+    base = tenancy.firm_url(info["slug"] if info else firm)
+    if not base:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This Karpul has no address of its own")
+    code = handover.issue(firm, user.id)  # type: ignore[arg-type]
+    return HandoverOut(url=f"{base}/handover#{code}")
+
+
+@router.post("/handover/redeem", response_model=AuthOut)
+def redeem_handover(payload: RedeemIn, request: Request, session: WriteSessionDep):
+    """Trade a handover code for a session here. Wrong codes are counted
+    like wrong passwords, per address."""
+    ip = f"ip:{ratelimit.client_ip(request)}"
+    ratelimit.login_failures_by_ip.check(ip)
+    user_id = handover.redeem(tenancy.current(), payload.code)
+    user = session.get(User, user_id) if user_id is not None else None
+    if user is None or user.disabled:
+        ratelimit.login_failures_by_ip.hit(ip)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That sign-in link has expired. Sign in again")
+    return _signed_in(session, user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

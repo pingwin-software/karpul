@@ -886,7 +886,26 @@ const en = {
   },
 
   /** The admin's list of accounts: components/PeopleAdmin.tsx. */
+  site: {
+    findTitle: 'Which Karpul?',
+    firm: 'Your firm',
+    firmPlaceholder: 'Its name or address',
+    open: 'Open',
+    opening: 'Opening your Karpul…',
+    newHereClosed: 'New here? Ask an admin to add you.',
+    newHereLink: 'New here? Ask an admin for the join link.',
+  },
   people: {
+    joining: 'Who can join',
+    joinOpen: 'Anyone with the address',
+    joinLink: 'Anyone with the join link',
+    joinClosed: 'Only people an admin adds',
+    joinLinkLabel: 'Join link',
+    newJoinLink: 'New link',
+    newJoinLinkHint: 'A new link stops the old one at once.',
+    addPerson: 'Add a person',
+    added: (name: string) => `${name} added`,
+    passwordLinkFor: (name: string) => `Link for ${name} to set a password`,
     title: 'People',
     count: (n: number) => enPlural(n, 'account', 'accounts'),
     search: 'Search people',
@@ -999,6 +1018,12 @@ const en = {
           return `${admin} took the admin role from ${subject}`
         case 'reset_link':
           return `${admin} made a password reset link for ${subject}`
+        case 'add_person':
+          return `${admin} added ${subject}`
+        case 'signup_mode':
+          return `${admin} set sign-up to ${subject === 'open' ? 'open' : subject === 'link' ? 'by link' : 'closed'}`
+        case 'join_link':
+          return `${admin} made a new join link`
         case 'reset_approved':
           return `${admin} approved a new password for ${subject}`
         case 'reset_declined':
@@ -1871,6 +1896,10 @@ const en = {
     done: 'Got it',
     step: (n: number, of: number) => `${n} of ${of}`,
     entries: {
+      joinLink: {
+        title: 'You hold the door now',
+        body: "Karpul is getting ready to welcome other firms, each on its own address. Under **People**, **Who can join** says who may make an account here: **anyone with the address** (as it always was), **anyone with the join link** you pass around, or **only people an admin adds**. **Add a person** makes an account for someone and hands you a one-time link that sets their password. A bouncer with a clipboard, minus the clipboard.",
+      },
       donate: {
         title: 'Buy the app a coffee',
         body: "Karpul runs on a server, some electricity and an unreasonable amount of coffee. If it has saved you a wait at the bus stop or two, **Support Karpul** under **Help** (the **You** tab) shows an IPS QR code: pick an amount, open your bank's app, **IPS skeniraj**, done. Entirely optional: the seats stay free either way, and nobody is told who gave.",
@@ -2121,6 +2150,13 @@ const SR_API_ERRORS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // Accounts (app/auth.py, app/routers/auth.py).
   [/^Wrong username or password$/, () => 'Pogrešno korisničko ime ili lozinka'],
   [/^That username is taken$/, () => 'To korisničko ime je zauzeto'],
+  [/^Joining needs the link from your admin$/, () => 'Za pridruživanje treba link od administratora'],
+  [/^No Karpul goes by that name$/, () => 'Nijedan Karpul se ne zove tako'],
+  [/^Not ours$/, () => 'Nije naše'],
+  [/^Sign-up is closed here\. Ask an admin to add you$/, () => 'Prijava je ovde zatvorena. Zamoli administratora da te doda'],
+  [/^Sign-up is open, link or closed$/, () => 'Prijava je otvorena, preko linka ili zatvorena'],
+  [/^That sign-in link has expired\. Sign in again$/, () => 'Link za prijavu je istekao. Prijavi se ponovo'],
+  [/^This Karpul has no address of its own$/, () => 'Ovaj Karpul nema svoju adresu'],
   [/^Another account already goes by (.+)$/, (m) => `Drugi nalog se već zove ${m[1]}`],
   [/^Your session has expired; sign in again$/, () => 'Prijava je istekla, prijavi se ponovo'],
   [/^Sign in first$/, () => 'Prvo se prijavi'],
@@ -3095,6 +3131,12 @@ const sr: Messages = {
           return `${admin} je oduzeo/la administratorska prava: ${subject}`
         case 'reset_link':
           return `${admin} je napravio/la link za novu lozinku: ${subject}`
+        case 'add_person':
+          return `${admin} je dodao/la nalog: ${subject}`
+        case 'signup_mode':
+          return `${admin} je postavio/la prijavu: ${subject === 'open' ? 'otvorena' : subject === 'link' ? 'preko linka' : 'zatvorena'}`
+        case 'join_link':
+          return `${admin} je napravio/la novi link za pridruživanje`
         case 'reset_approved':
           return `${admin} je odobrio/la novu lozinku: ${subject}`
         case 'reset_declined':
@@ -3458,7 +3500,26 @@ const sr: Messages = {
     noDepartment: 'Bez sektora',
     overCap: (cap) => `preko ${cap}`,
   },
+  site: {
+    findTitle: 'Koji Karpul?',
+    firm: 'Tvoja firma',
+    firmPlaceholder: 'Njen naziv ili adresa',
+    open: 'Otvori',
+    opening: 'Otvaram tvoj Karpul…',
+    newHereClosed: 'Novi/a si? Zamoli administratora da te doda.',
+    newHereLink: 'Novi/a si? Zamoli administratora za link za pridruživanje.',
+  },
   people: {
+    joining: 'Ko može da se pridruži',
+    joinOpen: 'Svako ko zna adresu',
+    joinLink: 'Svako sa linkom za pridruživanje',
+    joinClosed: 'Samo oni koje doda administrator',
+    joinLinkLabel: 'Link za pridruživanje',
+    newJoinLink: 'Novi link',
+    newJoinLinkHint: 'Novi link odmah gasi stari.',
+    addPerson: 'Dodaj osobu',
+    added: (name) => `${name} je dodat/a`,
+    passwordLinkFor: (name) => `Link za ${name} da postavi lozinku`,
     title: 'Ljudi',
     count: (n) => srPlural(n, 'nalog', 'naloga', 'naloga'),
     search: 'Traži ljude',
@@ -4071,6 +4132,10 @@ const sr: Messages = {
     done: 'Važi',
     step: (n, of) => `${n} od ${of}`,
     entries: {
+      joinLink: {
+        title: 'Ti sad čuvaš vrata',
+        body: 'Karpul se sprema da primi i druge firme, svaku na svojoj adresi. Pod **Ljudi**, **Ko može da se pridruži** određuje ko sme da napravi nalog ovde: **svako ko zna adresu** (kao i do sada), **svako sa linkom za pridruživanje** koji ti deliš, ili **samo oni koje doda administrator**. **Dodaj osobu** pravi nalog za nekoga i daje ti link za jednu upotrebu kojim postavlja lozinku. Izbacivač sa spiskom, samo bez spiska.',
+      },
       donate: {
         title: 'Časti aplikaciju kafom',
         body: 'Karpul radi na server, malo struje i nerazumnu količinu kafe. Ako ti je uštedeo poneko čekanje na stanici, **Podrži Karpul** pod **Pomoć** (kartica **Ti**) prikazuje IPS QR kod: izaberi iznos, otvori aplikaciju banke, **IPS skeniraj**, gotovo. Potpuno dobrovoljno: mesta u kolima ostaju besplatna u svakom slučaju, i niko ne saznaje ko je dao.',

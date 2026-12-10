@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import { CLOCK } from '../lib/dates'
+import { until } from '../lib/linkExpiry'
 import { messages, useT } from '../lib/i18n'
-import { intlTag } from '../lib/locale'
 import { useMe } from '../lib/me'
 import { loadPhotos, photoFor, usePhotos } from '../lib/photos'
 import type { AdminUser, AdminUserPatch } from '../lib/types'
 import { Avatar } from './Avatar'
+import { JoinSettings } from './JoinSettings'
 import { ConfirmDialog } from './ConfirmDialog'
 import { CopyIcon, KebabIcon, KeyIcon, LogoutIcon, PencilIcon, SearchIcon, ShieldIcon, TrashIcon, XIcon } from './icons'
 import { Select } from './Select'
@@ -17,11 +17,6 @@ function fold(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
 
-/** "Sat 26 Oct, 14:05": when a reset link stops working. */
-function until(iso: string): string {
-  const d = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : `${iso}Z`)
-  return d.toLocaleString(intlTag(), { weekday: 'short', day: 'numeric', month: 'short', ...CLOCK })
-}
 
 interface Props {
   /** A line for the board's toast. */
@@ -169,6 +164,12 @@ export function PeopleAdmin({ onNotice, onClose }: Props) {
       )}
       {error && <p className="error">{error}</p>}
       {people === null && !error && <p className="hint">{t.common.loading}</p>}
+      <JoinSettings
+        onAdded={(u) => {
+          setPeople((ps) => (ps ? [...ps, u] : ps))
+          onNotice(messages().people.added(u.display_name))
+        }}
+      />
       {people && <p className="section-meta people-count">{t.people.count(people.length)}</p>}
 
       <ul className="admin-list">

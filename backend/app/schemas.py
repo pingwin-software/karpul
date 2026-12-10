@@ -195,6 +195,8 @@ class RegisterIn(BaseModel):
     first_name: str = Field(min_length=1, max_length=40)
     last_name: str = Field(min_length=1, max_length=40)
     password: str = Field(min_length=1, max_length=200)
+    # The code of the firm's join link (`/join/<code>`), when sign-up is by link.
+    join_code: str | None = Field(default=None, max_length=64)
 
     @field_validator("username")
     @classmethod
@@ -341,6 +343,48 @@ class ResetLinkOut(BaseModel):
 
     path: str
     expires_at: datetime
+
+
+class AddPersonIn(BaseModel):
+    """An account an admin makes for someone (sign-up closed): no password; the
+    admin passes on a one-time link that sets it."""
+
+    username: str = Field(min_length=3, max_length=32)
+    phone: str | None = Field(default=None, max_length=40)
+    first_name: str = Field(min_length=1, max_length=40)
+    last_name: str = Field(min_length=1, max_length=40)
+
+    @field_validator("username")
+    @classmethod
+    def clean_username(cls, v: str) -> str:
+        return _clean_username(v)
+
+    @field_validator("phone")
+    @classmethod
+    def clean_phone(cls, v: str | None) -> str | None:
+        return _clean_phone(v)
+
+    @field_validator("first_name", "last_name")
+    @classmethod
+    def clean_person_name(cls, v: str) -> str:
+        return _clean_name(v)
+
+
+class AddPersonOut(BaseModel):
+    user: AdminUserRead
+    reset: ResetLinkOut
+
+
+class SignupRead(BaseModel):
+    """How people join this firm's Karpul (app/signup.py)."""
+
+    mode: str
+    # `/join/<code>` while sign-up is by link, else None.
+    join_path: str | None
+
+
+class SignupUpdate(BaseModel):
+    mode: str
 
 
 class ResetInfo(BaseModel):
