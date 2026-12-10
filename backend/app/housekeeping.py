@@ -53,12 +53,26 @@ def database_file(target: Engine) -> Path | None:
     return Path(url.database)
 
 
+def tenant_of(target: Engine) -> str | None:
+    """The firm whose file `target` is (`tenants/<id>.db`), or None for any
+    other database (an old single file, a test's)."""
+    db = database_file(target)
+    return db.stem if db is not None and db.parent.name == "tenants" else None
+
+
 def backup_dir(target: Engine) -> Path | None:
+    """`KARPUL_BACKUP_DIR` (default `backups/` beside the data), and inside it
+    one folder per firm, so firms never share or prune each other's snapshots."""
+    db = database_file(target)
+    if db is None:
+        return None
+    firm = tenant_of(target)
     configured = os.getenv("KARPUL_BACKUP_DIR", "").strip()
     if configured:
-        return Path(configured)
-    db = database_file(target)
-    return db.parent / "backups" if db is not None else None
+        base = Path(configured)
+    else:
+        base = (db.parent.parent if firm else db.parent) / "backups"
+    return base / firm if firm else base
 
 
 def backup_keep() -> int:
@@ -137,22 +151,29 @@ def run_housekeeping(target: Engine, now: datetime | None = None) -> dict[str, i
         done["backup"] = str(written) if written is not None else None
     if folder.is_dir():
         offsite.drop_stale_markers(folder)
-        done["offsite"] = offsite.send_newest(backups_in(folder))
+        firm = tenant_of(target)
+        done["offsite"] = offsite.send_newest(backups_in(folder), prefix=f"{firm}/" if firm else "")
     return done
 
 
 async def housekeeping_loop() -> None:
     """Runs for the life of the process, on a worker thread, once an hour; the
     first pass is on start. A failure is logged and never stops the app."""
-    from .database import engine
+    from . import tenancy
+
+    def one(tenant_id: str) -> dict[str, int | str | None]:
+        with tenancy.use(tenant_id):
+            return run_housekeeping(tenancy.engine_for(tenant_id))
 
     while True:
-        try:
-            done = await asyncio.to_thread(run_housekeeping, engine)
-            if done.get("backup"):
-                log.info("backup written: %s", done["backup"])
-            if done.get("sessions") or done.get("resets"):
-                log.info("purged %s expired sessions and %s reset links", done["sessions"], done["resets"])
-        except Exception as exc:  # noqa: BLE001 - keep the loop alive whatever happened
-            log.warning("housekeeping failed: %s", exc)
+        # Each firm in turn; one firm's failure never holds up the others.
+        for tenant_id in tenancy.active_tenants():
+            try:
+                done = await asyncio.to_thread(one, tenant_id)
+                if done.get("backup"):
+                    log.info("backup of %s written: %s", tenant_id, done["backup"])
+                if done.get("sessions") or done.get("resets"):
+                    log.info("%s: purged %s expired sessions and %s reset links", tenant_id, done["sessions"], done["resets"])
+            except Exception as exc:  # noqa: BLE001 - keep the loop alive whatever happened
+                log.warning("housekeeping for %s failed: %s", tenant_id, exc)
         await asyncio.sleep(CHECK_EVERY_S)

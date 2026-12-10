@@ -2,7 +2,7 @@
 
 SQLite with a room full of people
 ---------------------------------
-Karpul is one process on one SQLite file, and twenty colleagues tapping "get
+Karpul is one process on one SQLite file per firm (`app/tenancy.py`), and twenty colleagues tapping "get
 in" at 07:55 all land on it at once. Two things make that safe:
 
 * **WAL journal + busy timeout** (`_on_connect`). In WAL mode readers never
@@ -89,7 +89,10 @@ def make_engine(url: str, **kwargs) -> Engine:
     return configure_sqlite(create_engine(url, **kwargs))
 
 
-engine = make_engine(DATABASE_URL)
+# There is no module-level engine: each firm has its own file and engine
+# (`app/tenancy.py`), and a session is for the firm of the request or task
+# that asks (`get_session`). `DATABASE_URL` is now only where the database
+# lived before firms, which `tenancy.adopt_legacy_database` moves in once.
 
 
 # Columns added after the first release. `create_all` only creates missing
@@ -304,17 +307,20 @@ def link_people(target: Engine) -> dict[str, int]:
     return linked
 
 
-def init_db() -> None:
-    if DATABASE_URL == DEFAULT_DB_URL:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-    SQLModel.metadata.create_all(engine)
-    rebuild_tables(engine)
-    add_missing_columns(engine)
-    link_people(engine)
+def prepare_schema(target: Engine) -> None:
+    """Bring one firm's database up to date: new tables, rebuilt and added
+    columns, people linked. Safe on every start."""
+    SQLModel.metadata.create_all(target)
+    rebuild_tables(target)
+    add_missing_columns(target)
+    link_people(target)
 
 
 def get_session() -> Iterator[Session]:
-    with Session(engine) as session:
+    """A session on the current firm's database (`tenancy.current_engine`)."""
+    from .tenancy import current_engine
+
+    with Session(current_engine()) as session:
         yield session
 
 

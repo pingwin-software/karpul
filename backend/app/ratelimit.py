@@ -26,6 +26,17 @@ from collections import deque
 from fastapi import HTTPException, Request, status
 
 
+def _scoped(key: str) -> str:
+    """Counts are per firm: account ids and usernames repeat across firms
+    (each has its own database), so "user 3" in one firm must not spend the
+    allowance of "user 3" in another. Outside a firm (the write throttle,
+    which runs before the firm is known and keys by token) the key is as given."""
+    from .tenancy import current_or_none
+
+    firm = current_or_none()
+    return f"{firm}|{key}" if firm else key
+
+
 class Limiter:
     def __init__(self, limit: int, window_s: float) -> None:
         self.limit = limit
@@ -34,7 +45,7 @@ class Limiter:
         self._lock = threading.Lock()
 
     def _live(self, key: str, now: float) -> deque[float]:
-        hits = self._hits.setdefault(key, deque())
+        hits = self._hits.setdefault(_scoped(key), deque())
         while hits and hits[0] <= now - self.window_s:
             hits.popleft()
         return hits
@@ -68,7 +79,7 @@ class Limiter:
     def forget(self, *keys: str) -> None:
         with self._lock:
             for key in keys:
-                self._hits.pop(key, None)
+                self._hits.pop(_scoped(key), None)
 
     def clear(self) -> None:
         with self._lock:

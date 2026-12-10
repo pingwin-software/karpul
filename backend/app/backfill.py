@@ -40,7 +40,8 @@ from fastapi import HTTPException
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
-from .database import begin_write, engine
+from . import tenancy
+from .database import begin_write
 from .models import CarType, CorporateCar, DataMigration, Ride, User, utcnow
 from .services import corporate_car_label, ensure_car_available, fold_name
 
@@ -253,7 +254,8 @@ def main() -> None:
     parser.add_argument("--apply", action="store_true", help="write the rides (without it, a dry run)")
     args = parser.parse_args()
 
-    with Session(engine) as session:
+    # The shared Mazda is the first firm's (the one before there were firms).
+    with Session(tenancy.engine_for(tenancy.default_tenant())) as session:
         begin_write(session)
         try:
             report = backfill(session, date.today())

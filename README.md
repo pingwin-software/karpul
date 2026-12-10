@@ -177,7 +177,9 @@ See [docs/deployment-hetzner.md](docs/deployment-hetzner.md).
 
 | Variable | Where | Default | Purpose |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | backend | `sqlite:///backend/data/karpul.db` | Any SQLAlchemy URL |
+| `DATABASE_URL` | backend | `sqlite:///backend/data/karpul.db` | Where the single database lived before firms; moved into `tenants/se.db` beside it on first start. Its folder is the data folder. |
+| `KARPUL_DATA_DIR` | backend | the folder of `DATABASE_URL` | Holds `platform.db`, `tenants/<firm>.db` and (by default) `backups/` |
+| `KARPUL_DEFAULT_TENANT` | backend | `se` | The first firm, which every host resolves to for now |
 | `KARPUL_FRONTEND_DIST` | backend | `frontend/dist` | Built frontend to serve from `/` |
 | `CORS_ORIGINS` | backend | `http://localhost:5173` | Comma-separated allowed origins |
 | `CORPORATE_CARS` | backend | 3 sample cars | Seed for the car pool on first start: `Name\|PLATE\|seats;Name\|PLATE\|seats\|home` (the optional home is where the car's rides start) |

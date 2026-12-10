@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, select
 
-from app import geo, ratelimit
+from app import geo, ratelimit, tenancy
 from app.auth import start_session
 from app.database import begin_write, get_session, make_engine
 from app.main import app
@@ -58,14 +58,30 @@ def clean_env(monkeypatch):
     ratelimit.reset_all()
 
 
+@pytest.fixture(autouse=True)
+def firm(monkeypatch, tmp_path):
+    """Every test runs as the first firm (app/tenancy.py), the way a request
+    does after the middleware: code called straight from a test (a reminder
+    tick, a publish) needs a firm as much as a route does. The data folder is
+    the test's own temporary one, so nothing ever lands in `backend/data`."""
+    monkeypatch.setenv("KARPUL_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("KARPUL_DEFAULT_TENANT", raising=False)
+    tenancy.use_engines({}, platform=make_engine("sqlite://", poolclass=StaticPool))
+    with tenancy.use(tenancy.default_tenant()) as tenant_id:
+        yield tenant_id
+    tenancy.dispose_engines()
+
+
 @pytest.fixture()
-def engine():
+def engine(firm):
     # Same pragmas and transaction control as production (app.database), on one
-    # shared in-memory connection.
+    # shared in-memory connection, registered as the firm's database so code
+    # that asks for the current firm's engine (not `get_session`) lands here too.
     target = make_engine("sqlite://", poolclass=StaticPool)
     SQLModel.metadata.create_all(target)
     with Session(target) as s:
         seed_corporate_cars(s)
+    tenancy.use_engines({firm: target})
     return target
 
 

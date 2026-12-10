@@ -1,6 +1,8 @@
 """Write a consistent snapshot of the database to stdout.
 
-    docker compose exec -T app python -m app.backup > karpul-<date>.db
+    docker compose exec -T app python -m app.backup [firm] > karpul-<firm>-<date>.db
+
+Without a firm it is the first one (`tenancy.default_tenant`).
 
 The database runs in WAL mode (see `database.py`), so the last commits live in
 `karpul.db-wal` until a checkpoint; copying `karpul.db` alone silently drops
@@ -13,10 +15,6 @@ import os
 import sqlite3
 import sys
 import tempfile
-
-from sqlalchemy.engine import make_url
-
-from .database import DATABASE_URL
 
 
 def snapshot(path: str) -> bytes:
@@ -42,10 +40,13 @@ def snapshot(path: str) -> bytes:
 
 
 def main() -> None:
-    url = make_url(DATABASE_URL)
-    if url.drivername.split("+")[0] != "sqlite" or not url.database:
-        sys.exit(f"app.backup only knows SQLite files, not {DATABASE_URL}")
-    sys.stdout.buffer.write(snapshot(url.database))
+    from . import tenancy
+
+    firm = sys.argv[1] if len(sys.argv) > 1 else tenancy.default_tenant()
+    path = tenancy.tenant_file(firm)
+    if not path.exists():
+        sys.exit(f"no database for the firm {firm!r} at {path}")
+    sys.stdout.buffer.write(snapshot(str(path)))
 
 
 if __name__ == "__main__":
