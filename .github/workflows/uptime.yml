@@ -18,6 +18,11 @@
 # The address is the repository variable KARPUL_HEALTH_URL when set
 # (Settings → Secrets and variables → Actions → Variables), else production.
 # Scheduled runs only happen on the default branch.
+#
+# Staging (staging.karpul.dev) is asked the same question once the repository
+# variable KARPUL_STAGING_HEALTH_URL holds its address
+# (https://staging.karpul.dev/api/health); without the variable that check is
+# skipped, so nothing fails before staging exists.
 
 name: Uptime
 
@@ -34,13 +39,23 @@ concurrency:
 
 jobs:
   health:
-    name: Health check
+    name: Health check (${{ matrix.site }})
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      # One site being down says nothing about the other: ask both.
+      fail-fast: false
+      matrix:
+        include:
+          - site: production
+            url: ${{ vars.KARPUL_HEALTH_URL || 'https://www.karpul.dev/api/health' }}
+          - site: staging
+            url: ${{ vars.KARPUL_STAGING_HEALTH_URL }}
     steps:
       - name: Ask /api/health
+        if: matrix.url != ''
         env:
-          URL: ${{ vars.KARPUL_HEALTH_URL || 'https://www.karpul.dev/api/health' }}
+          URL: ${{ matrix.url }}
         run: |
           body=""
           for attempt in 1 2 3; do

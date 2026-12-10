@@ -4,6 +4,11 @@ WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+# Which deployment this build is for: anything but "production" puts its name
+# on every screen (frontend/src/lib/environment.ts). docker-compose.prod.yml
+# passes KARPUL_ENVIRONMENT here; a plain `docker build` is production.
+ARG VITE_KARPUL_ENVIRONMENT=production
+ENV VITE_KARPUL_ENVIRONMENT=${VITE_KARPUL_ENVIRONMENT}
 RUN npm run build
 
 # Stage 2: FastAPI backend serving the API and the frontend build from one origin.
