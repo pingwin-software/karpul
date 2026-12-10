@@ -1,25 +1,43 @@
 name: Deploy to Hetzner
 
 # Builds Karpul on the shared Hetzner server from source, exactly like
-# gamgee, iris and flora-find on the same box, once CI has passed on main:
-# a push to main runs CI (.github/workflows/ci.yml: backend, frontend and the
-# end-to-end tests), and only a green run starts this workflow. What is
-# deployed is the commit CI tested, never a newer one that has not been
-# tested yet; if main has moved on by then, that commit's own CI deploys it.
-# A manual run deploys main's head, and only when CI passed on it.
+# gamgee, iris and flora-find on the same box. There are two copies of it
+# there, and this one workflow serves both:
+#
+#   staging     staging.karpul.dev, /opt/karpul-staging, 127.0.0.1:3007.
+#               Automatic: a push to main runs CI (.github/workflows/ci.yml:
+#               backend, frontend and the end-to-end tests), and only a green
+#               run starts this workflow. What is deployed is the commit CI
+#               tested, never a newer one that has not been tested yet; if
+#               main has moved on by then, that commit's own CI deploys it.
+#   production  www.karpul.dev, /opt/karpul, 127.0.0.1:3004.
+#               By hand only: Actions -> Deploy to Hetzner -> Run workflow,
+#               environment `production`, and the tag, branch or commit to
+#               release (`main` = its head). It goes out only when CI passed
+#               on that very commit, it is on main, and staging is healthy
+#               and running it (or something newer that contains it).
+#
+# A manual run for `staging` deploys main's head, and only when CI passed on it.
 #
 # HETZNER_HOST / HETZNER_USER / HETZNER_SSH_KEY (and optional HETZNER_PORT) are
-# inherited from the LosBobes org secrets. The deploy directory is NOT a
-# secret: it is pinned to /opt/karpul below so nothing inherited from the org
-# (the sibling apps share a DEPLOY_PATH secret pointing at *their* checkout)
-# can ever make this workflow rebuild another app's stack. The deploy script
-# additionally refuses to run unless that directory is a clone of this very
-# repository and its compose file defines the `app` service.
+# inherited from the LosBobes org secrets. The deploy directories are NOT
+# secrets: they are pinned below, per environment, so nothing inherited from
+# the org (the sibling apps share a DEPLOY_PATH secret pointing at *their*
+# checkout) can ever make this workflow rebuild another app's stack. The same
+# goes for the compose project and the loopback port, which are what keep
+# staging's container, volume and port apart from production's. The deploy
+# script additionally refuses to run unless the directory is a clone of this
+# very repository and its compose file defines the `app` service.
 #
-# This expects /opt/karpul to already exist on the server as a clone of this
+# This expects the directory to already exist on the server as a clone of this
 # repo with a filled-in .env, and the Caddy block appended. See
-# docs/deployment-hetzner.md steps 1 to 5. Until that one-time bootstrap is
-# done, the deploy job fails with a clear message before touching anything.
+# docs/deployment-hetzner.md: steps 1 to 5 for production, "Staging" for
+# staging. Until that one-time bootstrap is done, the deploy job fails with a
+# clear message before touching anything.
+
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && inputs.environment == 'production'
+  && format('Release {0} to production', inputs.ref || 'main') || 'Deploy to staging' }}
 
 on:
   workflow_run:
@@ -27,23 +45,44 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+      ref:
+        description: "Production only: the tag, branch or commit to release. Staging always takes main's head."
+        type: string
+        default: main
+      skip_staging_check:
+        description: "Production only: release even though staging is not running this commit (emergencies)"
+        type: boolean
+        default: false
 
-# Serialize deploys: overlapping runs race on the same compose project.
-# Queue instead of cancelling so the in-flight deploy finishes cleanly.
+# Serialize deploys per environment: overlapping runs race on the same compose
+# project. Queue instead of cancelling so the in-flight deploy finishes cleanly.
 concurrency:
-  group: deploy-production
+  group: deploy-${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'staging' }}
   cancel-in-progress: false
 
 # The deploy runs entirely over SSH; it needs no GitHub API write access.
-# Reading the CI runs is how a manual deploy checks the tests passed.
+# Reading the CI runs is how a manual deploy checks the tests passed, and
+# reading the contents is how it turns a tag into its commit.
 permissions:
   contents: read
   actions: read
 
 env:
-  # Where Karpul lives on the box. Deliberately hard-coded (not a secret or
-  # variable) so it cannot be overridden by an org-level value.
-  DEPLOY_PATH: /opt/karpul
+  # Where each Karpul lives on the box, the compose project that names its
+  # container and volume, and its loopback port. Deliberately hard-coded (not
+  # secrets or variables) so they cannot be overridden by an org-level value.
+  PRODUCTION_PATH: /opt/karpul
+  PRODUCTION_PROJECT: karpul
+  PRODUCTION_PORT: "3004"
+  STAGING_PATH: /opt/karpul-staging
+  STAGING_PROJECT: karpul-staging
+  STAGING_PORT: "3007"
 
 jobs:
   ci-passed:
@@ -56,6 +95,7 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     outputs:
       sha: ${{ steps.check.outputs.sha }}
+      environment: ${{ steps.check.outputs.environment }}
     steps:
       - name: Check the CI run
         id: check
@@ -65,26 +105,52 @@ jobs:
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_EVENT: ${{ github.event.workflow_run.event }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
-          DISPATCH_SHA: ${{ github.sha }}
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
+          INPUT_REF: ${{ inputs.ref }}
         run: |
           if [ "$EVENT" = "workflow_run" ]; then
-            # A pull request's CI never deploys, and a red run stops here.
+            # CI on main only ever deploys staging. A pull request's CI never
+            # deploys, and a red run stops here.
             if [ "$RUN_EVENT" != "push" ] || [ "$RUN_CONCLUSION" != "success" ]; then
               echo "::error::CI on main did not pass (${RUN_EVENT}: ${RUN_CONCLUSION}). Not deploying."
               exit 1
             fi
+            target="staging"
             sha="$RUN_SHA"
           else
-            sha="$DISPATCH_SHA"
+            target="$INPUT_ENVIRONMENT"
+            case "$target" in
+              staging) ref="main" ;;
+              production) ref="${INPUT_REF:-main}" ;;
+              *)
+                echo "::error::Unknown environment '${target}'. Not deploying."
+                exit 1
+                ;;
+            esac
+            # The ref goes into an API path below; a tag, branch or commit
+            # needs nothing beyond these characters.
+            if ! printf '%s' "$ref" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]*$'; then
+              echo "::error::'${ref}' is not a tag, branch or commit. Not deploying."
+              exit 1
+            fi
+            sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${ref}" --jq .sha 2>/dev/null || true)"
+            if [ -z "$sha" ]; then
+              echo "::error::Could not find '${ref}' in ${GITHUB_REPOSITORY}. Not deploying."
+              exit 1
+            fi
+            # CI runs on a push to main for the commit the push ends on, so a
+            # release is one of those: a merge commit on main, or a tag on one.
             ok="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$sha" --event push \
               --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')"
             if [ "${ok:-0}" -lt 1 ]; then
-              echo "::error::CI has not passed on ${sha}. Not deploying."
+              echo "::error::CI has not passed on ${sha} (${ref}). Not deploying."
               exit 1
             fi
           fi
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-          echo "CI passed on ${sha}."
+          echo "environment=${target}" >> "$GITHUB_OUTPUT"
+          echo "CI passed on ${sha}; deploying to ${target}."
+          echo "Deploying \`${sha}\` to **${target}**." >> "$GITHUB_STEP_SUMMARY"
 
   check-secrets:
     name: Check deploy secrets are configured
@@ -114,6 +180,13 @@ jobs:
     needs: [ci-passed, check-secrets]
     if: needs.check-secrets.outputs.configured == 'true'
     timeout-minutes: 20
+    # Files the run under the repository's "staging" or "production"
+    # environment, so its Deployments page says what is where and since when.
+    # Giving "production" required reviewers (Settings -> Environments) makes
+    # a release wait for a second click. No secret is read from either.
+    environment:
+      name: ${{ needs.ci-passed.outputs.environment }}
+      url: ${{ needs.ci-passed.outputs.environment == 'production' && 'https://www.karpul.dev' || 'https://staging.karpul.dev' }}
 
     steps:
       - name: SSH deploy
@@ -135,10 +208,39 @@ jobs:
           script_stop: false
           script: |
             set -e
-            DEPLOY_PATH="${{ env.DEPLOY_PATH }}"
+            TARGET="${{ needs.ci-passed.outputs.environment }}"
             EXPECTED_REPO="${{ github.repository }}"
             TESTED_SHA="${{ needs.ci-passed.outputs.sha }}"
-            COMPOSE="docker compose -f docker-compose.prod.yml"
+            SKIP_STAGING_CHECK="${{ github.event_name == 'workflow_dispatch' && inputs.skip_staging_check }}"
+            PRODUCTION_PATH="${{ env.PRODUCTION_PATH }}"
+            STAGING_PATH="${{ env.STAGING_PATH }}"
+            STAGING_PROJECT="${{ env.STAGING_PROJECT }}"
+            # Everything that tells the two stacks apart is fixed here, from
+            # the workflow's own constants: the directory, the compose project
+            # (which names the container and the volume) and the loopback port.
+            case "${TARGET}" in
+              production)
+                DEPLOY_PATH="${PRODUCTION_PATH}"
+                PROJECT="${{ env.PRODUCTION_PROJECT }}"
+                PORT="${{ env.PRODUCTION_PORT }}"
+                ;;
+              staging)
+                DEPLOY_PATH="${STAGING_PATH}"
+                PROJECT="${STAGING_PROJECT}"
+                PORT="${{ env.STAGING_PORT }}"
+                ;;
+              *)
+                echo "::error::Unknown environment '${TARGET}'. Refusing to deploy."
+                exit 1
+                ;;
+            esac
+            # The shell's values win over the ones in .env, so a .env copied
+            # from the other stack cannot move this one onto its port.
+            export KARPUL_PORT="${PORT}"
+            export KARPUL_ENVIRONMENT="${TARGET}"
+            COMPOSE="docker compose -p ${PROJECT} -f docker-compose.prod.yml"
+            # The last value a key has in an env file; nothing when it is not there.
+            env_value() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -n 1; }
 
             echo "Checking ${DEPLOY_PATH} is the Karpul checkout..."
             # Refuse to touch anything unless the directory exists, is a git
@@ -172,19 +274,85 @@ jobs:
                 ;;
             esac
 
+            if [ "${TARGET}" = "staging" ]; then
+              # Staging has its own .env, and it must say so itself, so that a
+              # `docker compose` typed by hand in this directory lands on the
+              # staging port too.
+              if [ "$(env_value .env KARPUL_ENVIRONMENT)" != "staging" ] || [ "$(env_value .env KARPUL_PORT)" != "${PORT}" ]; then
+                echo "::error::${DEPLOY_PATH}/.env must set KARPUL_ENVIRONMENT=staging and KARPUL_PORT=${PORT}. Copy .env.staging.example to .env (docs/deployment-hetzner.md, Staging)."
+                exit 1
+              fi
+              # ... and it never signs pushes with production's key or writes
+              # into production's backup bucket. The values are compared, never shown.
+              for key in KARPUL_VAPID_PRIVATE_KEY KARPUL_BACKUP_S3_URL; do
+                mine="$(env_value .env "${key}")"
+                if [ -n "${mine}" ] && [ "${mine}" = "$(env_value "${PRODUCTION_PATH}/.env" "${key}")" ]; then
+                  echo "::error::${DEPLOY_PATH}/.env has production's ${key}. Staging needs its own (or none). Refusing to deploy."
+                  exit 1
+                fi
+              done
+              unset mine
+            elif [ "$(env_value .env KARPUL_ENVIRONMENT)" = "staging" ]; then
+              echo "::error::${DEPLOY_PATH}/.env says KARPUL_ENVIRONMENT=staging. That is staging's .env; refusing to run production on it."
+              exit 1
+            fi
+
             echo "Pulling the tested commit..."
             git fetch origin main
-            # Only the commit CI passed on goes out. If main has moved on, the
-            # newer commit is deployed by its own CI run once it passes, and an
-            # older run finishing late must not roll the box back.
-            if [ "$(git rev-parse origin/main)" != "${TESTED_SHA}" ]; then
-              echo "main has moved past ${TESTED_SHA}; its newer commit deploys when its own CI passes."
-              exit 0
+            if [ "${TARGET}" = "staging" ]; then
+              # Only the commit CI passed on goes out. If main has moved on, the
+              # newer commit is deployed by its own CI run once it passes, and an
+              # older run finishing late must not roll the box back.
+              if [ "$(git rev-parse origin/main)" != "${TESTED_SHA}" ]; then
+                echo "main has moved past ${TESTED_SHA}; its newer commit deploys when its own CI passes."
+                exit 0
+              fi
+            else
+              # A release is a commit of main, picked by hand. It may be older
+              # than main's head (that is the point), and an older one than
+              # what is running is a deliberate rollback.
+              if ! git cat-file -e "${TESTED_SHA}^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "${TESTED_SHA}" origin/main; then
+                echo "::error::${TESTED_SHA} is not on main. Only commits of main are released."
+                exit 1
+              fi
+              if [ "${SKIP_STAGING_CHECK}" = "true" ]; then
+                echo "::warning::Releasing ${TESTED_SHA} without checking staging, as asked."
+              else
+                # ... and one staging has run: staging must be healthy right
+                # now, on this commit or on a newer one that contains it.
+                staging_sha="$(git -C "${STAGING_PATH}" rev-parse HEAD 2>/dev/null || true)"
+                if [ -z "${staging_sha}" ]; then
+                  echo "::error::There is no staging checkout in ${STAGING_PATH}, so nothing says this commit was tried there. Set staging up (docs/deployment-hetzner.md, Staging), or run again with skip_staging_check."
+                  exit 1
+                fi
+                if ! git merge-base --is-ancestor "${TESTED_SHA}" "${staging_sha}" 2>/dev/null; then
+                  echo "::error::Staging runs ${staging_sha}, which does not contain ${TESTED_SHA}. Wait for the staging deploy of this commit, or run again with skip_staging_check."
+                  exit 1
+                fi
+                staging_health="$(docker inspect --format '{{.State.Health.Status}}' "${STAGING_PROJECT}-app-1" 2>/dev/null || true)"
+                if [ "${staging_health}" != "healthy" ]; then
+                  echo "::error::Staging is not healthy (${staging_health:-not running}). Not releasing what it runs; fix staging, or run again with skip_staging_check."
+                  exit 1
+                fi
+                echo "Staging is healthy on ${staging_sha}."
+              fi
+              running_sha="$(git rev-parse HEAD 2>/dev/null || true)"
+              if [ -n "${running_sha}" ] && [ "${running_sha}" != "${TESTED_SHA}" ] && git merge-base --is-ancestor "${TESTED_SHA}" "${running_sha}"; then
+                echo "::warning::Rolling production back from ${running_sha} to ${TESTED_SHA}."
+              else
+                echo "Production goes from ${running_sha:-nothing} to ${TESTED_SHA}."
+              fi
             fi
             git reset --hard "${TESTED_SHA}"
 
             if ! ${COMPOSE} config --services | grep -qx app; then
               echo "::error::docker-compose.prod.yml in ${DEPLOY_PATH} does not define the 'app' service. Refusing to deploy."
+              exit 1
+            fi
+            # The volume carries the project's name, so this is the check that
+            # staging is not about to mount production's data (or the reverse).
+            if ! ${COMPOSE} config | grep -Eq "^[[:space:]]+name: ${PROJECT}_karpul_data$"; then
+              echo "::error::The compose project is not ${PROJECT}: its volume would not be ${PROJECT}_karpul_data. Refusing to deploy."
               exit 1
             fi
 
@@ -215,7 +383,7 @@ jobs:
             echo "Recreating container..."
             # `up -d` recreates only what changed and starts the replacement
             # immediately; Caddy retries across the gap (see Caddyfile). The
-            # named volume karpul_karpul_data is not touched.
+            # named volume ${PROJECT}_karpul_data is not touched.
             ${COMPOSE} up -d --remove-orphans
 
             echo "Waiting for the app to report healthy..."
@@ -238,3 +406,5 @@ jobs:
 
             echo "Running containers:"
             ${COMPOSE} ps
+
+            echo "${TARGET} now runs ${TESTED_SHA}."

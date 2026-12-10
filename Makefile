@@ -7,8 +7,11 @@
 HETZNER_USER ?= root
 HOST         ?= $(HETZNER_USER)@$(HETZNER_HOST)
 DEPLOY_PATH  ?= /opt/karpul
+# Staging is the same stack in its own directory: `make logs DEPLOY_PATH=/opt/karpul-staging`.
+STAGING_PATH ?= /opt/karpul-staging
+SEED_FILE    := /tmp/karpul-staging-seed.db
 
-.PHONY: ssh logs deploy backup backups backfill
+.PHONY: ssh logs deploy backup backups backfill seed-staging
 
 # SSH into the server.
 ssh:
@@ -18,7 +21,9 @@ ssh:
 logs:
 	ssh $(HOST) "cd $(DEPLOY_PATH) && docker compose -f docker-compose.prod.yml logs -f"
 
-# Manual deploy (the GitHub Action does this automatically on push to main).
+# Manual deploy of main's head straight to production, around the release
+# workflow and its checks (docs/deployment-hetzner.md, "Releasing to
+# production"). For when GitHub Actions is not an option.
 deploy:
 	ssh $(HOST) "cd $(DEPLOY_PATH) && git fetch origin main && git reset --hard origin/main && docker compose -f docker-compose.prod.yml up --build -d --remove-orphans && docker image prune -f"
 
@@ -38,3 +43,22 @@ backups:
 # A dry run that prints what it would add; `make backfill APPLY=1` writes it.
 backfill:
 	ssh $(HOST) "docker compose -f $(DEPLOY_PATH)/docker-compose.prod.yml exec -T app python -m app.backfill $(if $(APPLY),--apply)"
+
+# Opt-in: replace staging's database with a snapshot of production's, taken
+# through the same backup API as `make backup`. Staging's own data is lost, and
+# it then holds real colleagues' accounts and rides, so it has to be asked for
+# by name: `make seed-staging CONFIRM=staging`. Production is only read.
+# Passkeys do not come along (they are bound to www.karpul.dev), and staging's
+# own VAPID key cannot reach the phones in the copied subscriptions.
+seed-staging:
+	@test "$(CONFIRM)" = "staging" || { echo "This overwrites staging's database with production's. Run: make seed-staging CONFIRM=staging"; exit 1; }
+	ssh $(HOST) 'set -e; \
+		docker compose -p karpul -f $(DEPLOY_PATH)/docker-compose.prod.yml exec -T app python -m app.backup > $(SEED_FILE); \
+		test -s $(SEED_FILE); \
+		cd $(STAGING_PATH); \
+		grep -qx "KARPUL_ENVIRONMENT=staging" .env; \
+		docker compose -p karpul-staging -f docker-compose.prod.yml stop app; \
+		docker compose -p karpul-staging -f docker-compose.prod.yml run --rm --no-deps -T -v $(SEED_FILE):/seed.db:ro app \
+			sh -c "cp /seed.db /data/karpul.db && rm -f /data/karpul.db-wal /data/karpul.db-shm"; \
+		docker compose -p karpul-staging -f docker-compose.prod.yml up -d; \
+		rm -f $(SEED_FILE)'

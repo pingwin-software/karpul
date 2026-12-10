@@ -39,7 +39,7 @@ CI (`.github/workflows/ci.yml`) runs exactly: backend `ruff check .` and `pytest
 
 **Error texts are a contract.** The server's `detail` strings are English and `apiError` in `lib/i18n.ts` renders them in Serbian by pattern. `backend/tests/error_catalogue.py` collects every `HTTPException` detail and schema `ValueError` from the source (AST, f-string blanks filled with samples) into `frontend/src/lib/api-errors.json`; `tests/test_error_catalogue.py` fails when that file is stale and `src/lib/i18n.test.ts` fails when a text in it has no Serbian. Change a wording: run `python -m tests.error_catalogue`, then translate. `apiError` tries a message whole before splitting it on `"; "`, because several texts contain one.
 
-Server operations from a laptop (needs `HETZNER_HOST` / `HETZNER_USER` in the shell): `make ssh`, `make logs`, `make deploy`, `make backup`, `make backups` (the app's own nightly snapshots, below), and `make backfill` (the shared Mazda's 2026 paper log as rides, `app/backfill.py`; a dry run unless `APPLY=1`, safe to repeat). The backfill, the backups (on the box and off it) and the health check: [docs/features/operations.md](docs/features/operations.md).
+Server operations from a laptop (needs `HETZNER_HOST` / `HETZNER_USER` in the shell): `make ssh`, `make logs`, `make deploy`, `make backup`, `make backups` (the app's own nightly snapshots, below), `make seed-staging CONFIRM=staging` (staging's database replaced by a snapshot of production's), and `make backfill` (the shared Mazda's 2026 paper log as rides, `app/backfill.py`; a dry run unless `APPLY=1`, safe to repeat). The backfill, the backups (on the box and off it) and the health check: [docs/features/operations.md](docs/features/operations.md).
 
 ## Architecture
 
@@ -314,17 +314,23 @@ The long write-ups of each feature live in `docs/features/`; read the one for th
 
 ## Deployment
 
-Karpul shares a Hetzner box with gamgee, iris, flora-find and sokola. Host-level Caddy terminates TLS for `www.karpul.dev` and proxies to `127.0.0.1:3004` (the other apps own 3000–3003); the stack lives in `/opt/karpul` with SQLite in the `karpul_karpul_data` volume. Full runbook: `docs/deployment-hetzner.md`.
+Karpul shares a Hetzner box with gamgee, iris, flora-find, sokola, pingwin and nook. Host-level Caddy terminates TLS for `www.karpul.dev` and proxies to `127.0.0.1:3004` (the other apps own 3000–3003 and 3005–3006); the stack lives in `/opt/karpul` with SQLite in the `karpul_karpul_data` volume. Full runbook: `docs/deployment-hetzner.md`.
 
-**CI gates both merges and deploys.** `deploy.yml` runs on `workflow_run` of CI (not on push): only a green
-CI run of a push to `main` deploys, and it deploys the commit CI tested (`ci-passed` hands its sha to the SSH
-script, which exits without touching anything if `main` has moved past it, so a late run never rolls back). A
-manual run checks with `gh run list` that CI passed on `main`'s head first. Merges are gated by branch
+**Two environments, one compose file.** Staging is the same `docker-compose.prod.yml` run from `/opt/karpul-staging` as compose project `karpul-staging` (container `karpul-staging-app-1`, volume `karpul-staging_karpul_data`) on `127.0.0.1:3007`, served at `staging.karpul.dev` (`Caddyfile.staging`). Its `.env` comes from `.env.staging.example` and sets `KARPUL_PORT=3007` and `KARPUL_ENVIRONMENT=staging`; that name becomes Sentry's environment and, through the `VITE_KARPUL_ENVIRONMENT` build arg, the "Staging" ribbon (`frontend/src/lib/environment.ts`, `components/EnvironmentBadge.tsx`) and the installed app's name. Staging never shares production's volume, VAPID key or backup bucket. Do not give the compose file a top-level `name:`: the project name is the only thing that keeps the two volumes apart.
+
+**CI gates merges; staging deploys by itself; production is released by hand.** `deploy.yml` runs on `workflow_run` of CI (not on push): only a green
+CI run of a push to `main` deploys, to staging, and it deploys the commit CI tested (`ci-passed` hands its sha to the SSH
+script, which exits without touching anything if `main` has moved past it, so a late run never rolls back). Production
+moves only on `workflow_dispatch` with `environment: production` and a `ref` (tag, branch or commit): `ci-passed` checks with
+`gh run list` that CI passed on that commit, and the script checks it is on `main` and that staging is healthy on it or on
+something newer (`skip_staging_check` is the emergency override). An older ref is a rollback. A manual run for `staging`
+deploys `main`'s head. Merges are gated by branch
 protection on `main` (a GitHub setting, see `docs/deployment-hetzner.md` §6) requiring the three CI jobs, so
 keep their `name:`s (`Backend tests`, `Frontend lint and build`, `End-to-end smoke test`) or update the rule.
 
-Two constraints in `.github/workflows/deploy.yml` that look accidental but are not — don't "clean them up":
-- `DEPLOY_PATH` is hard-coded to `/opt/karpul` in the workflow `env`. The LosBobes org carries a `DEPLOY_PATH` secret pointing at a sibling app; reading it would rebuild that app instead. The script also verifies the directory is a clone of this repo and that its compose file defines `app` before touching anything.
-- `script_stop: false` on `appleboy/ssh-action` is required. With it true the action injects exit-code checks between lines, which breaks the multi-line `case` block.
+Constraints in `.github/workflows/deploy.yml` that look accidental but are not — don't "clean them up":
+- The deploy directories, compose projects and ports are hard-coded per environment in the workflow `env` (`PRODUCTION_PATH=/opt/karpul`, `STAGING_PATH=/opt/karpul-staging`, ...), never secrets or variables. The LosBobes org carries a `DEPLOY_PATH` secret pointing at a sibling app; reading it would rebuild that app instead. The script also verifies the directory is a clone of this repo and that its compose file defines `app` before touching anything.
+- `script_stop: false` on `appleboy/ssh-action` is required. With it true the action injects exit-code checks between lines, which breaks the multi-line `case` blocks.
+- The script always passes `-p <project>` and exports `KARPUL_PORT` / `KARPUL_ENVIRONMENT`, and refuses when staging's `.env` does not name itself staging or carries production's VAPID key or backup address. That is what stops a copied `.env` from pointing one stack at the other's port or data.
 
 Anything that changes the loopback port, container/volume names, or the Caddy block risks colliding with the other apps on that box.

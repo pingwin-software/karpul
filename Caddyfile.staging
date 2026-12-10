@@ -1,0 +1,41 @@
+# Karpul staging vhost for the shared Hetzner host.
+#
+# The same rules as the production block in ./Caddyfile: APPEND this to the
+# server's /etc/caddy/Caddyfile, never overwrite that file. It is a file of
+# its own so that appending it does not append production's block a second
+# time. See docs/deployment-hetzner.md, "Staging".
+#
+# Needs an A record for staging.karpul.dev pointing straight at the server
+# (grey cloud in Cloudflare), like www: Caddy gets this one name its own
+# Let's Encrypt certificate over HTTP-01.
+#
+# Once firms have their own subdomains (docs/multi-tenancy-plan.md), staging
+# mirrors production one level down: staging.karpul.dev plays the part of the
+# apex, and a firm is <slug>.staging.karpul.dev (KARPUL_BASE_DOMAIN=
+# staging.karpul.dev). Production's *.karpul.dev certificate does not reach
+# that deep, so staging then gets a second wildcard block over the same
+# Cloudflare DNS challenge, next to this one:
+#
+#   *.staging.karpul.dev {
+#       tls {
+#           dns cloudflare {env.CF_API_TOKEN}
+#       }
+#       header X-Robots-Tag "noindex, nofollow"
+#       reverse_proxy localhost:3007
+#   }
+#
+# plus a *.staging.karpul.dev DNS record. Until then this one block is all of it.
+
+staging.karpul.dev {
+    encode zstd gzip
+
+    # Test data: keep it out of search engines.
+    header X-Robots-Tag "noindex, nofollow"
+
+    reverse_proxy localhost:3007 {
+        # Absorb the few seconds while compose recreates the container during
+        # a deploy, instead of returning a hard 502 for every request.
+        lb_try_duration 10s
+        lb_try_interval 500ms
+    }
+}

@@ -3,6 +3,15 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// A build for another deployment than production (the Docker build passes
+// VITE_KARPUL_ENVIRONMENT, see lib/environment.ts) installs under its own
+// name, so "Karpul Staging" on a home screen is not mistaken for the real one.
+const deployment = (process.env.VITE_KARPUL_ENVIRONMENT ?? '').trim().toLowerCase()
+const appName =
+  deployment && deployment !== 'production'
+    ? `Karpul ${deployment.charAt(0).toUpperCase()}${deployment.slice(1)}`
+    : 'Karpul'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -20,8 +29,8 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         id: '/',
-        name: 'Karpul',
-        short_name: 'Karpul',
+        name: appName,
+        short_name: appName,
         description: 'Community carpooling: who is driving, who is riding along.',
         start_url: '/',
         scope: '/',
