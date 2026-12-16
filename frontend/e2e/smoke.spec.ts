@@ -101,6 +101,51 @@ test('offer a ride, get in, write in its thread', async ({ browser }, info) => {
   await expect(marko.getByText(vesnaName).first()).toBeVisible()
 })
 
+// On a phone the ride is a screen of its own and its form opens beside it: the
+// two once went by the same React key, and every save left more screens of the
+// ride stacked up, so *Back* took one off and the ride was still there.
+test('editing your ride leaves one screen of it, and back goes to the list', async ({ browser }, info) => {
+  const tag = `${info.project.name === 'phone' ? 'p' : 'd'}${info.retry || ''}`
+  const iva = await register(browser, { username: `iva.edit.${tag}`, first: 'Iva', last: `Ilić ${tag.toUpperCase()}` }, info.project.use)
+
+  await iva.getByRole('button', { name: 'New ride' }).click()
+  await iva.getByRole('button', { name: /^My car/ }).click()
+  const add = iva.getByRole('dialog', { name: 'Add ride' })
+  await add.getByRole('radio', { name: 'My own car' }).click()
+  await add.getByPlaceholder('e.g. grey Octavia').fill('Red Clio')
+  await add.getByLabel('Pickup location').fill('Novi Sad')
+  await add.getByLabel('Drop-off location').fill('HQ')
+  await add.getByRole('button', { name: 'Add ride' }).click()
+  await expect(toast(iva, 'Ride added.')).toBeAttached()
+
+  // Several things changed in one go, saved twice over.
+  for (const [from, to] of [
+    ['Beograd', 'Zrenjanin'],
+    ['Subotica', 'HQ'],
+  ]) {
+    await iva.getByRole('button', { name: 'Edit', exact: true }).first().click()
+    const edit = iva.getByRole('dialog', { name: 'Edit ride' })
+    await edit.getByLabel('Pickup location').fill(from)
+    await edit.getByLabel('Drop-off location').fill(to)
+    await edit.getByRole('button', { name: 'Save changes' }).click()
+    await expect(edit).toHaveCount(0)
+    await expect(iva.getByText(from).first()).toBeVisible()
+  }
+
+  // The ride's own screen is a phone's; a wide screen has it in the pane, with no way back to take.
+  const back = iva.getByRole('button', { name: 'Back', exact: true })
+  if (info.project.name !== 'phone') {
+    await expect(back).toHaveCount(0)
+    return
+  }
+  await expect(back).toHaveCount(1)
+  await back.click()
+  await expect(back).toHaveCount(0)
+  // The list is there to be used again.
+  await iva.getByRole('radio', { name: 'Cars' }).click()
+  await expect(iva.getByRole('radio', { name: 'Cars' })).toBeChecked()
+})
+
 test('signed out, the API shows nothing', async ({ request }) => {
   expect((await request.get('/api/rides')).status()).toBe(401)
   expect((await request.get('/api/stats/me')).status()).toBe(401)

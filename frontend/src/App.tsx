@@ -844,8 +844,11 @@ function Board({ session }: { session: Session }) {
           </div>
         )}
 
+        {/* The overlays below are siblings, so their keys say what they are: a
+            ride's screen and its edit form keyed by the bare id were one key
+            twice, and React left a screen behind on every save. */}
         {pageRide && (
-          <RidePage key={pageRide.id} ride={pageRide} onClose={() => setCarSel(null)}>
+          <RidePage key={`page-${pageRide.id}`} ride={pageRide} onClose={() => setCarSel(null)}>
             {detailFor(pageRide)}
           </RidePage>
         )}
@@ -892,7 +895,7 @@ function Board({ session }: { session: Session }) {
 
         {form && (
           <RideForm
-            key={form.mode === 'edit' ? form.ride.id : form.request ? `request-${form.request.id}` : 'new'}
+            key={form.mode === 'edit' ? `edit-${form.ride.id}` : form.request ? `request-${form.request.id}` : 'ride-new'}
             date={form.mode === 'create' && form.slot ? form.slot.date : selected}
             userName={userName}
             cars={cars}
@@ -960,7 +963,7 @@ function Board({ session }: { session: Session }) {
         )}
         {is('tripForm') && (
           <TripForm
-            key={tripEdit ?? 'new'}
+            key={tripEdit === null ? 'trip-new' : `trip-${tripEdit}`}
             trip={tripEdit === null ? null : (buses.trips.find((x) => x.id === tripEdit) ?? null)}
             date={tripDate}
             submitting={tripBusy}

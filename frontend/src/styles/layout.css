@@ -104,6 +104,16 @@ main,
 .popover-up {
   animation-name: pop-in-up;
 }
+/* Where fixed boxes start, measured rather than assumed (lib/popover.ts). */
+.popover-origin {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 .menu-pop {
   min-width: 190px;
   padding: 0.3rem;
