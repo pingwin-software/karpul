@@ -5,12 +5,15 @@ import { defineConfig, devices } from '@playwright/test'
 /**
  * The end-to-end smoke test (`npm run e2e`): the real app, the way it ships.
  * `npm run build` first; this starts the backend with that build on a fresh
- * SQLite file in the temp directory, so a run never touches a real database.
+ * data folder in the temp directory, so a run never touches a real database.
  * `PYTHON` picks the interpreter (CI has `python`; a checkout may point it at
  * backend/.venv).
  */
 const PORT = 8765
-const db = join(tmpdir(), `karpul-e2e-${Date.now()}.db`).replace(/\\/g, '/')
+// A folder of its own per run: the firms' files live beside the database
+// (backend app/tenancy.py), and a second run must not meet the first one's people.
+const data = join(tmpdir(), `karpul-e2e-${Date.now()}`).replace(/\\/g, '/')
+const db = `${data}/karpul.db`
 
 export default defineConfig({
   testDir: 'e2e',
@@ -37,6 +40,7 @@ export default defineConfig({
     timeout: 60_000,
     env: {
       DATABASE_URL: `sqlite:///${db}`,
+      KARPUL_DATA_DIR: data,
       KARPUL_FRONTEND_DIST: join(process.cwd(), 'dist'),
       CORPORATE_CARS: '',
       KARPUL_VAPID_PRIVATE_KEY: '',

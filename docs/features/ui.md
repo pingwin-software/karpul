@@ -259,7 +259,10 @@ there through `RideBarSlot` in `lib/rideBar.ts`, so the head under the bar start
 `CarDetail` in a body that scrolls on its own. It is open while `carSel` names a
 loaded ride (`pageRide` in `App.tsx`, so a reload, a shared `/ride/{id}` link and a just-added
 ride open it too), closes through `useClosing` and `useBackClose` (the phone's back), and the list
-stays mounted underneath, so it comes back where it was scrolled. A wide screen keeps the pane
+stays mounted underneath, so it comes back where it was scrolled. It is a sibling of App's forms,
+so the overlays there are keyed by what they are (`page-<id>`, `edit-<id>`, `trip-<id>`): the
+ride's screen and its edit form under the bare id were one key twice, and React left another
+screen of the ride behind on every save (the walk in `e2e/smoke.spec.ts`). A wide screen keeps the pane
 beside the list, with the day and the tools in the head itself. `CarDetail` reads top to bottom as
 the decision does: the head (`.ride-head`: the time large beside the car's picture, the way, when it
 returns, and one row of capsules of one height, your place in it in the tint (`.ride-chip`) and what
@@ -299,7 +302,13 @@ join an in-memory stack, back pops the top and re-pushes while any remain, and a
 other route pops the entry when it was the last, so back never lands on a dead entry. **No native pickers or dropdowns**: `Select`, `DatePicker` and `TimePicker` are
 custom controls (and `Menu` is the ⋯ menu) built on `Popover`, which portals to `<body>` and
 positions itself against its anchor with `position: fixed`, so it is never clipped by a sheet's
-scrolling body and flips above the anchor when the viewport runs out. `TimePicker` shows hour (00–23)
+scrolling body and flips above the anchor when what is on screen runs out (the visual viewport: a
+phone's keyboard takes its share). The arithmetic is `placePopover` / `viewOf` in `lib/popover.ts`,
+and it counts from a fixed mark of the popover's own (`.popover-origin`, at 0,0) rather than
+assuming that `getBoundingClientRect()` and fixed boxes share a corner: with the keyboard up
+WebKit (every browser on an iPhone) measures rects from what is on screen while a fixed box stays
+with the layout viewport, which once left the list of places above its field by however far the
+screen had jumped. Tests: `popover.test.ts`, `Popover.test.tsx`. `TimePicker` shows hour (00–23)
 and minute columns and emits `HH:MM`. `App.tsx` resolves which row is open (`upcomingSelection`): only an explicit tap opens one on a
 phone; a wide pane is never empty, so with nothing picked it shows your next ride, else the first.
 **Wording:** the thing you add, edit, duplicate or remove is a *ride*; *car* is reserved for the
