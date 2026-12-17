@@ -1,7 +1,9 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+import { readFileSync } from 'node:fs'
 import { VitePWA } from 'vite-plugin-pwa'
+import { FORCE_UPDATE_EPOCH } from './src/lib/forceUpdate.ts'
 
 // A build for another deployment than production (the Docker build passes
 // VITE_KARPUL_ENVIRONMENT, see lib/environment.ts) installs under its own
@@ -12,11 +14,30 @@ const appName =
     ? `Karpul ${deployment.charAt(0).toUpperCase()}${deployment.slice(1)}`
     : 'Karpul'
 
+// The worker's half of forcing old pages onto a new build
+// (src/sw/force-update-sw.js), emitted with the epoch it must hold pages to.
+// sw.js imports it with the epoch in the address, so raising the epoch always
+// changes the worker and the browser fetches the script afresh.
+const forceUpdateScript = `force-update-sw.js?epoch=${FORCE_UPDATE_EPOCH}`
+const forceUpdate: Plugin = {
+  name: 'karpul-force-update',
+  apply: 'build',
+  generateBundle() {
+    const body = readFileSync(new URL('./src/sw/force-update-sw.js', import.meta.url), 'utf8')
+    this.emitFile({
+      type: 'asset',
+      fileName: 'force-update-sw.js',
+      source: `self.KARPUL_FORCE_EPOCH = ${FORCE_UPDATE_EPOCH}\n${body}`,
+    })
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    forceUpdate,
     // Installable app: the manifest below, and a Workbox service worker that
     // precaches the built shell (index.html, the hashed bundles, the fonts and
     // the icons) so the board opens offline and starts instantly on a phone.
@@ -49,7 +70,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Push notifications: the handlers live in public/push-sw.js and are
         // pulled into the generated worker (lib/push.ts subscribes).
-        importScripts: ['push-sw.js'],
+        // An old page that will not take a new build is made to
+        // (src/sw/force-update-sw.js, lib/forceUpdate.ts).
+        importScripts: ['push-sw.js', forceUpdateScript],
         // Navigations fall back to the shell, except the backend's own pages:
         // the API, the OpenAPI docs and the schema are served by FastAPI.
         navigateFallbackDenylist: [/^\/api\//, /^\/docs/, /^\/redoc/, /^\/openapi\.json/],
