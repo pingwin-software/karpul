@@ -69,6 +69,22 @@ phone always learns about a new build; `tests/test_frontend.py` pins the headers
 virtual register module is a stub and no worker runs; index.html carries the Apple meta tags the
 manifest cannot express (`apple-touch-icon`, standalone mode, the app title).
 
+**Forcing old pages onto a new build** (`lib/forceUpdate.ts`, `src/sw/force-update-sw.js`). A build waits for
+its quiet moment, which an old page may never give it: one from before the quiet take only shows a toast, and an
+installed app on a phone is never really closed, so the waiting worker never gets its turn. So every build carries
+`FORCE_UPDATE_EPOCH`. vite.config.ts emits the worker script with the epoch put in front (`self.KARPUL_FORCE_EPOCH`)
+and imports it into `sw.js` as `force-update-sw.js?epoch=<n>`, so raising it always changes the worker. While
+installing, the new worker posts `karpul:epoch?` to every window and waits up to 4 s; `startServiceWorker` answers
+with the page's epoch (`answerEpoch`, listening before it registers, with `startMessages`). A window that answers
+lower, or not at all (every page from before this existed, and a page frozen in the background), makes the update
+forced: the worker skips waiting, keeps that decision in a cache of its own (it can be stopped between install and
+activate), and once active claims the windows and `navigate`s each to its own address, which reloads it onto the
+new build with what was on screen kept (`lib/keep.ts`). When every window answers the current epoch, nothing
+changes and the build waits as before. The first worker of a browser is never forced. **Raise the epoch by one**
+in a release that must reach every open copy at once, such as a server change an older page cannot work with;
+leave it alone otherwise, because a forced update reloads under the user's fingers. Tests: `src/sw/forceUpdateSw.test.ts`
+runs the script in a fake worker scope.
+
 **Your coming rides with no signal** (`lib/offline.ts`, `components/OfflineCard.tsx`). The worker opens the shell
 offline, but the board is the API's and the API is never cached, so the board used to open empty in a garage. Now each
 successful load writes the rides you drive or sit in to localStorage (`karpul.offline.<account id>`), cut down to what
