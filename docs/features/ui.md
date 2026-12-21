@@ -203,7 +203,7 @@ language switch under *Settings*.
   top, then grouped lists of everything that is not about one ride: *Your rides* (`MyRides`),
   *Shared cars* (`SharedCars`: how they stand, managed on the same cards by admins, who also get
   the *Usage* tab), the *Shared car guide* (`CarGuide`), *Manage* for admins (approvals, the
-  garage list, people, places, every ride, the log), *Settings* (*Notifications*, *Install the
+  garage list, people, places, every ride, the log), *Settings* (*Notifications*, whose row says *On* or, in amber, *Off* for this browser (`Item.value`, the `usePush` state; every `usePush` looks again when one of them switches, `karpul:push-changed`), and an amber dot on the folded *Settings* card of the `Dock` while they are off, *Install the
   app* while the browser can, the theme and the language) and *Help* (*How to use Karpul*,
   *What's new*, *Take the tour*, *Contact support*, *Report a bug or send feedback*). It used to
   be a drawer behind a ☰, where half of it went unfound. On a wide screen the same menu is the

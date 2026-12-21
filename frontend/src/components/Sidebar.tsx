@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useT } from '../lib/i18n'
+import { usePush } from '../lib/push'
 import type { View } from '../lib/selection'
 import { Avatar } from './Avatar'
 import { NavIcon, type NavName } from './NavIcon'
@@ -62,6 +63,10 @@ interface Item {
   onSelect: () => void
   /** Something waiting on you there: an amber count after the label. */
   count?: number
+  /** Its setting as it stands, after the label as in iOS's Settings ("Off");
+   *  `warn` tints it amber, for a setting that costs you something left so. */
+  value?: string
+  warn?: boolean
   /** The first-login tour points here (`data-tour`, lib/tour.ts). */
   tour?: string
 }
@@ -92,6 +97,12 @@ function loadOpen(): Record<GroupKey, boolean> {
 function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces, onRideLog, onAdminLog, onApprovals, approvals, onGarage, garage, onGuide, onHowTo, onSupport, onFeedback, onWhatsNew, onTour, onMyRides, onGuests, onBus, onBusAdmin, onDonate, onNotifications, onInstall, onSharedCars, flat = false }: Omit<Content, 'view' | 'onView'> & { flat?: boolean }) {
   const pick = (fn: () => void) => fn
   const t = useT()
+  // Whether this browser takes notifications, said on the row itself, so
+  // nobody has to open the sheet to find out. Nothing while it cannot be
+  // known or the server sends none.
+  const { state: push } = usePush()
+  const pushOff = push === 'off' || push === 'denied'
+  const pushValue = push === 'on' ? t.notif.stateOn : pushOff ? t.notif.stateOff : undefined
   const [open, setOpen] = useState(loadOpen)
   const toggle = (key: GroupKey) =>
     setOpen((prev) => {
@@ -164,6 +175,8 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
       label: t.notif.title,
       icon: 'bell',
       onSelect: pick(onNotifications),
+      value: pushValue,
+      warn: pushOff,
     },
     ...(onInstall ? [{ label: t.install.menu, icon: 'install' as const, onSelect: pick(onInstall) }] : []),
   ]
@@ -218,6 +231,7 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
         {it.label}
         {!!it.count && <span className="drawer-count" aria-label={t.approvals.count(it.count)}>{it.count}</span>}
       </span>
+      {it.value && <span className={it.warn ? 'drawer-value drawer-value-warn' : 'drawer-value'}>{it.value}</span>}
       {flat && <ChevronRightIcon size={16} className="group-chevron" />}
     </button>
   )
@@ -297,6 +311,7 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
           <NavIcon name="settings" size={20} />
         </span>
         <span className="drawer-group-title">{t.sidebar.settings}</span>
+        {pushOff && !settingsOpen && <span className="drawer-dot" role="img" aria-label={t.notif.offHere} title={t.notif.offHere} />}
         <span className="settings-card-chevron" aria-hidden="true">
           <ChevronUpIcon size={16} weight="bold" />
         </span>

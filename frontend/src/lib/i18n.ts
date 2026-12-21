@@ -230,6 +230,9 @@ const en = {
 
   notif: {
     title: 'Notifications',
+    stateOn: 'On',
+    stateOff: 'Off',
+    offHere: 'Notifications are off',
     enable: 'Turn on',
     disable: 'Turn off',
     push: 'Push notifications',
@@ -2515,6 +2518,9 @@ const sr: Messages = {
 
   notif: {
     title: 'Obaveštenja',
+    stateOn: 'Uključena',
+    stateOff: 'Isključena',
+    offHere: 'Obaveštenja su isključena',
     enable: 'Uključi',
     disable: 'Isključi',
     push: 'Push obaveštenja',
