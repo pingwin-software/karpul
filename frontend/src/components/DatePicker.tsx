@@ -168,20 +168,14 @@ function Calendar({ value, onPick, busy, onMonth, flashy }: CalendarProps) {
   )
 }
 
-/** Sparks thrown out of the day page when a new day is picked: angle, distance and colour each. */
-const SPARKS = Array.from({ length: 14 }, (_, i) => ({
-  a: (360 / 14) * i + (i % 2 ? 8 : -4),
-  d: i % 3 === 0 ? 74 : i % 3 === 1 ? 58 : 46,
-  c: ['var(--green)', '#ffd23f', '#6aa9ff', '#ff7ab6'][i % 4],
-}))
-
 /** How many of the coming days the strip under the page offers. */
 const STRIP_DAYS = 21
 
 /**
  * The ride form's day: a big tear-off calendar page with the coming three weeks
  * under it, one tap each, and the full month a tap on the page away. Picking a
- * day pops the page, throws sparks and slides the strip to it.
+ * day rolls the new date into the page, glides the strip's green pill to it and
+ * sends a thin light across the card.
  */
 export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, 'variant' | 'linkText' | 'disabled'>) {
   const t = useT()
@@ -189,6 +183,7 @@ export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, '
   const [burst, setBurst] = useState(0)
   const id = useId()
   const strip = useRef<HTMLDivElement>(null)
+  const thumb = useRef<HTMLSpanElement>(null)
   const today = todayISO()
   const start = parseISODate(today)
   const days = Array.from({ length: STRIP_DAYS }, (_, i) => toISODate(addDays(start, i)))
@@ -207,6 +202,15 @@ export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, '
     if (!box || !chip) return
     const left = chip.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2
     box.scrollTo({ left: Math.max(0, left), behavior: burst ? 'smooth' : 'auto' })
+    // One green pill glides from the old day to the new one.
+    const pill = thumb.current
+    if (pill) {
+      pill.style.width = `${chip.offsetWidth}px`
+      pill.style.height = `${chip.offsetHeight}px`
+      pill.style.transform = `translate(${chip.offsetLeft}px, ${chip.offsetTop}px)`
+      pill.classList.toggle('dh-thumb-busy', chip.classList.contains('dh-chip-busy'))
+      if (!pill.classList.contains('dh-thumb-ready')) requestAnimationFrame(() => pill.classList.add('dh-thumb-ready'))
+    }
   }, [value, burst])
 
   const d = parseISODate(value)
@@ -227,28 +231,24 @@ export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, '
         aria-controls={anchor ? id : undefined}
         onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
       >
-        <span className="dh-fx" aria-hidden="true">
-          <span className="dh-glow" />
-        </span>
         {burst > 0 && (
-          <span key={`sheen${burst}`} className="dh-fx dh-fx-top" aria-hidden="true">
+          <span key={`sheen${burst}`} className="dh-fx" aria-hidden="true">
             <span className="dh-sheen" />
           </span>
         )}
         <span className="dh-page-wrap" aria-hidden="true">
-          <span key={value} className={burst ? 'dh-page dh-page-pop' : 'dh-page'}>
-            <span className="dh-page-month">{d.toLocaleDateString(intlTag(), { month: 'short' })}</span>
-            <span className="dh-page-num">{d.getDate()}</span>
-          </span>
-          {burst > 0 && (
-            <span key={burst} className="dh-burst">
-              <span className="dh-ring" />
-              <span className="dh-ring dh-ring-2" />
-              {SPARKS.map((s, i) => (
-                <span key={i} className="dh-spark" style={{ '--a': `${s.a}deg`, '--d': `${s.d}px`, '--c': s.c } as CSSProperties} />
-              ))}
+          <span className="dh-page">
+            <span className="dh-page-month">
+              <span key={`${d.getMonth()}`} className={burst ? 'dh-roll' : undefined}>
+                {d.toLocaleDateString(intlTag(), { month: 'short' })}
+              </span>
             </span>
-          )}
+            <span className="dh-page-num">
+              <span key={value} className={burst ? 'dh-roll' : undefined}>
+                {d.getDate()}
+              </span>
+            </span>
+          </span>
         </span>
         <span className="dh-text" key={`t${value}`}>
           <span className={burst ? 'dh-rel dh-rise' : 'dh-rel'}>{rel ?? weekday}</span>
@@ -261,6 +261,7 @@ export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, '
       </button>
 
       <div className="dh-strip" ref={strip} role="group" aria-label={t.dates.pickDay}>
+        <span className="dh-thumb" ref={thumb} aria-hidden="true" />
         {days.map((iso, i) => {
           const day = parseISODate(iso)
           const no = busy?.(iso) ?? null
@@ -282,9 +283,7 @@ export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, '
               onClick={() => pick(iso)}
             >
               <span className="dh-chip-wd">{i === 0 ? t.common.today : day.toLocaleDateString(intlTag(), { weekday: 'short' })}</span>
-              <span key={on ? `on${burst}` : 'off'} className="dh-chip-num">
-                {day.getDate()}
-              </span>
+              <span className="dh-chip-num">{day.getDate()}</span>
               <span className="dh-chip-mo">{day.toLocaleDateString(intlTag(), { month: 'short' })}</span>
             </button>
           )
