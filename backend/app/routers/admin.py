@@ -34,6 +34,7 @@ from ..events import (
     ride_saved,
 )
 from ..models import (
+    ActivityEvent,
     AdminAction,
     AuthSession,
     Booking,
@@ -56,6 +57,7 @@ from ..models import (
 from ..offices import needs_garage
 from ..push import notify
 from ..schemas import (
+    ActivityRead,
     AddPersonIn,
     AddPersonOut,
     AdminActionRead,
@@ -445,6 +447,30 @@ def admin_log(
     if before is not None:
         stmt = stmt.where(col(AdminAction.id) < before)
     return [AdminActionRead.from_row(a) for a in session.exec(stmt)]
+
+
+@router.get("/activity", response_model=list[ActivityRead])
+def activity_log(
+    session: SessionDep,
+    creds: CredsDep,
+    before: int | None = Query(default=None, description="Only lines older than this id: the next page"),
+    kind: str | None = Query(default=None, pattern="^(request|push|error)$"),
+    person: int | None = Query(default=None, description="Only lines by or for this account"),
+    limit: int = Query(default=200, ge=1, le=500),
+):
+    """Admin-only: what happened in the app over the last week (app/activity.py),
+    newest first. `kind` "error" is every request answered 400 or worse."""
+    require_admin(session, creds)
+    stmt = select(ActivityEvent).order_by(col(ActivityEvent.id).desc()).limit(limit)
+    if before is not None:
+        stmt = stmt.where(col(ActivityEvent.id) < before)
+    if kind == "error":
+        stmt = stmt.where(ActivityEvent.kind == "request", col(ActivityEvent.status) >= 400)
+    elif kind is not None:
+        stmt = stmt.where(ActivityEvent.kind == kind)
+    if person is not None:
+        stmt = stmt.where((ActivityEvent.actor_id == person) | (ActivityEvent.target_id == person))
+    return [ActivityRead.from_row(a) for a in session.exec(stmt)]
 
 
 @router.get("/approvals", response_model=list[RideRead])

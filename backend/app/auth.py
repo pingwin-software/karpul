@@ -22,6 +22,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, status
 from sqlmodel import Session, select
 
+from . import activity
 from .models import AuthSession, PasswordReset, ResetRequest, User, utcnow
 
 HASH_ALGO = "sha256"
@@ -266,6 +267,7 @@ def require_user(session: Session, creds: Credentials) -> User:
     user = user_for_token(session, creds.token)
     if user is None or user.disabled:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Your session has expired; sign in again")
+    activity.acting(user)
     return user
 
 

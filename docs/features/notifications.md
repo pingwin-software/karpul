@@ -7,7 +7,10 @@ and why. Keep them in step with the code like CLAUDE.md itself.
 **Push notifications.** `app/webpush.py` does RFC 8291 encryption and VAPID (RFC 8292) on the
 `cryptography` package rather than pywebpush, whose `http-ece` dependency does not build on a
 Debian-patched setuptools; `tests/test_push.py` holds it to the RFC test vector. `app/push.py`
-keeps one `PushSubscription` per endpoint under the normalised name and the app language, and
+keeps one `PushSubscription` per endpoint under the normalised name and the app language (one
+language per person: subscribing sets it on every browser of theirs, and the app files the subscription
+again whenever its language is switched, so a phone subscribed in English does not keep writing English
+to someone who reads Serbian), and
 `notify()` collects the targets inside the request and sends from a small thread pool
 (`deliver`, `forget` for 404/410 endpoints; tests replace both). The kinds in `URGENT` (a seat taken away, a ride or bus gone, a car blocked) go with `Urgency: high`, the rest `normal`: an Android phone in Doze holds a normal push back until its next maintenance window, and a passenger taken out of the car once heard of it after the trains had gone. `notify` marks the message (`urgent`) and `deliver` takes the mark off before encrypting. It is all off until
 `KARPUL_VAPID_PRIVATE_KEY` is set (`python -m app.vapid` prints one), read per request like the

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useT } from '../lib/i18n'
 import { usePush } from '../lib/push'
 import type { View } from '../lib/selection'
+import { useSecretTaps } from '../lib/secretTaps'
 import { Avatar } from './Avatar'
 import { NavIcon, type NavName } from './NavIcon'
 import { ChevronRightIcon, ChevronUpIcon } from './icons'
@@ -24,6 +25,8 @@ interface Content {
   onPlaces: () => void
   onRideLog: () => void
   onAdminLog: () => void
+  /** Five taps on the wordmark: the admins' Activity (lib/secretTaps.ts); absent for everyone else. */
+  onActivity?: () => void
   onApprovals: () => void
   /** Admins: how many shared-car rides wait for approval (a count on the item). */
   approvals: number
@@ -354,12 +357,13 @@ const DOCK_VIEWS: [View, NavName][] = [
   ['day', 'car'],
 ]
 
-export function Dock({ view, onView, ...props }: Content) {
+export function Dock({ view, onView, onActivity, ...props }: Content) {
   const t = useT()
+  const tap = useSecretTaps(onActivity)
   return (
     <aside id="app-sidebar" className="drawer dock" aria-label="Karpul">
       <header className="drawer-head dock-head">
-        <span className="topbar-title">
+        <span className="topbar-title" onClick={tap}>
           <Logo /> Karpul
         </span>
       </header>

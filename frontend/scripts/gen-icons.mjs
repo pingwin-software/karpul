@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const NAMES = [
   // components/icons.tsx
   'add', 'arrow-forward', 'bar-chart-outline', 'battery-charging-outline', 'briefcase-outline', 'bug-outline', 'build-outline',
-  'bus-outline', 'business-outline', 'cafe-outline', 'calendar-outline', 'call-outline', 'car-sport-outline', 'cash-outline',
+  'bus-outline', 'business-outline', 'contrast-outline', 'cafe-outline', 'calendar-outline', 'call-outline', 'car-sport-outline', 'cash-outline',
   'chatbubble-outline', 'checkmark', 'checkmark-circle-outline', 'chevron-back', 'chevron-down', 'chevron-forward',
   'chevron-up', 'clipboard-outline', 'close', 'copy-outline', 'download-outline', 'ellipsis-horizontal', 'eye-off-outline', 'eye-outline', 'flame',
   'flash', 'funnel-outline', 'grid-outline', 'hand-left-outline', 'help-buoy-outline', 'hourglass-outline',

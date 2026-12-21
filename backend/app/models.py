@@ -823,3 +823,29 @@ class BusAnnouncement(SQLModel, table=True):
     by_provider: bool = False
     until: date = Field(index=True)
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class ActivityEvent(SQLModel, table=True):
+    """One thing that happened in the app, for the admins' *Activity* (app/activity.py,
+    GET /api/admin/activity): a change someone made through the API (`kind`
+    "request": the route, never the body) or a notification Karpul tried to
+    send (`kind` "push": to whom, which, and how it went). Kept ACTIVITY_DAYS
+    and then deleted by the hourly housekeeping. Names are snapshots, so a line
+    still reads right after the account is gone."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    at: datetime = Field(default_factory=utcnow, index=True)
+    kind: str = "request"
+    actor_id: int | None = None
+    actor_name: str = ""
+    # A request: its method and route template ("POST /api/rides/{ride_id}/bookings").
+    route: str = ""
+    status: int = 0
+    ms: int = 0
+    ride_id: int | None = None
+    # A notification: who it was for, which one, and what became of it
+    # ("sent", "muted", "no_browser", "failed", "off").
+    target_id: int | None = None
+    target_name: str = ""
+    detail: str = ""
+    outcome: str = ""

@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlmodel import Session
 
-from . import backfill, backfill_notice, geo, ratelimit, tenancy
+from . import activity, backfill, backfill_notice, geo, ratelimit, tenancy
 from .database import get_session
 from .fleet import seed_fuel_prices
 from .geofence import GeoFence
@@ -154,6 +154,46 @@ app.add_middleware(
 # The 90-day board is the biggest thing on the wire and every tab reloads it on
 # reconnect; compressed it is a fraction of the size on the office Wi-Fi.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+class ActivityMiddleware:
+    """Each change made through the API becomes a line in the admins'
+    *Activity* (app/activity.py): who, which route, the status and the time
+    it took, never the body. Inside the firm's middleware, so the line lands in
+    the firm's file; written once the answer is out, in its own transaction,
+    with the notifications the request tried to send."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or not scope["path"].startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+        gathered, token = activity.begin()
+        for name, value in scope.get("headers", ()):
+            if name == b"authorization" and value[:7].lower() == b"bearer ":
+                gathered.token = value[7:].decode("latin-1").strip()
+        started = time.perf_counter()
+        answered = {"status": 500}
+
+        async def sending(message) -> None:
+            if message["type"] == "http.response.start":
+                answered["status"] = message["status"]
+            await send(message)
+
+        try:
+            await self.app(scope, receive, sending)
+        finally:
+            activity.end(token)
+            line = activity.request_line(scope, answered["status"], time.perf_counter() - started, gathered)
+            if line is not None:
+                # Last, so newest first it stands above the notifications it caused.
+                gathered.lines.append(line)
+            if gathered.lines:
+                await asyncio.to_thread(activity.flush, gathered)
+
+
+app.add_middleware(ActivityMiddleware)
 
 # Which firm a request is for, from its host (app/tenancy.py). Every route,
 # the socket included, runs inside it; a host that is no firm gets a 404.

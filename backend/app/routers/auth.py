@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, delete, select
 
-from .. import handover, passkeys, ratelimit, signup, tenancy
+from .. import activity, handover, passkeys, ratelimit, signup, tenancy
 from ..admin import admin_ids, is_admin
 from ..auth import (
     CredsDep,
@@ -87,6 +87,7 @@ def _taken(session: Session, *, username: str | None = None, name_key: str | Non
 
 
 def _signed_in(session: Session, user: User) -> AuthOut:
+    activity.acting(user)
     token, row = start_session(session, user)
     session.commit()
     session.refresh(user)
