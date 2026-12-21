@@ -7,7 +7,7 @@ thread. The rules they share are `app/ride_edits.py` (an edit held to the
 creation rules, the consent fields) and `app/ride_removal.py` (a ride going)."""
 
 import json
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -22,16 +22,15 @@ from ..admin import admin_ids, is_admin
 from ..auth import CredsDep, require_user
 from ..calendar import ride_ics
 from ..database import get_session, get_write_session
-from ..driverless import ask_for_driver
 from ..events import request_saved, ride_saved
 from ..fleet import plate_standing
-from ..models import Booking, Ride, RideRequest, User
+from ..models import Booking, CarRelease, CarType, Ride, RideRequest, User
 from ..offices import garage_task
 from ..push import notify
 from ..ride_edits import CONSENT_FIELDS, apply_edit, approval_for, consenting, plan, prepare, tell_applied
 from ..ride_removal import hands_over, remove_rides
 from ..schemas import RideCreate, RideRead, RideUpdate
-from ..services import board_extras, host_ids, to_ride_read_dict, weekly_dates
+from ..services import board_extras, ensure_not_released, host_ids, to_ride_read_dict, weekly_dates
 from .seats import seated
 
 router = APIRouter(prefix="/api/rides", tags=["rides"])
@@ -135,6 +134,8 @@ def create_ride(payload: RideCreate, session: WriteSessionDep, creds: CredsDep):
     for ride_date in dates:
         occurrence = payload.model_copy(update={"ride_date": ride_date})
         try:
+            if occurrence.car_type == CarType.corporate and not is_admin(user):
+                ensure_not_released(session, occurrence.corporate_car_id, ride_date, driver.id)
             data = prepare(session, occurrence)
             approval = approval_for(session, user, driver, occurrence)
         except HTTPException as exc:
@@ -242,7 +243,11 @@ def update_ride(ride_id: int, payload: RideUpdate, session: WriteSessionDep, cre
             # The pins go with the places they belong to.
             if "points" in sent:
                 held["points"] = sent.pop("points")
+    was = (ride.car_type, ride.corporate_car_id, ride.ride_date)
     applied = apply_edit(session, user, ride, sent)
+    now = (ride.car_type, ride.corporate_car_id, ride.ride_date)
+    if now != was and ride.car_type == CarType.corporate and not is_admin(user):
+        ensure_not_released(session, ride.corporate_car_id, ride.ride_date, ride.driver_id)
     if held:
         ride.proposal = json.dumps(
             {
@@ -277,8 +282,15 @@ def delete_ride(
     scope: Literal["one", "following"] = Query(default="one"),
 ):
     """Remove a ride; `scope=following` also removes the later rides of the
-    same weekly series (the earlier ones, already gone or not, stay). A
-    request the ride answered is open again."""
+    same weekly series (the earlier ones, already gone or not, stay), except
+    the shared cars with passengers in them, this one included, which go one
+    at a time. A
+    request the ride answered is open again.
+
+    A shared car with passengers is never left to them without a driver: its
+    driver gives it to one of them (`give_car`, `leave`) or, when none of
+    them can drive, removes it for everyone, and then does not get that car
+    back that day (`CarRelease`)."""
     user = require_user(session, creds)
     ride = get_ride_or_404(session, ride_id, user)
     if not may_run(user, ride):
@@ -286,14 +298,13 @@ def delete_ride(
     doomed = [ride]
     if scope == "following" and ride.series_id:
         stmt = select(Ride).where(Ride.series_id == ride.series_id, Ride.ride_date > ride.ride_date, Ride.id != ride.id)
-        doomed += [r for r in session.exec(stmt) if may_run(user, r)]
-    handed = [r for r in doomed if hands_over(user, r)]
-    now = datetime.now()
-    for r in handed:
-        ask_for_driver(r, now)
-        session.add(r)
-    remove_rides(session, user, [r for r in doomed if r not in handed])
-    for r in handed:
-        session.refresh(r)
-        ride_saved(r, created=False)
-        notify(session, [b.passenger_id for b in r.bookings], "driver_needed", r, driver=user.display_name)
+        # A shared car with people in it, this one too, is not taken from them
+        # in bulk: its driver gives it to one of them (`give_car`) or removes it on its own.
+        doomed = [r for r in [ride, *session.exec(stmt)] if may_run(user, r) and not hands_over(user, r)]
+    # Removed with its passengers rather than given to one of them: the driver
+    # does not get that car back that day (`CarRelease`).
+    if not is_admin(user):
+        for r in doomed:
+            if hands_over(user, r):
+                session.add(CarRelease(corporate_car_id=r.corporate_car_id, ride_date=r.ride_date, user_id=user.id))  # type: ignore[arg-type]
+    remove_rides(session, user, doomed)

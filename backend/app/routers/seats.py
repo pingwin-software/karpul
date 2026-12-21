@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, col, select
 
 from .. import audit, geo, notices, ratelimit
-from ..access import get_ride_or_404, invited, is_driver, may_enter, may_manage_seats, may_run, on_behalf
+from ..access import get_ride_or_404, invited, is_driver, may_enter, may_manage_seats, may_run, may_take_out, on_behalf
 from ..auth import CredsDep, require_user
 from ..database import get_session, get_write_session
 from ..events import request_saved, ride_saved
@@ -329,6 +329,8 @@ def seat_reachable(ride_id: int, booking_id: int, session: SessionDep, creds: Cr
             else "Only the passenger or the driver can remove this booking"
         )
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail)
+    if not may_take_out(ride, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "In a shared car only an admin can take someone else out")
     push = vapid() is not None and booking.passenger_id is not None and (
         session.exec(select(PushSubscription.id).where(PushSubscription.user_id == booking.passenger_id)).first() is not None
     )
@@ -352,6 +354,8 @@ def leave_ride(ride_id: int, booking_id: int, session: WriteSessionDep, creds: C
             else "Only the passenger or the driver can remove this booking"
         )
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail)
+    if not themself and not may_take_out(ride, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "In a shared car only an admin can take someone else out")
     passenger, passenger_id = booking.passenger_name, booking.passenger_id
     told: tuple[int | None, int | None] = (None, None)
     if not themself:

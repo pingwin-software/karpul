@@ -2526,6 +2526,26 @@
   55%, 100% { transform: none; }
 }
 
+/* Hand over: the driver slides out of the seat and fades, a passenger rises
+   to the wheel and the seat they left stays empty. The end state is the base. */
+.wn-handover-old {
+  opacity: 0;
+  transform: translateX(2.5rem);
+  animation: wn-handover-out 5s var(--ease-out) infinite;
+}
+.wn-handover-empty {
+  opacity: 0.25;
+  animation: wn-handover-empty 5s var(--ease-out) infinite;
+}
+@keyframes wn-handover-out {
+  0%, 20% { opacity: 1; transform: none; }
+  45%, 100% { opacity: 0; transform: translateX(2.5rem); }
+}
+@keyframes wn-handover-empty {
+  0%, 30% { opacity: 0; }
+  60%, 100% { opacity: 0.25; }
+}
+
 .wn-nodriver-seat {
   position: relative;
   display: grid;

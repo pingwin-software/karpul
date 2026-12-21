@@ -539,6 +539,20 @@ class ProfilePhoto(SQLModel, table=True):
     content_type: str
     data: bytes
     updated_at: datetime = Field(default_factory=utcnow)
+class CarRelease(SQLModel, table=True):
+    """A driver removed their own shared-car ride with passengers in it rather
+    than give it to one of them (routers/rides.delete_ride): that driver may
+    not book the same car on that day again (`services.ensure_not_released`),
+    which is how a full car used to be swapped for an empty one. An admin
+    still can, for them or for anyone."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    corporate_car_id: int = Field(index=True)
+    ride_date: date = Field(index=True)
+    user_id: int = Field(foreign_key="appuser.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class ReminderSent(SQLModel, table=True):
     """One person told that their ride leaves soon (app/reminders.py). Each
     person picks how long before departure they want it (`User.remind_before`),

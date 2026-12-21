@@ -161,25 +161,21 @@ export function useRideActions({ me, rides, withBusy, upsertRide, removeRides, s
       setToast({ kind: 'ok', text: t.toasts.nameIn(person.display_name, ride.driver_name) })
     })
 
+  /** Remove a ride, after "are you sure?". A shared car with people in it
+   *  gets here only once its driver said none of them can drive (the ride's
+   *  screen asks first, `HandOverAsk`). */
   const onCancel = (ride: Ride) => {
     const n = ride.bookings.length
-    // A shared car with people in it is offered to them rather than taken away.
-    const handed = handsOver(ride, me)
     setConfirm({
       title: t.confirm.removeRideTitle,
-      body: handed
-        ? t.confirm.handOverPax(n)
-        : n > 0
-          ? t.confirm.removeRidePax(n)
-          : t.confirm.removeRideBody(ride.driver_name, ride.car_name, fmtShortDate(ride.ride_date)),
+      body: n > 0 ? t.confirm.removeRidePax(n) : t.confirm.removeRideBody(ride.driver_name, ride.car_name, fmtShortDate(ride.ride_date)),
       label: t.common.remove,
       onConfirm: () => {
         setConfirm(null)
         void withBusy(ride.id, async () => {
           await api.deleteRide(ride.id)
-          if (handed) upsertRide(await api.ride(ride.id))
-          else removeRides((r) => r.id === ride.id)
-          setToast({ kind: 'ok', text: handed ? t.toasts.handedOver : t.toasts.rideRemoved })
+          removeRides((r) => r.id === ride.id)
+          setToast({ kind: 'ok', text: t.toasts.rideRemoved })
         })
       },
     })
@@ -194,12 +190,12 @@ export function useRideActions({ me, rides, withBusy, upsertRide, removeRides, s
       onConfirm: () => {
         setConfirm(null)
         void withBusy(ride.id, async () => {
-          // The ones offered to their passengers stay; the live update marks them.
-          // Decided before the call, as that update may land first.
-          const kept = new Set(rides.filter((r) => handsOver(r, me)).map((r) => r.id))
+          // A shared car with people in it stays, to be handed over or removed
+          // on its own (backend: delete_ride). Decided before the call.
+          const kept = new Set(rides.filter((r) => r.series_id === ride.series_id && handsOver(r, me)).map((r) => r.id))
           await api.deleteRide(ride.id, 'following')
           removeRides((r) => r.series_id === ride.series_id && r.ride_date >= ride.ride_date && !kept.has(r.id))
-          setToast({ kind: 'ok', text: t.toasts.ridesRemoved })
+          setToast({ kind: 'ok', text: kept.size > 0 ? t.toasts.ridesRemovedKept : t.toasts.ridesRemoved })
         })
       },
     })
@@ -250,20 +246,21 @@ export function useRideActions({ me, rides, withBusy, upsertRide, removeRides, s
       setToast({ kind: 'ok', text: t.toasts.driverPicked(person.display_name) })
     })
 
-  /** The driver (or an admin) hands the wheel to a passenger, after "are you sure?". */
-  const onGiveCar = (ride: Ride, bookingId: number) => {
+  /** The driver (or an admin) hands the wheel to a passenger, after "are you sure?".
+   *  `leave`: the driver is not going and gets out instead of taking the seat. */
+  const onGiveCar = (ride: Ride, bookingId: number, leave = false) => {
     const booking = ride.bookings.find((b) => b.id === bookingId)
     if (!booking) return
     const name = booking.passenger_name
     setConfirm({
       title: t.confirm.giveCarTitle(name),
-      body: drives(ride, me) ? t.confirm.giveCarBody(name) : t.confirm.giveCarBodyFor(name, ride.driver_name),
-      label: t.confirm.giveCarLabel,
+      body: leave ? t.confirm.giveCarLeave(name) : drives(ride, me) ? t.confirm.giveCarBody(name) : t.confirm.giveCarBodyFor(name, ride.driver_name),
+      label: leave ? t.confirm.giveCarLeaveLabel : t.confirm.giveCarLabel,
       calm: true,
       onConfirm: () => {
         setConfirm(null)
         void withBusy(ride.id, async () => {
-          upsertRide(await api.giveCar(ride.id, bookingId))
+          upsertRide(await api.giveCar(ride.id, bookingId, leave))
           setToast({ kind: 'ok', text: t.toasts.driverPicked(name) })
         })
       },

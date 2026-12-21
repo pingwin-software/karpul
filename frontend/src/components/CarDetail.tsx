@@ -2,7 +2,7 @@ import { useContext, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { firstName, fmtDayDate, fmtDayLabel, fmtTime, shortCarName } from '../lib/dates'
 import { useT } from '../lib/i18n'
-import { drives, inRide, isMyBooking, myBooking as findMyBooking, myWaitlistEntry, placeInLine, runs, useMe } from '../lib/me'
+import { drives, handsOver, inRide, isMyBooking, myBooking as findMyBooking, myWaitlistEntry, placeInLine, runs, useMe } from '../lib/me'
 import { hasPins, routeUrl, stopHint } from '../lib/maps'
 import { useArrivals } from '../lib/motion'
 import { keepsKm } from '../lib/odometer'
@@ -93,7 +93,7 @@ interface Props {
   /** An admin puts someone at the wheel of a shared car whose driver cancelled. */
   onPickDriver: (ride: Ride, person: Person) => Promise<void>
   /** The driver (or an admin) hands the wheel to the passenger with this seat (asks first). */
-  onGiveCar: (ride: Ride, bookingId: number) => void
+  onGiveCar: (ride: Ride, bookingId: number, leave?: boolean) => void
   /** The driver (or an admin) confirms a ride from the shared car's paper log (`Ride.unconfirmed`). */
   onConfirmRide: (ride: Ride) => void
   /** Open the mail to the office about this shared car (CarMailSheet), for one nobody said went out. */
@@ -205,6 +205,9 @@ export function CarDetail({
   // Who may put other people in and take them out: the driver (or an admin)
   // always, the passengers while the driver has switched it on (backend: _may_manage_seats).
   const canManage = !isPast && (runsIt || (ride.passengers_manage && !!myBooking))
+  // Out of a shared car only an admin takes someone else (backend: may_take_out):
+  // a driver who no longer wants them gives the car to one of them or removes the ride.
+  const canTakeOut = canManage && (ride.car_type !== 'corporate' || !!me.admin)
   // On a private ride the door is the driver's: a passenger with the list in hand does not open it
   // (the server takes only the driver's guests from them, and the list is not theirs to see).
   const canAddOther = canManage && !full && (runsIt || !ride.is_private)
@@ -223,6 +226,9 @@ export function CarDetail({
   const [adding, setAdding] = useState(false)
   // *Give the car to a passenger*: the row asking who takes the wheel.
   const [giving, setGiving] = useState(false)
+  // Removing a shared car with people in it asks first who drives instead (backend: delete_ride).
+  const [handing, setHanding] = useState(false)
+  const remove = () => (handsOver(ride, me) && givable(ride).length > 0 ? setHanding(true) : onCancel(ride))
   // A ride waiting for a driver or for approval is not handed on (backend: give_car).
   const canGive = runsIt && ride.car_type === 'corporate' && !isPast && !ride.needs_driver && ride.approval !== 'pending' && givable(ride).length > 0
   // A passenger's "Suggest another time" sheet.
@@ -293,7 +299,7 @@ export function CarDetail({
         { label: t.detail.duplicate, icon: <CopyIcon size={18} />, onSelect: () => onDuplicate(ride), disabled: busy },
         ...shareItems,
         ...mapItems,
-        { label: t.detail.removeRide, icon: <TrashIcon size={18} />, onSelect: () => onCancel(ride), danger: true, disabled: busy },
+        { label: t.detail.removeRide, icon: <TrashIcon size={18} />, onSelect: remove, danger: true, disabled: busy },
         ...(ride.series_id
           ? [{ label: t.detail.removeFollowing, icon: <RepeatIcon size={18} />, onSelect: () => onCancelFollowing(ride), danger: true, disabled: busy }]
           : []),
@@ -431,6 +437,22 @@ export function CarDetail({
               onGiveCar(ride, bookingId)
             }}
             onClose={() => setGiving(false)}
+          />
+        )}
+
+        {handing && (
+          <GiveCarAsk
+            ride={ride}
+            busy={busy}
+            onGive={(bookingId) => {
+              setHanding(false)
+              onGiveCar(ride, bookingId, true)
+            }}
+            onNobody={() => {
+              setHanding(false)
+              onCancel(ride)
+            }}
+            onClose={() => setHanding(false)}
           />
         )}
 
@@ -602,7 +624,7 @@ export function CarDetail({
                         </button>
                       )}
                     </span>
-                    {canManage && !mine && (
+                    {canTakeOut && !mine && (
                       <button
                         type="button"
                         className="icon-btn icon-btn-sm"

@@ -43,9 +43,10 @@ export function drives(ride: Ride, me: Me): boolean {
 }
 
 /**
- * Will removing this ride ask its passengers to drive instead of removing it?
- * The driver's own shared car, not waiting for approval, not left yet, with
- * someone with an account in it (backend: hands_over in app/ride_removal.py).
+ * Must the driver give this ride to a passenger before removing it (or say none
+ * of them can drive)? The driver's own shared car, not waiting for approval,
+ * not left yet, with someone with an account in it (backend: hands_over in
+ * app/ride_removal.py). Bulk removal of a series leaves such a ride alone.
  */
 export function handsOver(ride: Ride, me: Me, now: Date = new Date()): boolean {
   if (!drives(ride, me) || ride.car_type !== 'corporate' || ride.approval === 'pending') return false
