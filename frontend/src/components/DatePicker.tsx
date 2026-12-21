@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { addDays, fmtShortDate, parseISODate, startOfWeek, toISODate, todayISO } from '../lib/dates'
 import { useT } from '../lib/i18n'
 import { intlTag } from '../lib/locale'
@@ -76,12 +76,15 @@ interface CalendarProps {
   onPick: (iso: string) => void
   busy?: (iso: string) => string | null
   onMonth?: (iso: string) => void
+  /** The ride form's calendar: the days cascade in and the month slides. */
+  flashy?: boolean
 }
 
-function Calendar({ value, onPick, busy, onMonth }: CalendarProps) {
+function Calendar({ value, onPick, busy, onMonth, flashy }: CalendarProps) {
   const t = useT()
   const selected = parseISODate(value)
   const [view, setView] = useState(() => new Date(selected.getFullYear(), selected.getMonth(), 1))
+  const [dir, setDir] = useState(0)
   const today = todayISO()
 
   // Six rows from the Monday on or before the 1st, so the grid never jumps in height.
@@ -92,28 +95,35 @@ function Calendar({ value, onPick, busy, onMonth }: CalendarProps) {
   // The month a picker opens on is the value's, which the caller already has.
   const shift = (n: number) => {
     const next = new Date(view.getFullYear(), view.getMonth() + n, 1)
+    setDir(n)
     setView(next)
     onMonth?.(toISODate(next))
   }
 
   return (
-    <div className="cal">
+    <div className={flashy ? 'cal cal-flashy' : 'cal'}>
       <div className="cal-head">
         <button type="button" className="icon-btn" aria-label={t.dates.prevMonth} onClick={() => shift(-1)}>
           <ChevronLeftIcon />
         </button>
-        <strong>{monthLabel}</strong>
+        <strong key={flashy ? monthLabel : undefined} className={flashy ? 'cal-month' : undefined}>
+          {monthLabel}
+        </strong>
         <button type="button" className="icon-btn" aria-label={t.dates.nextMonth} onClick={() => shift(1)}>
           <ChevronRightIcon />
         </button>
       </div>
-      <div className="cal-grid" role="grid">
+      <div
+        key={flashy ? monthLabel : undefined}
+        className={flashy ? `cal-grid ${dir < 0 ? 'cal-from-left' : dir > 0 ? 'cal-from-right' : ''}` : 'cal-grid'}
+        role="grid"
+      >
         {weekdays.map((w, i) => (
           <span key={i} className="cal-wd" aria-hidden="true">
             {w}
           </span>
         ))}
-        {cells.map((d) => {
+        {cells.map((d, i) => {
           const iso = toISODate(d)
           const why = busy?.(iso) ?? null
           const cls = [
@@ -133,6 +143,7 @@ function Calendar({ value, onPick, busy, onMonth }: CalendarProps) {
               aria-pressed={iso === value}
               aria-label={why ? `${fmtShortDate(iso)}: ${why}` : fmtShortDate(iso)}
               title={why ?? undefined}
+              style={flashy ? ({ '--i': (i % 7) + Math.floor(i / 7) } as CSSProperties) : undefined}
               disabled={!!why && iso !== value}
               onClick={() => onPick(iso)}
             >
@@ -153,6 +164,147 @@ function Calendar({ value, onPick, busy, onMonth }: CalendarProps) {
           {t.common.today}
         </button>
       </div>
+    </div>
+  )
+}
+
+/** Sparks thrown out of the day page when a new day is picked: angle, distance and colour each. */
+const SPARKS = Array.from({ length: 14 }, (_, i) => ({
+  a: (360 / 14) * i + (i % 2 ? 8 : -4),
+  d: i % 3 === 0 ? 74 : i % 3 === 1 ? 58 : 46,
+  c: ['var(--green)', '#ffd23f', '#6aa9ff', '#ff7ab6'][i % 4],
+}))
+
+/** How many of the coming days the strip under the page offers. */
+const STRIP_DAYS = 21
+
+/**
+ * The ride form's day: a big tear-off calendar page with the coming three weeks
+ * under it, one tap each, and the full month a tap on the page away. Picking a
+ * day pops the page, throws sparks and slides the strip to it.
+ */
+export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, 'variant' | 'linkText' | 'disabled'>) {
+  const t = useT()
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const [burst, setBurst] = useState(0)
+  const id = useId()
+  const strip = useRef<HTMLDivElement>(null)
+  const today = todayISO()
+  const start = parseISODate(today)
+  const days = Array.from({ length: STRIP_DAYS }, (_, i) => toISODate(addDays(start, i)))
+
+  const pick = (iso: string) => {
+    if (iso === value) return
+    onChange(iso)
+    setBurst((b) => b + 1)
+  }
+
+  // Keep the picked day in the middle of the strip (by scrolling the strip
+  // itself: scrollIntoView would scroll the sheet too).
+  useEffect(() => {
+    const box = strip.current
+    const chip = box?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!box || !chip) return
+    const left = chip.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2
+    box.scrollTo({ left: Math.max(0, left), behavior: burst ? 'smooth' : 'auto' })
+  }, [value, burst])
+
+  const d = parseISODate(value)
+  const diff = Math.round((d.getTime() - start.getTime()) / 86_400_000)
+  const weekday = d.toLocaleDateString(intlTag(), { weekday: 'long' })
+  const rel = diff === 0 ? t.common.today : diff === 1 ? t.common.tomorrow : diff > 1 ? t.dates.inDays(diff) : null
+  const full = d.toLocaleDateString(intlTag(), { day: 'numeric', month: 'long', year: 'numeric' })
+  const why = busy?.(value) ?? null
+
+  return (
+    <div className="dh">
+      <button
+        type="button"
+        className={why ? 'dh-card dh-card-busy' : 'dh-card'}
+        aria-label={`${label}: ${fmtShortDate(value)}`}
+        aria-haspopup="dialog"
+        aria-expanded={anchor !== null}
+        aria-controls={anchor ? id : undefined}
+        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+      >
+        <span className="dh-fx" aria-hidden="true">
+          <span className="dh-glow" />
+        </span>
+        {burst > 0 && (
+          <span key={`sheen${burst}`} className="dh-fx dh-fx-top" aria-hidden="true">
+            <span className="dh-sheen" />
+          </span>
+        )}
+        <span className="dh-page-wrap" aria-hidden="true">
+          <span key={value} className={burst ? 'dh-page dh-page-pop' : 'dh-page'}>
+            <span className="dh-page-month">{d.toLocaleDateString(intlTag(), { month: 'short' })}</span>
+            <span className="dh-page-num">{d.getDate()}</span>
+          </span>
+          {burst > 0 && (
+            <span key={burst} className="dh-burst">
+              <span className="dh-ring" />
+              <span className="dh-ring dh-ring-2" />
+              {SPARKS.map((s, i) => (
+                <span key={i} className="dh-spark" style={{ '--a': `${s.a}deg`, '--d': `${s.d}px`, '--c': s.c } as CSSProperties} />
+              ))}
+            </span>
+          )}
+        </span>
+        <span className="dh-text" key={`t${value}`}>
+          <span className={burst ? 'dh-rel dh-rise' : 'dh-rel'}>{rel ?? weekday}</span>
+          <span className={burst ? 'dh-full dh-rise dh-rise-2' : 'dh-full'}>{rel ? `${weekday}, ${full}` : full}</span>
+          {why && <span className="dh-why">{why}</span>}
+        </span>
+        <span className="dh-open" aria-hidden="true">
+          <CalendarIcon size={20} />
+        </span>
+      </button>
+
+      <div className="dh-strip" ref={strip} role="group" aria-label={t.dates.pickDay}>
+        {days.map((iso, i) => {
+          const day = parseISODate(iso)
+          const no = busy?.(iso) ?? null
+          const on = iso === value
+          const weekend = day.getDay() === 0 || day.getDay() === 6
+          const cls = ['dh-chip', on && 'dh-chip-on', no && 'dh-chip-busy', weekend && 'dh-chip-weekend', day.getDate() === 1 && 'dh-chip-first']
+            .filter(Boolean)
+            .join(' ')
+          return (
+            <button
+              key={iso}
+              type="button"
+              className={cls}
+              style={{ '--i': i } as CSSProperties}
+              aria-pressed={on}
+              aria-label={no ? `${fmtShortDate(iso)}: ${no}` : fmtShortDate(iso)}
+              title={no ?? undefined}
+              disabled={!!no && !on}
+              onClick={() => pick(iso)}
+            >
+              <span className="dh-chip-wd">{i === 0 ? t.common.today : day.toLocaleDateString(intlTag(), { weekday: 'short' })}</span>
+              <span key={on ? `on${burst}` : 'off'} className="dh-chip-num">
+                {day.getDate()}
+              </span>
+              <span className="dh-chip-mo">{day.toLocaleDateString(intlTag(), { month: 'short' })}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {anchor && (
+        <Popover id={id} role="dialog" aria-label={label} anchor={anchor} align="stretch" className="cal-pop cal-pop-flashy" onClose={() => setAnchor(null)}>
+          <Calendar
+            value={value}
+            busy={busy}
+            onMonth={onMonth}
+            flashy
+            onPick={(iso) => {
+              pick(iso)
+              setAnchor(null)
+            }}
+          />
+        </Popover>
+      )}
     </div>
   )
 }
