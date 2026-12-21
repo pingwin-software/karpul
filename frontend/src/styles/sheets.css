@@ -1337,3 +1337,31 @@
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
+/* A setting as it stands, at the row's end (Notifications: On / Off), as
+   iOS's Settings show it. */
+.drawer-value {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.drawer-value + .group-chevron {
+  margin-left: 0.1rem;
+}
+/* Off where it costs you (a lost seat heard of too late): amber, not red. */
+.drawer-value-warn {
+  color: #b45309;
+  font-weight: 600;
+}
+:root[data-resolved='dark'] .drawer-value-warn {
+  color: #fcd34d;
+}
+/* The folded Settings card, while notifications are off in this browser. */
+.drawer-dot {
+  width: 8px;
+  height: 8px;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: #f59e0b;
+  flex: none;
+}

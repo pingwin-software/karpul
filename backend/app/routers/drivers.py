@@ -105,6 +105,9 @@ def pick_driver(ride_id: int, payload: DriverPick, session: WriteSessionDep, cre
 
 class CarGift(BaseModel):
     booking_id: int
+    # The driver is not coming: they step out instead of taking the new
+    # driver's seat. How a driver cancels a shared car with people in it.
+    leave: bool = False
 
 
 @router.post("/{ride_id}/give", response_model=RideRead)
@@ -135,7 +138,7 @@ def give_car(ride_id: int, payload: CarGift, session: WriteSessionDep, creds: Cr
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
     old_id, old_name = ride.driver_id, ride.driver_name
     by_admin = on_behalf(user, ride)
-    if old_id is not None:
+    if old_id is not None and not payload.leave:
         # The old driver sits where the new one did; a fresh seat in every other way.
         booking.passenger_id = old_id
         booking.passenger_name = old_name
@@ -144,20 +147,27 @@ def give_car(ride_id: int, payload: CarGift, session: WriteSessionDep, creds: Cr
         booking.no_show = False
         session.add(booking)
     else:
-        # A driver with no account cannot hold a seat (join_ride refuses the name).
+        # The old driver is not coming along, or has no account and cannot
+        # hold a seat (join_ride refuses the name): the new driver's seat goes.
         ride.bookings.remove(booking)
         session.delete(booking)
     ride.driver_id = driver.id
     ride.driver_name = driver.display_name
     session.add(ride)
+    new_stops: list[Booking] = []
+    promoted = promote_waitlist(session, ride, new_stops) if payload.leave else []
     if by_admin:
         audit.record(session, user, "car_given", driver.display_name, ride=ride)
     session.commit()
     session.refresh(ride)
     ride_saved(ride, created=False)
     notify(session, [driver.id], "ride_given", ride, name=user.display_name)
-    others = [b.passenger_id for b in ride.bookings if b.passenger_id not in (old_id, user.id)]
+    others = [b.passenger_id for b in ride.bookings if b.passenger_id not in (old_id, user.id) and b not in promoted]
     notify(session, others, "driver_found", ride, name=driver.display_name)
+    if promoted:
+        notify(session, [b.passenger_id for b in promoted], "seat_freed", ride, driver=ride.driver_name)
+    for b in new_stops:
+        notify(session, [ride.driver_id], "stop_added", ride, name=b.passenger_name, place=b.pickup)
     return to_ride_read_dict(ride)
 
 

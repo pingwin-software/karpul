@@ -9,12 +9,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, col, select
 
 from .. import audit, geo, notices, ratelimit
-from ..access import get_ride_or_404, invited, is_driver, may_enter, may_manage_seats, may_run, on_behalf
+from ..access import get_ride_or_404, invited, is_driver, may_enter, may_manage_seats, may_run, may_take_out, on_behalf
 from ..auth import CredsDep, require_user
 from ..database import get_session, get_write_session
 from ..events import request_saved, ride_saved
-from ..models import Booking, Ride, RideRequest, User, utcnow
-from ..push import notify
+from ..models import Booking, PushSubscription, Ride, RideRequest, User, utcnow
+from ..push import notify, vapid
 from ..ride_edits import proposal_of, settle, tell_applied
 from ..ride_removal import remove_rides
 from ..schemas import BookingCreate, BookingRead, BookingUpdate, NewStop, NoShowIn, Point, RideRead, StopCreate
@@ -311,6 +311,32 @@ def _pin_new_place(session: Session, ride: Ride, place: str, point: Point | None
         geo.learn(session, [place], geo.folded({place: point}))
 
 
+@router.get("/{ride_id}/bookings/{booking_id}/reachable")
+def seat_reachable(ride_id: int, booking_id: int, session: SessionDep, creds: CredsDep) -> dict[str, bool]:
+    """Asked before taking someone out of the car: can a push reach them at
+    all? Not when no browser of theirs has notifications on, and then the
+    app says so, for the one taking the seat away to tell them some other way.
+    Only for whoever may take the seat away."""
+    user = require_user(session, creds)
+    ride = get_ride_or_404(session, ride_id, user)
+    booking = next((b for b in ride.bookings if b.id == booking_id), None)
+    if booking is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    if not may_manage_seats(ride, user):
+        detail = (
+            "Only the passenger, the driver or another passenger in this car can remove this booking"
+            if ride.passengers_manage
+            else "Only the passenger or the driver can remove this booking"
+        )
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail)
+    if not may_take_out(ride, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "In a shared car only an admin can take someone else out")
+    push = vapid() is not None and booking.passenger_id is not None and (
+        session.exec(select(PushSubscription.id).where(PushSubscription.user_id == booking.passenger_id)).first() is not None
+    )
+    return {"push": push}
+
+
 @router.delete("/{ride_id}/bookings/{booking_id}", response_model=RideRead)
 def leave_ride(ride_id: int, booking_id: int, session: WriteSessionDep, creds: CredsDep):
     """Take a seat out of the car. The seat goes to the first in the queue,
@@ -328,6 +354,8 @@ def leave_ride(ride_id: int, booking_id: int, session: WriteSessionDep, creds: C
             else "Only the passenger or the driver can remove this booking"
         )
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail)
+    if not themself and not may_take_out(ride, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "In a shared car only an admin can take someone else out")
     passenger, passenger_id = booking.passenger_name, booking.passenger_id
     told: tuple[int | None, int | None] = (None, None)
     if not themself:

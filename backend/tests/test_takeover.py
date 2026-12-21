@@ -1,6 +1,9 @@
-"""A shared car whose driver cancels with passengers in it asks them to drive
-instead (`Ride.needs_driver`, POST /api/rides/{id}/takeover); and the
-driver's coffee hint."""
+"""A shared car waiting for a driver (`Ride.needs_driver`, POST
+/api/rides/{id}/takeover), and the driver's coffee hint. A driver's
+cancellation no longer puts a ride in that state (they give it to a
+passenger or remove it, tests/test_give_car.py), but the rides already in it
+are still taken over, nudged, dropped and given a driver by an admin as
+before: `driver_gave_up` puts a ride there the way a cancellation used to."""
 
 from datetime import date, datetime, time, timedelta
 
@@ -10,6 +13,7 @@ from sqlmodel import Session
 from app.driverless import ask_for_driver
 from app.models import Ride
 from app.reminders import drop_driverless, send_driver_nudges
+from app.tenancy import current_engine
 from tests.conftest import patch_ride_notify
 
 DAY = date.today() + timedelta(days=14)
@@ -56,6 +60,15 @@ def uid(client, headers):
     return client.get("/api/auth/me", headers=headers).json()["id"]
 
 
+def driver_gave_up(ride, now=None):
+    """The state a driver's cancellation used to leave a shared car in."""
+    with Session(current_engine()) as session:
+        row = session.get(Ride, ride["id"])
+        ask_for_driver(row, now or datetime.now())
+        session.add(row)
+        session.commit()
+
+
 def ride_with(client, car, *names, **overrides):
     ride = client.post("/api/rides", json=shared(car["id"], **overrides), headers=ANA).json()
     for name in names:
@@ -63,18 +76,17 @@ def ride_with(client, car, *names, **overrides):
     return ride
 
 
-def test_the_driver_cancelling_asks_the_passengers_and_one_takes_the_wheel(client, car, sent):
+def test_a_ride_waiting_for_a_driver_is_taken_by_a_passenger(client, car, sent):
     ride = ride_with(client, car, "Bob Jović", "Cid Ilić")
     bob, cid = uid(client, BOB), uid(client, CID)
     sent.clear()
-    assert client.delete(f"/api/rides/{ride['id']}", headers=ANA).status_code == 204
+    driver_gave_up(ride)
 
     held = client.get(f"/api/rides/{ride['id']}").json()
     assert held["needs_driver"] is True
     assert held["driver_name"] == "Ana Petrović"
     # Two weeks ahead: the passengers have until the evening before.
     assert held["driver_deadline"] == f"{(DAY - timedelta(days=1)).isoformat()}T18:00:00"
-    assert sent == [("driver_needed", sorted([bob, cid]))]
 
     # Ana gave it up: she can neither edit nor take it back.
     assert client.patch(f"/api/rides/{ride['id']}", json={"notes": "x"}, headers=ANA).status_code == 403
@@ -113,7 +125,7 @@ def test_a_ride_with_nobody_to_ask_an_own_car_or_an_admin_removal_just_goes(clie
 
 def test_the_last_passenger_leaving_frees_the_car(client, car):
     ride = ride_with(client, car, "Bob Jović")
-    client.delete(f"/api/rides/{ride['id']}", headers=ANA)
+    driver_gave_up(ride)
     booking = client.get(f"/api/rides/{ride['id']}").json()["bookings"][0]
     res = client.delete(f"/api/rides/{ride['id']}/bookings/{booking['id']}", headers=BOB)
     assert res.status_code == 200
@@ -123,7 +135,7 @@ def test_the_last_passenger_leaving_frees_the_car(client, car):
 
 def test_a_cancelled_ride_is_not_the_drivers_share_any_more(client, car):
     ride = ride_with(client, car, "Bob Jović")
-    client.delete(f"/api/rides/{ride['id']}", headers=ANA)
+    driver_gave_up(ride)
     other = client.get("/api/cars/corporate").json()[1]
     again = client.post("/api/rides", json=shared(other["id"]), headers=ANA)
     assert again.status_code == 201, again.text
@@ -131,7 +143,7 @@ def test_a_cancelled_ride_is_not_the_drivers_share_any_more(client, car):
 
 def test_nobody_by_the_deadline_and_the_ride_goes(client, car, engine):
     ride = ride_with(client, car, "Bob Jović")
-    client.delete(f"/api/rides/{ride['id']}", headers=ANA)
+    driver_gave_up(ride)
     evening = datetime.combine(DAY - timedelta(days=1), time(18))
     with Session(engine) as session:
         assert drop_driverless(session, evening - timedelta(minutes=1)) == 0
@@ -141,7 +153,7 @@ def test_nobody_by_the_deadline_and_the_ride_goes(client, car, engine):
 
 def test_a_ride_from_before_deadlines_goes_at_departure(client, car, engine):
     ride = ride_with(client, car, "Bob Jović")
-    client.delete(f"/api/rides/{ride['id']}", headers=ANA)
+    driver_gave_up(ride)
     with Session(engine) as session:
         row = session.get(Ride, ride["id"])
         row.driver_deadline = None
@@ -185,7 +197,7 @@ def test_the_passengers_and_the_admins_are_reminded_once(client, car, engine, ad
     ride = ride_with(client, car, "Bob Jović")
     bob = uid(client, BOB)
     ada = client.get("/api/auth/me", headers=admin_auth).json()["id"]
-    client.delete(f"/api/rides/{ride['id']}", headers=ANA)
+    driver_gave_up(ride)
     evening = at(DAY - timedelta(days=1), 18)
     with Session(engine) as session:
         assert send_driver_nudges(session, evening - timedelta(hours=3, minutes=1)) == 0
@@ -197,7 +209,7 @@ def test_the_passengers_and_the_admins_are_reminded_once(client, car, engine, ad
 
 def test_an_admin_sees_the_driverless_rides_and_picks_a_driver(client, car, admin_auth, sent):
     ride = ride_with(client, car, "Bob Jović", "Cid Ilić")
-    client.delete(f"/api/rides/{ride['id']}", headers=ANA)
+    driver_gave_up(ride)
     assert client.get("/api/admin/driverless", headers=BOB).status_code == 403
     listed = client.get("/api/admin/driverless", headers=admin_auth).json()
     assert [r["id"] for r in listed] == [ride["id"]]
@@ -223,7 +235,7 @@ def test_an_admin_sees_the_driverless_rides_and_picks_a_driver(client, car, admi
 
 def test_an_admin_may_pick_a_passenger_whose_seat_then_frees(client, car, admin_auth):
     ride = ride_with(client, car, "Bob Jović", "Cid Ilić")
-    client.delete(f"/api/rides/{ride['id']}", headers=ANA)
+    driver_gave_up(ride)
     bob = uid(client, BOB)
     picked = client.post(f"/api/rides/{ride['id']}/driver", json={"driver_id": bob}, headers=admin_auth).json()
     assert picked["driver_id"] == bob

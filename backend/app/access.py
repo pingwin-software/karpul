@@ -14,7 +14,7 @@ from fastapi import HTTPException, status
 from sqlmodel import Session
 
 from .admin import admin_ids, is_admin
-from .models import Booking, Ride, User
+from .models import Booking, CarType, Ride, User
 from .services import guest_ids, host_ids, is_person
 
 
@@ -63,6 +63,14 @@ def may_manage_seats(ride: Ride, user: User) -> bool:
     if may_run(user, ride):
         return True
     return ride.passengers_manage and booking_of(ride, user) is not None
+
+
+def may_take_out(ride: Ride, user: User) -> bool:
+    """Taking someone else out of the car, on top of `may_manage_seats`. Not
+    in a shared car, unless an admin: there a driver who no longer wants the
+    passengers gives the car to one of them or removes the ride, rather than
+    emptying it and keeping the car (routers/rides.delete_ride)."""
+    return ride.car_type != CarType.corporate or is_admin(user)
 
 
 def invited(session: Session, ride: Ride, user: User) -> bool:

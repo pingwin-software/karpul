@@ -152,17 +152,36 @@ export function DriverAsks({ ride, busy, runsIt, isDriver, isPast, seated, onTak
  * one button per passenger with an account who has not been marked as not
  * turning up; the choice then asks "are you sure?" (useRideActions `onGiveCar`).
  */
-export function GiveCarAsk({ ride, busy, onGive, onClose }: { ride: Ride; busy: boolean; onGive: (bookingId: number) => void; onClose: () => void }) {
+export function GiveCarAsk({
+  ride,
+  busy,
+  onGive,
+  onNobody,
+  onClose,
+}: {
+  ride: Ride
+  busy: boolean
+  onGive: (bookingId: number) => void
+  /** The driver removing a shared car with people in it (`HandOverAsk`):
+   *  the way out when none of them can drive. */
+  onNobody?: () => void
+  onClose: () => void
+}) {
   const t = useT()
   return (
     <div className="approval-row">
-      <span className="approval-ask">{t.detail.giveCarAsk}</span>
+      <span className="approval-ask">{onNobody ? t.detail.handOverAsk : t.detail.giveCarAsk}</span>
       <span className="approval-actions">
         {givable(ride).map((b) => (
           <button key={b.id} type="button" className="btn btn-soft" disabled={busy} onClick={() => onGive(b.id)}>
             <CarIcon size={16} /> {b.passenger_name}
           </button>
         ))}
+        {onNobody && (
+          <button type="button" className="btn btn-outline-danger" disabled={busy} onClick={onNobody}>
+            {t.detail.nobodyDrives}
+          </button>
+        )}
         <button type="button" className="btn" disabled={busy} onClick={onClose}>
           {t.common.cancel}
         </button>

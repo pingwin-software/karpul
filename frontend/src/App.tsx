@@ -72,7 +72,6 @@ import { promptInstall, setInstallDismissed, useInstallDismissed, useInstallMode
 import { InstallCard } from './components/InstallCard'
 import { OfflineCard } from './components/OfflineCard'
 import { PushCard } from './components/PushCard'
-import { useCoarsePointer } from './lib/useCoarsePointer'
 import { SeatNotices } from './components/SeatNotices'
 import { Tour } from './components/Tour'
 import { clearNotices } from './lib/notices'
@@ -540,15 +539,16 @@ function Board({ session }: { session: Session }) {
   const installCard = installMode && !installDismissed && (
     <InstallCard mode={installMode} floating={wide} onInstalled={installDone} />
   )
-  // On a phone with notifications off, a card to switch them on (PushCard).
-  // The install offer goes first; with the Notifications sheet open the card
-  // steps aside and mounts afresh after, so it sees what the sheet switched.
-  const coarse = useCoarsePointer()
+  // With notifications off, a card to switch them on (PushCard), on a computer
+  // too: someone who only ever opens Karpul at their desk otherwise learns of a
+  // lost seat the next time they look. The install offer goes first; with the
+  // Notifications sheet open the card steps aside and mounts afresh after, so
+  // it sees what the sheet switched.
   const pushDone = useCallback(
     (on: boolean) => setToast(on ? { kind: 'ok', text: t.toasts.notifOn } : { kind: 'error', text: t.pushCard.blocked }),
     [setToast, t],
   )
-  const pushCard = coarse && !installCard && !is('notif') && <PushCard floating={wide} onDone={pushDone} />
+  const pushCard = !installCard && !is('notif') && <PushCard floating={wide} onDone={pushDone} />
   // The first-login tour (lib/tour.ts): once, for a new account, in this browser.
   // An overlay in a portal, so where it is rendered does not matter.
   const finishTour = () => {

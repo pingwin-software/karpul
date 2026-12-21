@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Browser, type Page, type TestInfo } from '@playwright/test'
 
 /**
- * The admins' side, and the rescue when a shared car's driver cancels.
+ * The admins' side, and a shared car whose driver is not going handed to a passenger.
  *
  * An admin is an account whose username is in `KARPUL_ADMINS`
  * (playwright.config.ts lists one per project and attempt). Each test puts its
@@ -174,7 +174,7 @@ test('a shared car past the share is asked for, approved by an admin, and a plat
   await expect(task.getByText('On the list')).toBeVisible()
 })
 
-test('a shared car whose driver cancels is taken over by a passenger', async ({ browser }, info) => {
+test('a shared car whose driver is not going is handed to a passenger', async ({ browser }, info) => {
   const options = info.project.use
   const tag = attempt(info)
   const admin = await register(browser, { username: `chief.${tag.toLowerCase()}`, first: 'Chief', last: `Admin ${tag}` }, options)
@@ -204,24 +204,21 @@ test('a shared car whose driver cancels is taken over by a passenger', async ({ 
   await sara.getByRole('dialog', { name: 'Where do you get in?' }).getByRole('button', { name: /Start/ }).click()
   await expect(toast(sara, `You're in with ${teodorName}.`)).toBeAttached()
 
-  // Teodor cancels: the car stays, and its passengers are asked to drive.
+  // Teodor is not going. Removing the ride asks first who drives instead,
+  // and he hands it to Sara and gets out.
   const teodorRow = row(teodor, teodorName, car.name)
   if ((await teodorRow.getAttribute('aria-expanded')) !== 'true') await teodorRow.click()
   await expect(teodor.getByText(saraName).first()).toBeVisible()
   await teodor.getByRole('button', { name: 'Ride options' }).first().click()
   await teodor.getByRole('menuitem', { name: 'Remove ride' }).click()
-  await teodor.getByRole('button', { name: 'Remove', exact: true }).click()
-  await expect(toast(teodor, 'Your passengers are asked whether one of them drives.')).toBeAttached()
+  await expect(teodor.getByText('Not going? Give the car to a passenger').first()).toBeVisible()
+  await teodor.getByRole('button', { name: saraName }).first().click()
+  await teodor.getByRole('button', { name: 'Hand it over and get out' }).click()
+  await expect(toast(teodor, `${saraName} drives now.`)).toBeAttached()
 
-  // Sara sees it live on the ride's row (every board shows every ride, the
-  // other runs' too, so the checks stay on this one), and takes the wheel.
-  await expect(saraRow).toContainText('Needs a driver')
-  await sara.getByRole('button', { name: "I'll drive" }).first().click()
-  await expect(toast(sara, "You're driving now.")).toBeAttached()
-
-  // The ride is Sara's now, on both boards.
+  // The ride is Sara's now, on both boards, live (every board shows every
+  // ride, the other runs' too, so the checks stay on this one).
   const taken = row(sara, saraName, car.name)
   await expect(taken).toBeVisible()
-  await expect(taken).not.toContainText('Needs a driver')
   await expect(row(teodor, saraName, car.name)).toBeVisible()
 })

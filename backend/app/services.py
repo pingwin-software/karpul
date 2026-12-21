@@ -635,6 +635,24 @@ def ensure_car_available(
             )
 
 
+def ensure_not_released(session: Session, car_id: int | None, ride_date: date, driver_id: int | None) -> None:
+    """Refuse a driver the shared car on a day they removed a ride in it that
+    had passengers (`CarRelease`). Not for an admin's own booking: the caller
+    decides that."""
+    from .models import CarRelease
+
+    if car_id is None or driver_id is None:
+        return
+    stmt = select(CarRelease.id).where(
+        CarRelease.corporate_car_id == car_id, CarRelease.ride_date == ride_date, CarRelease.user_id == driver_id
+    )
+    if session.exec(stmt).first() is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "You removed a ride with passengers in this car that day; only an admin can book it for you again",
+        )
+
+
 # --- History and figures ---------------------------------------------------
 
 

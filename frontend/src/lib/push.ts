@@ -55,6 +55,13 @@ function sameKey(sub: PushSubscription, key: Uint8Array): boolean {
   return bytes.length === key.length && bytes.every((b, i) => b === key[i])
 }
 
+/** Every `usePush` on screen (the menu's status, the card, the sheet) looks
+ *  again when one of them switches notifications on or off. */
+const CHANGED = 'karpul:push-changed'
+function announce() {
+  window.dispatchEvent(new Event(CHANGED))
+}
+
 export function usePush() {
   const [state, setState] = useState<PushState>('loading')
   const [publicKey, setPublicKey] = useState<string | null>(null)
@@ -80,6 +87,9 @@ export function usePush() {
     // Data fetching: the state is set after the awaits inside `refresh`.
     // oxlint-disable-next-line react/set-state-in-effect
     void refresh()
+    const again = () => void refresh()
+    window.addEventListener(CHANGED, again)
+    return () => window.removeEventListener(CHANGED, again)
   }, [refresh])
 
   const enable = useCallback(async () => {
@@ -101,6 +111,7 @@ export function usePush() {
       sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource })
       await api.subscribePush(sub.toJSON(), getLocale())
       setState('on')
+      announce()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setState('off')
@@ -120,6 +131,7 @@ export function usePush() {
       setError(e instanceof Error ? e.message : String(e))
     }
     setState('off')
+    announce()
   }, [])
 
   return { state, error, enable, disable }

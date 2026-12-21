@@ -21,12 +21,22 @@ sets `"approved"` and pushes `ride_approved`, so an approval that would double-b
 `ride_removed` to the passengers; both are in the admin's log. **A removed ride points on**: a
 passenger's `ride_removed` push also says how many other cars that day still have a seat
 (`cars_with_seats`, nearest departure first) and opens the nearest one (`notify(..., url=)`), so a
-cancellation the evening before is not a dead end. **A cancelled shared car asks its passengers
-first**: when the *driver* removes their own shared-car ride that has not left, is not pending and has
-someone with an account in it (`hands_over` in `app/ride_removal.py`, mirrored by `handsOver` in
-`lib/me.ts`), the ride is not deleted but set `Ride.needs_driver` (an `ADDED_COLUMNS` column): it keeps
-the car, the passengers are pushed `driver_needed`, and `is_driver` / `drives()` stop treating the old
-driver as the driver (their name stays as the snapshot; the ride no longer counts in their share). A
+cancellation the evening before is not a dead end. **A shared car with people in it is handed over, not dropped**: when the *driver* removes their own
+shared-car ride that has not left, is not pending and has someone with an account in it (`hands_over` in
+`app/ride_removal.py`, mirrored by `handsOver` in `lib/me.ts`), *Remove ride* first asks who takes the
+wheel (`GiveCarAsk` with `onNobody` in `CarDetail`): a tap on a passenger is `POST /api/rides/{id}/give`
+with `leave: true`, which makes them the driver and drops the old driver's seat instead of swapping it
+(the queue moves up, `promote_waitlist`); *Nobody can drive: remove the ride* deletes it for everyone like
+any removal. A non-admin driver who removes such a ride (alone or in *this and following*) leaves a
+`CarRelease` row (car, day, account), and `ensure_not_released` in `services.py` refuses them that car
+on that day again, on create and on an edit into it (409), so a full car is never swapped for an empty
+one; an admin may still book it for them. *This and following* keeps the later shared-car rides that
+would hand over (the toast says so) and removes only the rest. **Only an admin takes someone else out
+of a shared car** (`may_take_out` in `app/access.py`, `canTakeOut` in `CarDetail`): the driver and
+co-managers get 403, everyone may still leave themself. **Rides from before this rule** may still be
+waiting for a driver (`Ride.needs_driver`, an `ADDED_COLUMNS` column): they keep the car, the passengers
+were pushed `driver_needed`, and `is_driver` / `drives()` stop treating the old driver as the driver
+(their name stays as the snapshot; the ride no longer counts in their share). A
 passenger's `POST /api/rides/{id}/takeover` makes them the driver (their seat goes to the queue, the
 others are pushed `driver_found`; the share is not checked again, it is a rescue). The last passenger
 with an account leaving removes it. The ride does not hold the car until it leaves: cancelling sets
@@ -43,7 +53,7 @@ new driver is pushed `ride_assigned`, logged as `driver_picked`) or cancel the r
 deadline, and a *Needs a driver* list under *Approvals* (`GET /api/admin/driverless`, counted in the
 badge). On screen: a *Needs a
 driver* tag and an *I'll drive* row on the card (`.approval-row`), the tag on the Upcoming row, and the
-removal confirmation says so. Tests: `tests/test_takeover.py`. **A driver who is still in the car can
+removal confirmation says so. Tests: `tests/test_takeover.py`, `tests/test_give_car.py`. **A driver who is still in the car can
 simply give it away**: *Give the car to a passenger* in the ride's ⋯ (whoever runs a shared-car ride, from
 its day on, not while it waits for a driver or for approval; `canGive` in `CarDetail.tsx`) asks who takes
 the wheel (`GiveCarAsk` in `RideAsks.tsx`, the passengers with an account who turned up, `givable` in

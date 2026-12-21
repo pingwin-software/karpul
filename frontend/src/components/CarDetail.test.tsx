@@ -19,7 +19,7 @@ const BOSS: Me = { id: 9, name: 'Šef Šefić', admin: true }
 
 const t = () => messages().detail
 
-function card(ride: Ride, me: Me, extra: { isPast?: boolean; onJoin?: (...args: unknown[]) => void; onHere?: (...args: unknown[]) => void; onNoShow?: (...args: unknown[]) => void; onGiveCar?: (...args: unknown[]) => void } = {}) {
+function card(ride: Ride, me: Me, extra: { isPast?: boolean; onJoin?: (...args: unknown[]) => void; onHere?: (...args: unknown[]) => void; onNoShow?: (...args: unknown[]) => void; onGiveCar?: (...args: unknown[]) => void; onCancel?: (...args: unknown[]) => void } = {}) {
   const noop = vi.fn()
   const props = {
     ride,
@@ -34,7 +34,7 @@ function card(ride: Ride, me: Me, extra: { isPast?: boolean; onJoin?: (...args: 
     onDownloadCalendar: noop,
     onCancelFollowing: noop,
     onAddPassenger: vi.fn(async () => undefined),
-    onCancel: noop,
+    onCancel: extra.onCancel ?? noop,
     onEdit: noop,
     onDuplicate: noop,
     onApprove: noop,
@@ -101,6 +101,33 @@ describe('CarDetail: running the ride', () => {
       expect(menu.textContent).toContain(t().duplicate)
       expect(menu.textContent).not.toContain(t().giveCar)
     }
+  })
+
+  it('takes nobody else out of a shared car but for an admin', () => {
+    const shared = withBojan({ car_type: 'corporate', corporate_car_id: 1 })
+    expect(card(shared, ANA).button(t().removeName('Bojan Bojić'))).toBeNull()
+    expect(card(shared, BOSS).button(t().removeName('Bojan Bojić'))).not.toBeNull()
+  })
+
+  it('asks the driver removing a shared car with people in it who drives instead', () => {
+    const onGiveCar = vi.fn()
+    const onCancel = vi.fn()
+    const shared = withBojan({ car_type: 'corporate', corporate_car_id: 1, ride_date: '2999-01-01' })
+    const removeItem = () =>
+      Array.from(document.querySelectorAll('[role="menuitem"]')).find((el) => el.textContent?.includes(t().removeRide)) as HTMLElement
+    const view = card(shared, ANA, { onGiveCar, onCancel })
+    act(() => view.button(t().rideOptions)!.click())
+    act(() => removeItem().click())
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(view.text()).toContain(t().handOverAsk)
+    act(() => view.button('Bojan Bojić')!.click())
+    expect(onGiveCar).toHaveBeenCalledWith(expect.anything(), 11, true)
+
+    // None of them can drive: then, and only then, the ride goes.
+    act(() => view.button(t().rideOptions)!.click())
+    act(() => removeItem().click())
+    act(() => view.button(t().nobodyDrives)!.click())
+    expect(onCancel).toHaveBeenCalledTimes(1)
   })
 
   it('gives a passenger neither, only Leave for their own seat', () => {

@@ -11,7 +11,7 @@ interface Props {
 }
 
 /**
- * On a phone whose notifications are off (supported here, a key on the server,
+ * On a phone or a computer whose notifications are off (supported here, a key on the server,
  * not blocked, just never switched on), a card above the board with the switch
  * behind one button. Put away, it waits a month (`lib/push.ts`); the
  * Notifications sheet in the drawer always has the switch.

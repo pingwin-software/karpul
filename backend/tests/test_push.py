@@ -313,3 +313,64 @@ def test_admin_push_tester(client, configured, monkeypatch, admin_auth):
 
 def test_admin_push_tester_without_a_key(client, admin_auth):
     assert client.post("/api/push/test", json={}, headers=admin_auth).json() == {"enabled": False, "devices": []}
+
+
+# --- Losing the seat ---------------------------------------------------------------
+
+
+def test_losing_the_seat_is_sent_at_high_urgency_the_rest_at_normal(client, configured, monkeypatch):
+    """An Android phone in Doze holds a normal push back for hours: a seat taken
+    away has to go through at once, a colleague getting in can wait."""
+    posted: list[tuple[str, dict]] = []
+
+    class Answer:
+        status_code = 201
+
+    def fake_post(url, content, headers, timeout):
+        posted.append((url, headers))
+        return Answer()
+
+    class Now:
+        def submit(self, fn, *args):
+            fn(*args)
+
+    monkeypatch.setattr(push_module.httpx, "post", fake_post)
+    monkeypatch.setattr(push_module, "_executor", Now())
+    client.post("/api/push/subscriptions", json=subscription("https://push.example/ana"), headers={"X-User-Name": "Ana"})
+    client.post("/api/push/subscriptions", json=subscription("https://push.example/bojan"), headers={"X-User-Name": "Bojan"})
+    ride = client.post("/api/rides", json=own_ride()).json()
+    bid = client.post(f"/api/rides/{ride['id']}/bookings", json={"passenger_name": "Bojan"}).json()["bookings"][0]["id"]
+    assert posted[-1][0] == "https://push.example/ana" and posted[-1][1]["Urgency"] == "normal"
+
+    client.delete(f"/api/rides/{ride['id']}/bookings/{bid}", headers={"X-User-Name": "Ana"})
+    assert posted[-1][0] == "https://push.example/bojan" and posted[-1][1]["Urgency"] == "high"
+
+
+def test_the_urgency_never_reaches_the_phone(monkeypatch, configured):
+    seen: list[bytes] = []
+    monkeypatch.setattr(push_module, "encrypt", lambda body, p256dh, auth: seen.append(body) or b"x")
+    monkeypatch.setattr(push_module.httpx, "post", lambda *a, **k: type("A", (), {"status_code": 201})())
+    target = Target("https://push.example/x", "p", "a", "en")
+    push_module.deliver(target, {"title": "t", "urgency": "high"}, push_module.vapid())
+    assert b"urgency" not in seen[0]
+
+
+def test_the_one_taking_a_seat_away_learns_whether_a_push_reaches_the_passenger(client, configured):
+    ride = client.post("/api/rides", json=own_ride()).json()
+    bid = client.post(f"/api/rides/{ride['id']}/bookings", json={"passenger_name": "Bojan"}).json()["bookings"][0]["id"]
+    url = f"/api/rides/{ride['id']}/bookings/{bid}/reachable"
+    assert client.get(url, headers={"X-User-Name": "Ana"}).json() == {"push": False}
+
+    client.post("/api/push/subscriptions", json=subscription(), headers={"X-User-Name": "Bojan"})
+    assert client.get(url, headers={"X-User-Name": "Ana"}).json() == {"push": True}
+    # Nobody else's business.
+    assert client.get(url, headers={"X-User-Name": "Mila"}).status_code == 403
+    assert client.anon.get(url).status_code == 401
+
+
+def test_nobody_is_reachable_while_push_is_off(client):
+    ride = client.post("/api/rides", json=own_ride()).json()
+    bid = client.post(f"/api/rides/{ride['id']}/bookings", json={"passenger_name": "Bojan"}).json()["bookings"][0]["id"]
+    client.post("/api/push/subscriptions", json=subscription(), headers={"X-User-Name": "Bojan"})
+    url = f"/api/rides/{ride['id']}/bookings/{bid}/reachable"
+    assert client.get(url, headers={"X-User-Name": "Ana"}).json() == {"push": False}

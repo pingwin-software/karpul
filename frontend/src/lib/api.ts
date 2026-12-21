@@ -353,9 +353,10 @@ export const api = {
   takeOver: (id: number) => request<Ride>(`/api/rides/${id}/takeover`, { method: 'POST' }),
   pickDriver: (id: number, driverId: number) =>
     request<Ride>(`/api/rides/${id}/driver`, json('POST', { driver_id: driverId })),
-  /** The driver (or an admin) hands the ride to a passenger in it, who drives; the old driver takes that seat. */
-  giveCar: (id: number, bookingId: number) =>
-    request<Ride>(`/api/rides/${id}/give`, json('POST', { booking_id: bookingId })),
+  /** The driver (or an admin) hands the ride to a passenger in it, who drives; the old driver
+   *  takes that seat, or with `leave` gets out (a driver who is not going). */
+  giveCar: (id: number, bookingId: number, leave = false) =>
+    request<Ride>(`/api/rides/${id}/give`, json('POST', { booking_id: bookingId, leave })),
   confirmRide: (id: number) => request<Ride>(`/api/rides/${id}/confirm`, { method: 'POST' }),
   /** The mail to the office about this shared car went out; `series`: it covered the coming weeks too. */
   officeMailed: (id: number, series = false) =>
@@ -384,6 +385,9 @@ export const api = {
   people: () => request<Person[]>('/api/people'),
 
   leave: (rideId: number, bookingId: number) => request<Ride>(`/api/rides/${rideId}/bookings/${bookingId}`, { method: 'DELETE' }),
+  /** Before taking someone out: does a push reach them at all (a browser with notifications on)? */
+  reachable: (rideId: number, bookingId: number) =>
+    request<{ push: boolean }>(`/api/rides/${rideId}/bookings/${bookingId}/reachable`),
 
   /** Move a passenger to another of the ride's pickup points ("" = the origin),
    * or to a new one put on the route at `newStop`. */
