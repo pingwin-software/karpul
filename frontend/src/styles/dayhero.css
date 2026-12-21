@@ -16,7 +16,8 @@
   margin-bottom: 0.7rem;
 }
 
-/* The card */
+/* The card: a raised button, so it reads as something to press. It lifts
+   under a mouse, sinks when pressed and stays lit while the month is open. */
 .dh-card {
   position: relative;
   isolation: isolate;
@@ -24,39 +25,58 @@
   align-items: center;
   gap: 1rem;
   width: 100%;
-  padding: 0.9rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--green) 28%, transparent);
+  padding: 0.85rem 0.85rem 0.85rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--green) 30%, var(--border));
   border-radius: var(--radius);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--green) 10%, transparent), transparent 55%),
-    var(--field);
+    linear-gradient(135deg, color-mix(in srgb, var(--green) 9%, transparent), transparent 55%),
+    var(--surface);
   color: var(--text);
   text-align: left;
+  cursor: pointer;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 6px 18px -8px color-mix(in srgb, var(--green) 45%, rgba(0, 0, 0, 0.25));
   transition:
-    transform 0.3s var(--dh-ease),
-    border-color 0.3s var(--dh-ease),
-    box-shadow 0.3s var(--dh-ease);
+    transform 0.25s var(--dh-ease),
+    border-color 0.25s var(--dh-ease),
+    box-shadow 0.25s var(--dh-ease);
   animation: dh-in 0.5s var(--dh-ease) both;
+  -webkit-tap-highlight-color: transparent;
 }
 @media (hover: hover) {
   .dh-card:hover {
-    border-color: color-mix(in srgb, var(--green) 55%, transparent);
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--green) 60%, var(--border));
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.06),
+      0 12px 26px -10px color-mix(in srgb, var(--green) 55%, rgba(0, 0, 0, 0.3));
   }
 }
 .dh-card:active {
-  transform: scale(0.985);
+  transform: translateY(1px) scale(0.985);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition-duration: 0.08s;
 }
 .dh-card:focus-visible,
 .dh-card[aria-expanded='true'] {
   outline: none;
   border-color: var(--green);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 20%, transparent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--green) 20%, transparent),
+    0 6px 18px -8px color-mix(in srgb, var(--green) 45%, rgba(0, 0, 0, 0.25));
 }
 .dh-card-busy {
-  border-color: color-mix(in srgb, var(--red) 50%, transparent);
+  border-color: color-mix(in srgb, var(--red) 50%, var(--border));
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--red) 9%, transparent), transparent 55%),
-    var(--field);
+    var(--surface);
+}
+:root[data-resolved='dark'] .dh-card {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--green) 12%, transparent), transparent 55%),
+    var(--sheet-cell);
+  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.7);
 }
 
 /* A thin band of light passed over the card when a day is picked. */
@@ -151,10 +171,8 @@
 }
 .dh-full {
   font-size: 0.88rem;
+  line-height: 1.3;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .dh-why {
   font-size: 0.82rem;
@@ -169,21 +187,33 @@
 }
 .dh-open {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--green-soft);
-  color: var(--green);
-  transition:
-    background 0.25s var(--dh-ease),
-    color 0.25s var(--dh-ease);
-}
-.dh-card:hover .dh-open,
-.dh-card[aria-expanded='true'] .dh-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 36px;
+  padding: 0 0.65rem 0 0.9rem;
+  border-radius: var(--radius-pill);
   background: var(--green);
   color: #fff;
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: background 0.25s var(--dh-ease);
+}
+.dh-open-chev {
+  display: inline-grid;
+  transition: transform 0.3s var(--dh-ease);
+}
+.dh-card[aria-expanded='true'] .dh-open-chev {
+  transform: rotate(180deg);
+}
+.dh-card-busy .dh-open {
+  background: var(--red);
+}
+/* On a narrow phone the capsule keeps its chevron, not the word. */
+@media (max-width: 360px) {
+  .dh-open-text {
+    display: none;
+  }
 }
 
 /* The two clocks under the day, side by side. */
@@ -194,122 +224,6 @@
 }
 .when-times-one {
   grid-template-columns: 1fr;
-}
-
-/* The strip of coming days, with one green pill that glides to the picked day. */
-.dh-strip {
-  position: relative;
-  display: flex;
-  gap: 0.4rem;
-  overflow-x: auto;
-  padding: 0.1rem 0.15rem 0.2rem;
-  margin: 0 -0.15rem;
-  scrollbar-width: none;
-  scroll-snap-type: x proximity;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 20px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 20px), transparent);
-}
-.dh-strip::-webkit-scrollbar {
-  display: none;
-}
-.dh-thumb {
-  position: absolute;
-  z-index: 0;
-  top: 0;
-  left: 0;
-  border-radius: 14px;
-  background: var(--green);
-  opacity: 0;
-  pointer-events: none;
-}
-.dh-thumb-ready {
-  opacity: 1;
-  transition:
-    transform 0.45s var(--dh-ease),
-    background 0.3s var(--dh-ease);
-}
-.dh-thumb-busy {
-  background: var(--red);
-}
-.dh-chip {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.05rem;
-  width: 54px;
-  padding: 0.45rem 0 0.4rem;
-  border: none;
-  border-radius: 14px;
-  background: var(--field);
-  color: var(--text);
-  scroll-snap-align: center;
-  transition:
-    background 0.3s var(--dh-ease),
-    color 0.3s var(--dh-ease);
-  animation: dh-in 0.4s var(--dh-ease) both;
-  animation-delay: calc(var(--i) * 18ms + 0.05s);
-}
-@media (hover: hover) {
-  .dh-chip:hover:not(:disabled):not(.dh-chip-on) {
-    background: var(--fill-strong);
-  }
-}
-.dh-chip-wd {
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-  max-width: 50px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 0.3s var(--dh-ease);
-}
-.dh-chip-num {
-  font-size: 1.2rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.dh-chip-mo {
-  font-size: 0.62rem;
-  color: var(--muted);
-  opacity: 0;
-  transition: color 0.3s var(--dh-ease);
-}
-.dh-chip-first .dh-chip-mo,
-.dh-chip:nth-child(2) .dh-chip-mo {
-  opacity: 1;
-}
-.dh-chip-weekend:not(.dh-chip-on) .dh-chip-num {
-  color: var(--muted);
-}
-/* The picked chip lets the pill behind it show through. */
-.dh-chip-on {
-  background: transparent;
-  color: #fff;
-}
-.dh-chip-on .dh-chip-wd,
-.dh-chip-on .dh-chip-mo {
-  color: rgba(255, 255, 255, 0.8);
-}
-.dh-chip-busy,
-.dh-chip-busy:disabled {
-  background: var(--red-soft);
-  color: var(--red);
-  cursor: not-allowed;
-}
-.dh-chip-busy .dh-chip-num {
-  text-decoration: line-through;
-}
-.dh-chip-on.dh-chip-busy {
-  background: transparent;
-  color: #fff;
 }
 
 /* The month calendar the card opens: it opens out of the card, its days
@@ -403,10 +317,7 @@
 }
 :root[data-resolved='dark'] .dh-page-month,
 :root[data-resolved='dark'] .dh-card:hover .dh-open,
-:root[data-resolved='dark'] .dh-card[aria-expanded='true'] .dh-open,
-:root[data-resolved='dark'] .dh-chip-on,
-:root[data-resolved='dark'] .dh-chip-on .dh-chip-wd,
-:root[data-resolved='dark'] .dh-chip-on .dh-chip-mo {
+:root[data-resolved='dark'] .dh-card[aria-expanded='true'] .dh-open {
   color: #10141a;
 }
 
@@ -417,9 +328,6 @@
   .cal-flashy .cal-day,
   .cal-flashy .cal-month {
     animation: none !important;
-  }
-  .dh-thumb-ready {
-    transition: none;
   }
   .dh-fx {
     display: none;

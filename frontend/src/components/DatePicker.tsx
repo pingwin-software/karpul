@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import { useId, useState, type CSSProperties } from 'react'
 import { addDays, fmtShortDate, parseISODate, startOfWeek, toISODate, todayISO } from '../lib/dates'
 import { useT } from '../lib/i18n'
 import { intlTag } from '../lib/locale'
@@ -168,25 +168,17 @@ function Calendar({ value, onPick, busy, onMonth, flashy }: CalendarProps) {
   )
 }
 
-/** How many of the coming days the strip under the page offers. */
-const STRIP_DAYS = 21
-
 /**
- * The ride form's day: a big tear-off calendar page with the coming three weeks
- * under it, one tap each, and the full month a tap on the page away. Picking a
- * day rolls the new date into the page, glides the strip's green pill to it and
- * sends a thin light across the card.
+ * The ride form's day: one big button, a tear-off calendar page with the day
+ * spelled out beside it, that opens the month. Picking a day rolls the new date
+ * into the page and sends a thin light across the card.
  */
 export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, 'variant' | 'linkText' | 'disabled'>) {
   const t = useT()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [burst, setBurst] = useState(0)
   const id = useId()
-  const strip = useRef<HTMLDivElement>(null)
-  const thumb = useRef<HTMLSpanElement>(null)
-  const today = todayISO()
-  const start = parseISODate(today)
-  const days = Array.from({ length: STRIP_DAYS }, (_, i) => toISODate(addDays(start, i)))
+  const start = parseISODate(todayISO())
 
   const pick = (iso: string) => {
     if (iso === value) return
@@ -194,30 +186,12 @@ export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, '
     setBurst((b) => b + 1)
   }
 
-  // Keep the picked day in the middle of the strip (by scrolling the strip
-  // itself: scrollIntoView would scroll the sheet too).
-  useEffect(() => {
-    const box = strip.current
-    const chip = box?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (!box || !chip) return
-    const left = chip.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2
-    box.scrollTo({ left: Math.max(0, left), behavior: burst ? 'smooth' : 'auto' })
-    // One green pill glides from the old day to the new one.
-    const pill = thumb.current
-    if (pill) {
-      pill.style.width = `${chip.offsetWidth}px`
-      pill.style.height = `${chip.offsetHeight}px`
-      pill.style.transform = `translate(${chip.offsetLeft}px, ${chip.offsetTop}px)`
-      pill.classList.toggle('dh-thumb-busy', chip.classList.contains('dh-chip-busy'))
-      if (!pill.classList.contains('dh-thumb-ready')) requestAnimationFrame(() => pill.classList.add('dh-thumb-ready'))
-    }
-  }, [value, burst])
-
   const d = parseISODate(value)
   const diff = Math.round((d.getTime() - start.getTime()) / 86_400_000)
   const weekday = d.toLocaleDateString(intlTag(), { weekday: 'long' })
   const rel = diff === 0 ? t.common.today : diff === 1 ? t.common.tomorrow : diff > 1 ? t.dates.inDays(diff) : null
-  const full = d.toLocaleDateString(intlTag(), { day: 'numeric', month: 'long', year: 'numeric' })
+  const thisYear = d.getFullYear() === start.getFullYear()
+  const full = d.toLocaleDateString(intlTag(), { day: 'numeric', month: 'short', year: thisYear ? undefined : 'numeric' })
   const why = busy?.(value) ?? null
 
   return (
@@ -256,39 +230,12 @@ export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, '
           {why && <span className="dh-why">{why}</span>}
         </span>
         <span className="dh-open" aria-hidden="true">
-          <CalendarIcon size={20} />
+          <span className="dh-open-text">{t.dates.change}</span>
+          <span className="dh-open-chev">
+            <ChevronDownIcon size={14} />
+          </span>
         </span>
       </button>
-
-      <div className="dh-strip" ref={strip} role="group" aria-label={t.dates.pickDay}>
-        <span className="dh-thumb" ref={thumb} aria-hidden="true" />
-        {days.map((iso, i) => {
-          const day = parseISODate(iso)
-          const no = busy?.(iso) ?? null
-          const on = iso === value
-          const weekend = day.getDay() === 0 || day.getDay() === 6
-          const cls = ['dh-chip', on && 'dh-chip-on', no && 'dh-chip-busy', weekend && 'dh-chip-weekend', day.getDate() === 1 && 'dh-chip-first']
-            .filter(Boolean)
-            .join(' ')
-          return (
-            <button
-              key={iso}
-              type="button"
-              className={cls}
-              style={{ '--i': i } as CSSProperties}
-              aria-pressed={on}
-              aria-label={no ? `${fmtShortDate(iso)}: ${no}` : fmtShortDate(iso)}
-              title={no ?? undefined}
-              disabled={!!no && !on}
-              onClick={() => pick(iso)}
-            >
-              <span className="dh-chip-wd">{i === 0 ? t.common.today : day.toLocaleDateString(intlTag(), { weekday: 'short' })}</span>
-              <span className="dh-chip-num">{day.getDate()}</span>
-              <span className="dh-chip-mo">{day.toLocaleDateString(intlTag(), { month: 'short' })}</span>
-            </button>
-          )
-        })}
-      </div>
 
       {anchor && (
         <Popover id={id} role="dialog" aria-label={label} anchor={anchor} align="stretch" className="cal-pop cal-pop-flashy" onClose={() => setAnchor(null)}>
