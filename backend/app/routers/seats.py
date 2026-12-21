@@ -17,11 +17,22 @@ from ..models import Booking, PushSubscription, Ride, RideRequest, User, utcnow
 from ..push import notify, vapid
 from ..ride_edits import proposal_of, settle, tell_applied
 from ..ride_removal import remove_rides
-from ..schemas import BookingCreate, BookingRead, BookingUpdate, NewStop, NoShowIn, Point, RideRead, StopCreate
+from ..schemas import (
+    BookingCreate,
+    BookingRead,
+    BookingUpdate,
+    ClientContact,
+    ClientSeatCreate,
+    NewStop,
+    NoShowIn,
+    Point,
+    RideRead,
+    StopCreate,
+)
 from ..services import (
     account_for_name,
     add_stop,
-    is_person,
+    is_passenger,
     leave_waitlists_that_day,
     norm_name,
     pickup_or_422,
@@ -108,8 +119,8 @@ def join_ride(ride_id: int, payload: BookingCreate, session: WriteSessionDep, cr
     if is_driver(passenger, ride) or norm_name(name) == norm_name(ride.driver_name):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{name} is the driver of this ride")
     if any(
-        is_person(passenger, b.passenger_id, b.passenger_name)
-        or norm_name(b.passenger_name) == norm_name(name)
+        is_passenger(passenger, b)
+        or (not b.client and norm_name(b.passenger_name) == norm_name(name))
         for b in ride.bookings
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{name} already joined this ride")
@@ -142,6 +153,50 @@ def join_ride(ride_id: int, payload: BookingCreate, session: WriteSessionDep, cr
     return to_ride_read_dict(ride)
 
 
+@router.post("/{ride_id}/clients", response_model=RideRead, status_code=status.HTTP_201_CREATED)
+def add_client(ride_id: int, payload: ClientSeatCreate, session: WriteSessionDep, creds: CredsDep):
+    """The driver (or an admin) gives a seat to a client: someone from outside
+    the firm, with no account. The seat counts like any other, the name is
+    only a label, and nobody is told anything: the client is not in Karpul."""
+    user = require_user(session, creds)
+    ride = get_ride_or_404(session, ride_id, user)
+    if not may_run(user, ride):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can give a seat to a client")
+    if ride.ride_date < date.today():
+        raise HTTPException(status.HTTP_409_CONFLICT, "That day is already over")
+    if len(ride.bookings) >= ride.seats:
+        raise HTTPException(status.HTTP_409_CONFLICT, "No free seats left")
+    pickup = pickup_or_422(ride, payload.pickup)
+    ride.bookings.append(
+        Booking(  # type: ignore[arg-type]
+            ride_id=ride.id,
+            passenger_name=payload.name,
+            pickup=pickup,
+            added_by_id=user.id,
+            client=True,
+            client_company=payload.company,
+            client_phone=payload.phone or "",
+        )
+    )
+    if on_behalf(user, ride):
+        audit.record(session, user, "seat_added", ride.driver_name, ride=ride, changes=[("passenger", None, payload.name)])
+    session.commit()
+    session.refresh(ride)
+    ride_saved(ride, created=False)
+    return to_ride_read_dict(ride)
+
+
+@router.get("/{ride_id}/clients", response_model=list[ClientContact])
+def client_contacts(ride_id: int, session: SessionDep, creds: CredsDep):
+    """The clients' phone numbers, for whoever runs the ride: the board
+    carries the names to everyone, the numbers to nobody."""
+    user = require_user(session, creds)
+    ride = get_ride_or_404(session, ride_id, user)
+    if not may_run(user, ride):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can see a client's phone number")
+    return [{"booking_id": b.id, "phone": b.client_phone} for b in ride.bookings if b.client and b.client_phone]
+
+
 @router.get("/{ride_id}/bookings", response_model=list[BookingRead])
 def list_bookings(ride_id: int, session: SessionDep, creds: CredsDep):
     user = require_user(session, creds)
@@ -159,7 +214,7 @@ def move_booking(
     booking = next((b for b in ride.bookings if b.id == booking_id), None)
     if booking is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
-    if not is_person(user, booking.passenger_id, booking.passenger_name) and not may_manage_seats(ride, user):
+    if not is_passenger(user, booking) and not may_manage_seats(ride, user):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the passenger or the driver can change this booking")
     added = _new_stop(session, ride, user, payload.pickup, payload.new_stop)
     pickup = added if added is not None else pickup_or_422(ride, payload.pickup)
@@ -192,7 +247,7 @@ def at_pickup(ride_id: int, booking_id: int, session: WriteSessionDep, creds: Cr
     user = require_user(session, creds)
     ride = get_ride_or_404(session, ride_id, user)
     booking = _booking_or_404(ride, booking_id)
-    if not is_person(user, booking.passenger_id, booking.passenger_name):
+    if not is_passenger(user, booking):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the passenger can say they are at the pickup point")
     if ride.ride_date != date.today():
         raise HTTPException(status.HTTP_409_CONFLICT, "You can only be at the pickup point on the day of the ride")
@@ -215,7 +270,7 @@ def not_at_pickup(ride_id: int, booking_id: int, session: WriteSessionDep, creds
     user = require_user(session, creds)
     ride = get_ride_or_404(session, ride_id, user)
     booking = _booking_or_404(ride, booking_id)
-    if not is_person(user, booking.passenger_id, booking.passenger_name):
+    if not is_passenger(user, booking):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the passenger can say they are at the pickup point")
     if booking.here_at is not None:
         booking.here_at = None
@@ -346,7 +401,9 @@ def leave_ride(ride_id: int, booking_id: int, session: WriteSessionDep, creds: C
     booking = next((b for b in ride.bookings if b.id == booking_id), None)
     if booking is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
-    themself = is_person(user, booking.passenger_id, booking.passenger_name)
+    if booking.client:
+        return _drop_client(session, ride, booking, user)
+    themself = is_passenger(user, booking)
     if not themself and not may_manage_seats(ride, user):
         detail = (
             "Only the passenger, the driver or another passenger in this car can remove this booking"
@@ -401,6 +458,27 @@ def leave_ride(ride_id: int, booking_id: int, session: WriteSessionDep, creds: C
     if promoted:
         notify(session, [b.passenger_id for b in promoted], "seat_freed", ride, driver=ride.driver_name)
     # The queue's new places reach the route without the driver doing anything.
+    for b in new_stops:
+        notify(session, [ride.driver_id], "stop_added", ride, name=b.passenger_name, place=b.pickup)
+    return to_ride_read_dict(ride)
+
+
+def _drop_client(session: Session, ride: Ride, booking: Booking, user: User) -> dict:
+    """A client's seat given back: by whoever runs the ride, nobody to tell
+    but the queue."""
+    if not may_run(user, ride):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the driver or an admin can take back a client's seat")
+    if on_behalf(user, ride):
+        audit.record(session, user, "seat_removed", ride.driver_name, ride=ride, changes=[("passenger", booking.passenger_name, None)])
+    ride.bookings.remove(booking)
+    session.delete(booking)
+    new_stops: list[Booking] = []
+    promoted = promote_waitlist(session, ride, new_stops)
+    session.commit()
+    session.refresh(ride)
+    ride_saved(ride, created=False)
+    if promoted:
+        notify(session, [b.passenger_id for b in promoted], "seat_freed", ride, driver=ride.driver_name)
     for b in new_stops:
         notify(session, [ride.driver_id], "stop_added", ride, name=b.passenger_name, place=b.pickup)
     return to_ride_read_dict(ride)

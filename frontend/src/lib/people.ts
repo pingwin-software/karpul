@@ -23,7 +23,7 @@ export function addable(people: Person[], ride: Ride, query: string): Person[] {
   const taken = (p: Person) =>
     p.id === ride.driver_id ||
     sameName(p.display_name, ride.driver_name) ||
-    ride.bookings.some((b) => b.passenger_id === p.id || (b.passenger_id === null && sameName(b.passenger_name, p.display_name)))
+    ride.bookings.some((b) => b.passenger_id === p.id || (b.passenger_id === null && !b.client && sameName(b.passenger_name, p.display_name)))
   return people.filter((p) => !taken(p) && (!q || fold(p.display_name).includes(q)))
 }
 

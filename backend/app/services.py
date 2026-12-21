@@ -103,6 +103,11 @@ def is_person(user: User, person_id: int | None, name: str) -> bool:
     return norm_name(name) == user.name_key
 
 
+def is_passenger(user: User, booking: Booking) -> bool:
+    """Is this seat `user`'s? A client's seat is nobody's, whatever its name."""
+    return not booking.client and is_person(user, booking.passenger_id, booking.passenger_name)
+
+
 def account_for_name(session: Session, name: str) -> User | None:
     return session.exec(select(User).where(User.name_key == norm_name(name))).first()
 
@@ -382,7 +387,7 @@ def claim_rows(session: Session, user: User) -> list[Ride]:
             ride.driver_id = user.id
             session.add(ride)
             touched[ride.id] = ride  # type: ignore[index]
-    for booking in session.exec(select(Booking).where(Booking.passenger_id.is_(None))).all():  # type: ignore[union-attr]
+    for booking in session.exec(select(Booking).where(Booking.passenger_id.is_(None), Booking.client == False)).all():  # type: ignore[union-attr]  # noqa: E712
         if norm_name(booking.passenger_name) == user.name_key:
             booking.passenger_id = user.id
             session.add(booking)
@@ -401,7 +406,7 @@ def claim_driver_rides(session: Session, user: User, name: str) -> list[Ride]:
     key = norm_name(name)
     claimed = []
     for ride in session.exec(select(Ride).where(Ride.driver_id.is_(None))).all():  # type: ignore[union-attr]
-        if norm_name(ride.driver_name) != key or any(is_person(user, b.passenger_id, b.passenger_name) for b in ride.bookings):
+        if norm_name(ride.driver_name) != key or any(is_passenger(user, b) for b in ride.bookings):
             continue
         ride.driver_id = user.id
         ride.driver_name = user.display_name
@@ -701,9 +706,9 @@ FUEL_L_PER_KM = 0.07
 
 
 def turned_up(ride: Ride) -> list[Booking]:
-    """The passengers who rode: everyone in the car but those the driver
-    marked as not having turned up."""
-    return [b for b in ride.bookings if not b.no_show]
+    """The colleagues who rode: everyone in the car but those the driver
+    marked as not having turned up, and the clients, who are nobody's figures."""
+    return [b for b in ride.bookings if not b.no_show and not b.client]
 
 
 def impact(rides: list[Ride], user_id: int | None = None, fuel_price: float | None = None) -> dict:

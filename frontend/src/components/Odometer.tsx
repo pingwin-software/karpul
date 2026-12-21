@@ -51,7 +51,7 @@ export function Odometer({ ride, busy, coming, onOdometer }: Props) {
   // Who may take the wheel: the ride's driver ("") or anyone with a seat, never whoever has it now.
   const people = [
     { value: '', label: ride.driver_name, id: ride.driver_id, name: ride.driver_name },
-    ...ride.bookings.map((b) => ({ value: String(b.id), label: b.passenger_name, id: b.passenger_id, name: b.passenger_name })),
+    ...ride.bookings.filter((b) => !b.client).map((b) => ({ value: String(b.id), label: b.passenger_name, id: b.passenger_id, name: b.passenger_name })),
   ]
   const others = people.filter((p) => !current || !(current.driver_id !== null ? p.id === current.driver_id : p.name === current.driver_name))
   const [who, setWho] = useState('')

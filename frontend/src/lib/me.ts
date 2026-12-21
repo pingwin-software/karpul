@@ -66,7 +66,8 @@ export function mayClaim(ride: Ride, me: Me): boolean {
 }
 
 export function isMyBooking(booking: Booking, me: Me): boolean {
-  return isMe(me, booking.passenger_id, booking.passenger_name)
+  // A client's seat is nobody's, whatever its name (backend: is_passenger).
+  return !booking.client && isMe(me, booking.passenger_id, booking.passenger_name)
 }
 
 export function myBooking(ride: Ride, me: Me): Booking | undefined {

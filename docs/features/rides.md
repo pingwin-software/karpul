@@ -183,3 +183,17 @@ passengers who rode, used by `impact`, *people carried* and the history's passen
 up for is not among your own rides in `person_stats`. The mark is in every `RideRead` (`BookingRead.no_show`), but the
 card shows it only to whoever runs the ride and to that passenger (`CarDetail`): it is between them, not the office's.
 Tests: `tests/test_pickup_signals.py`, `pickup.test.ts`, `CarDetail.test.tsx`, `e2e/onday.spec.ts`.
+
+**A seat for a client** (`POST /api/rides/{id}/clients`, `components/ClientSeatForm.tsx`). The driver (or an
+admin, `may_run`) gives a seat to someone from outside the firm: a name, and optionally a company, a phone and
+where they get in. It is a `Booking` with `client` set (`client_company`, `client_phone`, all three
+`ADDED_COLUMNS`), no `passenger_id` and none to come: `is_passenger` in `services.py` (`isMyBooking` in
+`lib/me.ts`) never takes a client's seat for the colleague by that name, and `link_people` / `claim_rows` skip
+it, so registering under the name claims nothing. The seat counts like any other (free seats, the seats an
+edit may not drop below, the queue moving up when it is freed) but nobody is told anything, it is in nobody's
+figures (`turned_up`, the month summary) and a client cannot take the wheel or the car. On the card it is a
+*Client* tag with the company under the name and initials only (`Avatar initialsOnly`); the phone is never in
+`RideRead`, which everyone reads: `GET /api/rides/{id}/clients` hands it to whoever runs the ride for the call
+button. Only they give the seat back (`DELETE .../bookings/{id}`, also in a shared car). *All rides* and its
+CSV name a client as `Name (Client, Company)` (`passengerLabel` in `lib/rideLog.ts`). Tests:
+`tests/test_clients.py`, the client cases in `CarDetail.test.tsx`.

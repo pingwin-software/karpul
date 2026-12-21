@@ -301,6 +301,13 @@ class Booking(SQLModel, table=True):
     # turn up (PUT .../bookings/{id}/no-show). The seat stays in the record,
     # but it is no shared trip in anyone's figures (services.turned_up).
     no_show: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
+    # A seat the driver gave to a client: someone from outside the firm, with
+    # no account and none to come. `passenger_name` is only a label, never
+    # matched to an account (`is_passenger`, `link_people`, `claim_rows`); the
+    # company shows on the card, the phone only to whoever runs the ride.
+    client: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
+    client_company: str = Field(default="", sa_column_kwargs={"server_default": ""})
+    client_phone: str = Field(default="", sa_column_kwargs={"server_default": ""})
     created_at: datetime = Field(default_factory=utcnow)
 
     ride: Ride = Relationship(back_populates="bookings")

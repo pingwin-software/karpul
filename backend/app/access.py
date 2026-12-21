@@ -15,7 +15,7 @@ from sqlmodel import Session
 
 from .admin import admin_ids, is_admin
 from .models import Booking, CarType, Ride, User
-from .services import guest_ids, host_ids, is_person
+from .services import guest_ids, host_ids, is_passenger, is_person
 
 
 def get_ride_or_404(session: Session, ride_id: int, user: User | None = None) -> Ride:
@@ -50,7 +50,7 @@ def driver_unless_actor(user: User, ride: Ride) -> list[int | None]:
 
 
 def booking_of(ride: Ride, user: User) -> Booking | None:
-    return next((b for b in ride.bookings if is_person(user, b.passenger_id, b.passenger_name)), None)
+    return next((b for b in ride.bookings if is_passenger(user, b)), None)
 
 
 def may_manage_seats(ride: Ride, user: User) -> bool:

@@ -71,7 +71,18 @@ export interface Booking {
   here_at?: string | null
   /** The driver's word, after the ride left, that they did not turn up. */
   no_show?: boolean
+  /** A seat the driver gave to a client: someone from outside the firm, no account; the name is only a label. */
+  client?: boolean
+  client_company?: string
   created_at: string
+}
+
+/** What the driver types to give a seat to a client (backend: ClientSeatCreate). */
+export interface ClientSeat {
+  name: string
+  company: string
+  phone: string | null
+  pickup: string
 }
 
 /** A passkey in its owner's list (backend: app/passkeys.py). */

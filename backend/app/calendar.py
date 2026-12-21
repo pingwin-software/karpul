@@ -15,7 +15,7 @@ from sqlmodel import Session
 
 from . import geo
 from .models import Ride, User
-from .services import all_stops, is_person, rides_of
+from .services import all_stops, is_passenger, rides_of
 
 PRODID = "-//Karpul//Karpul rides//EN"
 
@@ -47,7 +47,7 @@ def _where(ride: Ride, user: User | None) -> tuple[str, dict[str, float] | None]
     in the car, else the start; and its pin, when it has one (app/geo.py)."""
     place = ride.origin
     if user is not None:
-        booking = next((b for b in ride.bookings if is_person(user, b.passenger_id, b.passenger_name)), None)
+        booking = next((b for b in ride.bookings if is_passenger(user, b)), None)
         if booking is not None and booking.pickup:
             place = booking.pickup
     # The pin only for someone who has the maps (geo.maps_for).

@@ -94,6 +94,8 @@ def take_wheel(ride_id: int, payload: LegStart, session: WriteSessionDep, creds:
         booking = next((b for b in ride.bookings if b.id == payload.booking_id), None)
         if booking is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+        if booking.client:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A client cannot take the wheel")
         driver_id, driver_name = booking.passenger_id, booking.passenger_name
     if current is not None:
         if (current.driver_id is not None and current.driver_id == driver_id) or (
