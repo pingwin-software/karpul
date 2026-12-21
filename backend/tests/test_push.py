@@ -120,6 +120,23 @@ def test_subscribe_needs_an_account_and_updates_in_place(client, configured):
     assert client.request("DELETE", "/api/push/subscriptions", json={"endpoint": "https://push.example/abc"}).status_code == 204
 
 
+
+def test_the_language_just_chosen_is_every_browsers(client, configured, engine):
+    """A phone subscribed while the app was in English, then the app switched
+    to Serbian on the laptop: both are written to in Serbian from then on, and
+    nobody else's browser changes."""
+    from sqlmodel import Session, select
+
+    from app.models import PushSubscription
+
+    client.post("/api/push/subscriptions", json=subscription("https://push.example/phone", locale="en"), headers={"X-User-Name": "Ana"})
+    client.post("/api/push/subscriptions", json=subscription("https://push.example/bojan", locale="en"), headers={"X-User-Name": "Bojan"})
+    client.post("/api/push/subscriptions", json=subscription("https://push.example/laptop", locale="sr"), headers={"X-User-Name": "Ana"})
+    with Session(engine) as s:
+        locales = {sub.endpoint.rsplit("/", 1)[1]: sub.locale for sub in s.exec(select(PushSubscription))}
+    assert locales == {"phone": "sr", "laptop": "sr", "bojan": "en"}
+
+
 # --- Who is told -----------------------------------------------------------------
 
 
@@ -289,7 +306,7 @@ def test_admin_push_tester(client, configured, monkeypatch, admin_auth):
 
     monkeypatch.setattr(push_module, "deliver", fake_deliver)
     client.post("/api/push/subscriptions", json=subscription("https://push.example/phone", locale="sr"), headers=admin_auth)
-    client.post("/api/push/subscriptions", json=subscription("https://other.example/old"), headers=admin_auth)
+    client.post("/api/push/subscriptions", json=subscription("https://other.example/old", locale="sr"), headers=admin_auth)
     client.post("/api/push/subscriptions", json=subscription("https://push.example/bojan"), headers={"X-User-Name": "Bojan"})
 
     # Not for everyone, and nothing sent.
@@ -302,7 +319,7 @@ def test_admin_push_tester(client, configured, monkeypatch, admin_auth):
     assert out["enabled"] is True
     assert [(d["host"], d["status"], d["this_device"], d["removed"], d["locale"]) for d in out["devices"]] == [
         ("push.example", 201, True, False, "sr"),
-        ("other.example", 410, False, True, "en"),
+        ("other.example", 410, False, True, "sr"),
     ]
     assert [e for e, _ in calls] == ["https://push.example/phone", "https://other.example/old"]
     assert calls[0][1]["title"] == "Karpul probno obaveštenje"

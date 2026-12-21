@@ -1,6 +1,6 @@
 import { useT } from '../lib/i18n'
 import { setTheme, THEMES, useTheme, type Theme } from '../lib/theme'
-import { MoonIcon, SunIcon } from './icons'
+import { ContrastIcon, MoonIcon, SunIcon } from './icons'
 import { SegThumb } from './Segmented'
 
 /**
@@ -13,7 +13,7 @@ export function ThemeSwitch() {
   const icon: Record<Theme, React.ReactNode> = {
     light: <SunIcon size={15} />,
     dark: <MoonIcon size={15} />,
-    system: null,
+    system: <ContrastIcon size={15} />,
   }
   return (
     <div className="lang">
@@ -29,7 +29,8 @@ export function ThemeSwitch() {
             className={th === theme ? 'seg seg-on' : 'seg'}
             onClick={() => setTheme(th)}
           >
-            {icon[th]} {t.theme[th]}
+            {icon[th]}
+            <span className="seg-text">{t.theme[th]}</span>
           </button>
         ))}
       </div>

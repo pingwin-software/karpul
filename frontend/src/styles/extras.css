@@ -992,6 +992,25 @@
   align-items: center;
   justify-content: center;
   gap: 0.3rem;
+  min-width: 0;
+}
+/* The dock on a wide screen is narrow, and "Automatski" does not fit beside an
+   icon in a third of it: there each choice is its icon over its word, the way
+   iOS lays out Appearance. */
+.drawer-settings .theme-seg .seg {
+  flex-direction: column;
+  gap: 0.15rem;
+  min-height: 48px;
+  padding: 0.3rem 0.1rem;
+  font-size: 0.72rem;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.drawer-settings .theme-seg .seg-text {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* --- Maps: a route's pins, the picker, places as you type ------------------ */

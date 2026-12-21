@@ -76,6 +76,13 @@ def subscribe(payload: SubscriptionIn, session: WriteSessionDep, creds: CredsDep
         sub.p256dh, sub.auth, sub.locale = payload.keys.p256dh, payload.keys.auth, locale
         sub.user_id, sub.user_name = user.id, user.name_key
     session.add(sub)
+    # One person, one language: the app's language just chosen is the one
+    # every browser of theirs is written to, so a phone subscribed while the
+    # app was in English does not keep pushing English to someone reading Serbian.
+    for other in session.exec(select(PushSubscription).where(PushSubscription.user_id == user.id, PushSubscription.endpoint != payload.endpoint)):
+        if other.locale != locale:
+            other.locale = locale
+            session.add(other)
     session.commit()
     return {"ok": True}
 

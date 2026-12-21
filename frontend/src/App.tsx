@@ -58,6 +58,7 @@ import { loadSnapshot, OFFLINE_DAYS, rememberRides, useOfflineSnapshot } from '.
 import { useSlideDir } from './lib/motion'
 import { isMyRequest, MeContext, myBooking, runs, type Me } from './lib/me'
 import { resubscribePush } from './lib/push'
+import { useLocale } from './lib/locale'
 import { useUpdateNotices, useUpdateReady } from './lib/pwa'
 import type { CarType, DonateConfig, Ride, RideInput, RideRequest, TripInput } from './lib/types'
 import { boardRange, upcomingSelection, VIEWS, type View } from './lib/selection'
@@ -216,10 +217,13 @@ function Board({ session }: { session: Session }) {
 
   // This browser may still be subscribed to pushes under whoever used it last
   // (backend: app/push.py files a subscription under an account), so every
-  // sign-in files it again. A no-op when nothing is subscribed.
+  // sign-in files it again; and a push is written in the app's language, so
+  // switching it files the subscription again too, with the new one. A no-op
+  // when nothing is subscribed.
+  const locale = useLocale()
   useEffect(() => {
     void resubscribePush()
-  }, [user.id])
+  }, [user.id, locale])
 
   // The ride you drove that was added last: a new ride's form starts as a copy
   // of it while the account says so (`prefill_rides`, the switch in the form).
