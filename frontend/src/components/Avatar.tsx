@@ -8,8 +8,9 @@ import { avatarTone } from '../lib/tone'
  * a stable function of the name, so the same person gets the same colour in
  * every list and on the drag ghost; it stays under a photo while it loads.
  */
-export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
-  const photo = usePhoto(name)
+/** `initialsOnly` for a name nobody's photo belongs to (a client), even when a colleague shares it. */
+export function Avatar({ name, size = 'md', initialsOnly = false }: { name: string; size?: 'sm' | 'md' | 'lg'; initialsOnly?: boolean }) {
+  const photo = usePhoto(initialsOnly ? null : name)
   // A photo that would not load (offline, just replaced) falls back to the initials.
   const [broken, setBroken] = useState<string | null>(null)
   const shown = photo && photo !== broken ? photo : null

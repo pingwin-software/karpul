@@ -2526,6 +2526,26 @@
   55%, 100% { transform: none; }
 }
 
+/* A seat for a client: the client's row slides into the list and its tag
+   follows. The end state is the base. */
+.wn-client-in {
+  animation: wn-client-in 5s var(--ease-out) infinite;
+}
+.wn-client-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  animation: wn-client-tag 5s var(--ease-out) infinite;
+}
+@keyframes wn-client-in {
+  0%, 15% { opacity: 0; transform: translateY(0.75rem); }
+  40%, 100% { opacity: 1; transform: none; }
+}
+@keyframes wn-client-tag {
+  0%, 40% { opacity: 0; }
+  60%, 100% { opacity: 1; }
+}
+
 /* Hand over: the driver slides out of the seat and fades, a passenger rises
    to the wheel and the seat they left stays empty. The end state is the base. */
 .wn-handover-old {

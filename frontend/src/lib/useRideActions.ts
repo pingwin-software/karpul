@@ -8,7 +8,7 @@ import { drives, handsOver, isMyBooking, placeInLine, type Me } from './me'
 import type { Person } from './people'
 import { rideLink } from './share'
 import type { NewStop } from './stops'
-import type { Ride, RideInput } from './types'
+import type { ClientSeat, Ride, RideInput } from './types'
 import type { Toast } from './useToast'
 
 /** An edit came back as a new ask of the passengers rather than made (backend: rides.update_ride). */
@@ -64,6 +64,17 @@ export function useRideActions({ me, rides, withBusy, upsertRide, removeRides, s
   const onLeave = async (ride: Ride, bookingId: number) => {
     const booking = ride.bookings.find((b) => b.id === bookingId)
     if (!booking || isMyBooking(booking, me)) return leave(ride, bookingId)
+    // A client is not in Karpul: nobody to tell, so nothing to warn about.
+    if (booking.client)
+      return setConfirm({
+        title: t.confirm.clientOutTitle,
+        body: t.confirm.clientOutBody(booking.passenger_name),
+        label: t.common.remove,
+        onConfirm: () => {
+          setConfirm(null)
+          void leave(ride, bookingId, () => setToast({ kind: 'ok', text: t.toasts.clientOut }))
+        },
+      })
     const reached = await api.reachable(ride.id, bookingId).then(
       (r) => r.push,
       () => true,
@@ -159,6 +170,13 @@ export function useRideActions({ me, rides, withBusy, upsertRide, removeRides, s
     withBusy(ride.id, async () => {
       upsertRide(await api.join(ride.id, person.display_name, '', null, person.id))
       setToast({ kind: 'ok', text: t.toasts.nameIn(person.display_name, ride.driver_name) })
+    })
+
+  /** Give a seat to a client: someone from outside the firm, by name. */
+  const onAddClient = (ride: Ride, client: ClientSeat) =>
+    withBusy(ride.id, async () => {
+      upsertRide(await api.addClient(ride.id, client))
+      setToast({ kind: 'ok', text: t.toasts.clientIn(client.name) })
     })
 
   /** Remove a ride, after "are you sure?". A shared car with people in it
@@ -304,5 +322,5 @@ export function useRideActions({ me, rides, withBusy, upsertRide, removeRides, s
       setToast({ kind: 'ok', text: noShow ? t.toasts.noShowSaid(name) : t.toasts.noShowUndone(name) })
     })
 
-  return { onHere, onNoShow, onJoin, afterLeave, onLeave, onSwitch, onMovePickup, onSaveRoute, onOdometer, onWait, onLeaveLine, onShare, onDownloadCalendar, onAddPassenger, onCancel, onCancelFollowing, onAnswerChange, onWithdrawChange, onSuggestTime, onTakeOver, onPickDriver, onGiveCar, onConfirmRide, onClaim, onLate }
+  return { onHere, onNoShow, onJoin, afterLeave, onLeave, onSwitch, onMovePickup, onSaveRoute, onOdometer, onWait, onLeaveLine, onShare, onDownloadCalendar, onAddPassenger, onAddClient, onCancel, onCancelFollowing, onAnswerChange, onWithdrawChange, onSuggestTime, onTakeOver, onPickDriver, onGiveCar, onConfirmRide, onClaim, onLate }
 }

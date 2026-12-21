@@ -152,6 +152,9 @@ ADDED_COLUMNS: list[tuple[str, str, str]] = [
     ("ride", "office_mailed_at", "DATETIME"),
     ("booking", "here_at", "DATETIME"),
     ("booking", "no_show", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("booking", "client", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("booking", "client_company", "VARCHAR NOT NULL DEFAULT ''"),
+    ("booking", "client_phone", "VARCHAR NOT NULL DEFAULT ''"),
     ("ride", "driver_deadline", "DATETIME"),
     ("ride", "driver_nudged", "BOOLEAN NOT NULL DEFAULT 0"),
     ("ride", "name", "VARCHAR NOT NULL DEFAULT ''"),
@@ -291,7 +294,7 @@ def link_people(target: Engine) -> dict[str, int]:
                 ride.driver_id = uid
                 session.add(ride)
                 linked["rides"] += 1
-        for booking in session.exec(select(Booking).where(Booking.passenger_id.is_(None))):  # type: ignore[union-attr]
+        for booking in session.exec(select(Booking).where(Booking.passenger_id.is_(None), Booking.client == False)):  # type: ignore[union-attr]  # noqa: E712
             uid = by_key.get(norm_name(booking.passenger_name))
             if uid is not None:
                 booking.passenger_id = uid

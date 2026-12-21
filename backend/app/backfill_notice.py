@@ -34,7 +34,7 @@ from . import backfill, tenancy
 from .database import begin_write
 from .models import DataMigration, Ride, User
 from .push import notify, vapid
-from .services import SIMILAR_NAME, is_person, name_likeness
+from .services import SIMILAR_NAME, is_passenger, name_likeness
 
 log = logging.getLogger("karpul.backfill")
 
@@ -108,7 +108,7 @@ def candidates(session: Session, today: date) -> list[Notice]:
         for score, user in scored:
             if score != best:
                 continue
-            theirs = [r for r in its_rides if not any(is_person(user, b.passenger_id, b.passenger_name) for b in r.bookings)]
+            theirs = [r for r in its_rides if not any(is_passenger(user, b) for b in r.bookings)]
             if theirs:
                 claims.append(Notice(user, "log_claim", theirs, name))
     return [*yours.values(), *claims]

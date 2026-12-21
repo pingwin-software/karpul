@@ -5,7 +5,7 @@ import { addDays, fmtTime, parseISODate, todayISO, toISODate } from '../lib/date
 import { messages, useT } from '../lib/i18n'
 import { intlTag } from '../lib/locale'
 import { odometerSpan, kmDriven } from '../lib/odometer'
-import { atWheel, filterLog, wheelBooked, logCsv, logTotals, sortLog, type LogKind, type LogSort, type SortKey } from '../lib/rideLog'
+import { atWheel, filterLog, passengerLabel, wheelBooked, logCsv, logTotals, sortLog, type LogKind, type LogSort, type SortKey } from '../lib/rideLog'
 import type { Ride } from '../lib/types'
 import { DatePicker } from './DatePicker'
 import { CarIcon, DownloadIcon, PeopleIcon, SearchIcon, TableIcon, XIcon } from './icons'
@@ -241,7 +241,7 @@ export function RideLog({ onClose }: Props) {
                     {r.bookings.length}/{r.seats}
                   </td>
                   <td className="log-wide">
-                    {r.bookings.map((b) => b.passenger_name).join(', ')}
+                    {r.bookings.map((b) => passengerLabel(b, t.detail.client)).join(', ')}
                     {r.waitlist.length > 0 && (
                       <span className="log-sub">
                         {c.waiting}: {r.waitlist.map((w) => w.name).join(', ')}

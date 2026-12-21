@@ -1,4 +1,5 @@
-import { useContext, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import { api } from '../lib/api'
 import { createPortal } from 'react-dom'
 import { firstName, fmtDayDate, fmtDayLabel, fmtTime, shortCarName } from '../lib/dates'
 import { useT } from '../lib/i18n'
@@ -13,7 +14,7 @@ import { givable, type Person } from '../lib/people'
 import { mapsOn, useMapConfig, useMapsAllowed } from '../lib/places'
 import { allStops, MAX_STOPS, type NewStop } from '../lib/stops'
 import { telHref } from '../lib/support'
-import type { CarState, Ride, RideInput, RideRequest } from '../lib/types'
+import type { CarState, ClientSeat, Ride, RideInput, RideRequest } from '../lib/types'
 import { carModel, carPaint } from '../lib/carModels'
 import { useWide } from '../lib/useWide'
 import { AddStop } from './AddStop'
@@ -42,6 +43,7 @@ import {
   NavigateIcon,
   PencilIcon,
   PhoneIcon,
+  BriefcaseIcon,
   PinIcon,
   CheckCircleIcon,
   RepeatIcon,
@@ -53,6 +55,7 @@ import {
 } from './icons'
 import { Menu } from './Menu'
 import { Odometer } from './Odometer'
+import { ClientSeatForm } from './ClientSeatForm'
 import { PassengerPicker } from './PassengerPicker'
 import { RideThread } from './RideThread'
 import { RideMap, RouteMapSheet } from './RouteMap'
@@ -80,6 +83,8 @@ interface Props {
   /** Put somebody else in the car (driver, or a passenger when the driver allows it). */
   /** Settles once the call is done, so the form can stay until the passenger is in. */
   onAddPassenger: (ride: Ride, person: Person) => Promise<void>
+  /** Give a seat to a client: someone from outside the firm (driver or admin). */
+  onAddClient: (ride: Ride, client: ClientSeat) => Promise<void>
   onCancel: (ride: Ride) => void
   onEdit: (ride: Ride) => void
   onDuplicate: (ride: Ride) => void
@@ -157,6 +162,7 @@ export function CarDetail({
   onDownloadCalendar,
   onCancelFollowing,
   onAddPassenger,
+  onAddClient,
   onCancel,
   onEdit,
   onDuplicate,
@@ -224,6 +230,21 @@ export function CarDetail({
   const left = hasLeft(ride, now)
 
   const [adding, setAdding] = useState(false)
+  const [addingClient, setAddingClient] = useState(false)
+  // The clients' numbers reach only whoever runs the ride, never the board.
+  const clientIds = ride.bookings.filter((b) => b.client).map((b) => b.id).join(',')
+  const [clientPhones, setClientPhones] = useState<ReadonlyMap<number, string>>(new Map())
+  useEffect(() => {
+    if (!runsIt || !clientIds) return
+    let live = true
+    api
+      .clientPhones(ride.id)
+      .then((list) => live && setClientPhones(new Map(list.map((c) => [c.booking_id, c.phone]))))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [ride.id, runsIt, clientIds])
   // *Give the car to a passenger*: the row asking who takes the wheel.
   const [giving, setGiving] = useState(false)
   // Removing a shared car with people in it asks first who drives instead (backend: delete_ride).
@@ -550,11 +571,12 @@ export function CarDetail({
               return (
                 <li key={b.id} className={arrived.has(b.id) && !mine ? 'pax-slot pax-slot-new' : 'pax-slot'}>
                   <div className={mine ? 'pax-row pax-row-me' : 'pax-row'}>
-                    <Avatar name={b.passenger_name} />
+                    <Avatar name={b.passenger_name} initialsOnly={b.client} />
                     <span className="pax-name">
                       <span className="pax-name-row">
                         <span className="pax-name-text">{b.passenger_name}</span>
                         {mine && <span className="tag">{t.detail.you}</span>}
+                        {b.client && <span className="tag tag-muted">{t.detail.client}</span>}
                         {/* Yours to leave, on your name's own line: the place under it keeps the row's whole width. */}
                         {mine && !isDriver && !isPast && (
                           <button type="button" className="link pax-leave" disabled={busy} onClick={() => onLeave(ride, b.id)}>
@@ -562,6 +584,7 @@ export function CarDetail({
                           </button>
                         )}
                       </span>
+                      {b.client && b.client_company && <span className="pax-pickup">{b.client_company}</span>}
                       {(hasStops || (mine && !isPast)) && (
                         <span className="pax-pickup">
                           <PinIcon size={12} />
@@ -624,7 +647,17 @@ export function CarDetail({
                         </button>
                       )}
                     </span>
-                    {canTakeOut && !mine && (
+                    {b.client && runsIt && clientPhones.get(b.id) && (
+                      <a
+                        className="icon-btn pax-call"
+                        href={telHref(clientPhones.get(b.id)!)}
+                        aria-label={t.detail.callClient(b.passenger_name)}
+                        title={clientPhones.get(b.id)}
+                      >
+                        <PhoneIcon size={18} />
+                      </a>
+                    )}
+                    {(b.client ? runsIt && !isPast : canTakeOut) && !mine && (
                       <button
                         type="button"
                         className="icon-btn icon-btn-sm"
@@ -665,6 +698,20 @@ export function CarDetail({
         )}
         {canAddOther && adding && (
           <PassengerPicker ride={ride} busy={busy} onPick={pickPassenger} onCancel={() => setAdding(false)} />
+        )}
+        {runsIt && !isPast && ride.free_seats > 0 && !addingClient && (
+          <button type="button" className="add-row add-row-quiet" disabled={busy} onClick={() => setAddingClient(true)}>
+            <BriefcaseIcon size={18} />
+            {t.detail.addClient}
+          </button>
+        )}
+        {runsIt && !isPast && addingClient && (
+          <ClientSeatForm
+            places={pickupOptions}
+            busy={busy}
+            onCancel={() => setAddingClient(false)}
+            onSubmit={(client) => void onAddClient(ride, client).then(() => setAddingClient(false))}
+          />
         )}
 
         {full && !myBooking && !isDriver && ride.bookings.length > 0 && !myEntry && <p className="hint">{t.detail.full}</p>}

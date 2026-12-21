@@ -485,6 +485,8 @@ def month_summary(session: Session, month: str, today: date | None = None) -> di
                     driver["allowance"] += length * ALLOWANCE_SHARE * price
         one_way = ride.distance_km or 0
         for booking in ride.bookings:
+            if booking.client:
+                continue
             passenger = row(booking.passenger_id, booking.passenger_name)
             passenger["passenger_rides"] += 1
             passenger["passenger_km"] += one_way

@@ -498,6 +498,10 @@ class BookingRead(BaseModel):
     here_at: datetime | None = None
     # The driver's word that they did not turn up.
     no_show: bool = False
+    # A client of the firm's, with no account; the phone is never here
+    # (`GET /api/rides/{id}/clients`).
+    client: bool = False
+    client_company: str = ""
     created_at: datetime
 
 
@@ -853,6 +857,37 @@ class BookingCreate(BaseModel):
     @classmethod
     def clean_pickup(cls, v: str) -> str:
         return " ".join(v.split())
+
+
+class ClientSeatCreate(BaseModel):
+    """The driver (or an admin) giving a seat to a client: someone from outside
+    the firm, by name only."""
+
+    name: str = Field(min_length=1, max_length=80)
+    company: str = Field(default="", max_length=80)
+    phone: str | None = Field(default=None, max_length=40)
+    # "" is the ride's origin; otherwise one of the ride's stops, verbatim.
+    pickup: str = Field(default="", max_length=120)
+
+    @field_validator("name")
+    @classmethod
+    def clean(cls, v: str) -> str:
+        return _clean_name(v)
+
+    @field_validator("company", "pickup")
+    @classmethod
+    def clean_text(cls, v: str) -> str:
+        return " ".join(v.split())
+
+    @field_validator("phone")
+    @classmethod
+    def clean_phone(cls, v: str | None) -> str | None:
+        return _clean_phone(v)
+
+
+class ClientContact(BaseModel):
+    booking_id: int
+    phone: str
 
 
 class BookingUpdate(BaseModel):

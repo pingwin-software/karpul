@@ -30,6 +30,7 @@ import type {
   CarReport,
   CarReportInput,
   CarState,
+  ClientSeat,
   CarUsage,
   CorporateCar,
   CorporateCarInput,
@@ -383,6 +384,11 @@ export const api = {
     ),
   /** Everyone with an account, to pick a colleague from (backend: routers/people.py). */
   people: () => request<Person[]>('/api/people'),
+
+  /** Give a seat to a client: someone from outside the firm, by name (driver or admin). */
+  addClient: (rideId: number, client: ClientSeat) => request<Ride>(`/api/rides/${rideId}/clients`, json('POST', client)),
+  /** The clients' phone numbers, for whoever runs the ride; never on the board. */
+  clientPhones: (rideId: number) => request<{ booking_id: number; phone: string }[]>(`/api/rides/${rideId}/clients`),
 
   leave: (rideId: number, bookingId: number) => request<Ride>(`/api/rides/${rideId}/bookings/${bookingId}`, { method: 'DELETE' }),
   /** Before taking someone out: does a push reach them at all (a browser with notifications on)? */

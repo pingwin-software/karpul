@@ -34,6 +34,7 @@ function card(ride: Ride, me: Me, extra: { isPast?: boolean; onJoin?: (...args: 
     onDownloadCalendar: noop,
     onCancelFollowing: noop,
     onAddPassenger: vi.fn(async () => undefined),
+    onAddClient: vi.fn(async () => undefined),
     onCancel: extra.onCancel ?? noop,
     onEdit: noop,
     onDuplicate: noop,
@@ -370,5 +371,37 @@ describe('CarDetail: a private ride', () => {
     const mazda = card(priv({ car_name: 'Mazda 6e (BG-1)' }), MILA).host
     expect(mazda.querySelector('.car-art-idle')).not.toBeNull()
     expect(mazda.querySelector('.car-puff')).toBeNull()
+  })
+})
+
+describe('CarDetail: a seat for a client', () => {
+  const withClient = (overrides: Partial<Ride> = {}) =>
+    aRide({
+      bookings: [{ id: 21, passenger_id: null, passenger_name: 'Mila Milić', pickup: '', created_at: '', client: true, client_company: 'Acme' }],
+      free_seats: 1,
+      ...overrides,
+    })
+
+  it('lets whoever runs the ride give a seat to a client, and nobody else', () => {
+    expect(card(aRide(), ANA).button(t().addClient)).not.toBeNull()
+    expect(card(aRide(), BOSS).button(t().addClient)).not.toBeNull()
+    expect(card(withBojan({ passengers_manage: true }), BOJAN).button(t().addClient)).toBeNull()
+    expect(card(aRide(), ANA, { isPast: true }).button(t().addClient)).toBeNull()
+    expect(card(aRide({ free_seats: 0 }), ANA).button(t().addClient)).toBeNull()
+  })
+
+  it('shows the client as a client, never as the colleague by that name', () => {
+    const view = card(withClient(), MILA)
+    expect(view.host.textContent).toContain(t().client)
+    expect(view.host.textContent).toContain('Acme')
+    // Mila shares the name but the seat is not hers: no You, no Leave.
+    expect(view.host.textContent).not.toContain(t().you)
+    expect(view.button(t().leave)).toBeNull()
+  })
+
+  it('gives the seat back from the driver only, also in a shared car', () => {
+    const shared = withClient({ car_type: 'corporate', passengers_manage: true })
+    expect(card(shared, ANA).button(t().removeName('Mila Milić'))).not.toBeNull()
+    expect(card(withClient({ passengers_manage: true, bookings: [...withClient().bookings, { id: 11, passenger_id: 2, passenger_name: 'Bojan Bojić', pickup: '', created_at: '' }] }), BOJAN).button(t().removeName('Mila Milić'))).toBeNull()
   })
 })

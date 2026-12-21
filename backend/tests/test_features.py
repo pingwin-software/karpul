@@ -464,7 +464,7 @@ def test_impact_splits_each_saved_trip_so_the_team_adds_up():
     from app.services import impact
 
     def seat():
-        return SimpleNamespace(no_show=False)
+        return SimpleNamespace(no_show=False, client=False)
 
     ride = SimpleNamespace(distance_km=90, driver_id=1, bookings=[seat(), seat()])
     lone = SimpleNamespace(distance_km=50, driver_id=1, bookings=[])

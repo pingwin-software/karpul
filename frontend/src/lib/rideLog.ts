@@ -1,6 +1,6 @@
 import type { Messages } from './i18n'
 import { kmByDriver, kmDriven, odometerSpan } from './odometer'
-import type { Ride } from './types'
+import type { Booking, Ride } from './types'
 import { allStops } from './stops'
 
 /**
@@ -96,6 +96,12 @@ export function wheelBooked(ride: Ride): boolean {
 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '')
 
+/** A passenger as the log names them: a client says so, with the company when given. */
+export function passengerLabel(b: Booking, client: string): string {
+  if (!b.client) return b.passenger_name
+  return `${b.passenger_name} (${[client, b.client_company].filter(Boolean).join(', ')})`
+}
+
 /**
  * The rows as a spreadsheet opens them in an office in Germany or Serbia:
  * semicolons between cells and a decimal comma (Excel there reads a comma
@@ -125,7 +131,7 @@ export function logCsv(rides: Ride[], t: Messages): string {
     r.destination,
     String(r.seats),
     String(r.bookings.length),
-    r.bookings.map((b) => b.passenger_name).join(', '),
+    r.bookings.map((b) => passengerLabel(b, t.detail.client)).join(', '),
     r.waitlist.map((w) => w.name).join(', '),
     r.distance_km == null ? '' : String(r.distance_km).replace('.', ','),
     odo.start == null ? '' : String(odo.start),
