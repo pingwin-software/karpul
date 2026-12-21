@@ -181,7 +181,7 @@ const en = {
 
   pushCard: {
     title: 'Turn on notifications',
-    body: 'Hear when someone gets in your car, a ride changes or it is time to leave.',
+    body: 'Hear when someone gets in your car, you lose a seat, a ride changes or it is time to leave.',
     go: 'Turn on',
     later: 'Not now',
     blocked: 'The browser blocked notifications. Allow them in the site settings.',
@@ -2466,7 +2466,7 @@ const sr: Messages = {
 
   pushCard: {
     title: 'Uključi obaveštenja',
-    body: 'Saznaj kad neko uđe u tvoj auto, kad se vožnja promeni ili kad je vreme za polazak.',
+    body: 'Saznaj kad neko uđe u tvoj auto, kad ostaneš bez mesta, kad se vožnja promeni ili kad je vreme za polazak.',
     go: 'Uključi',
     later: 'Ne sada',
     blocked: 'Pregledač je blokirao obaveštenja. Dozvoli ih u podešavanjima sajta.',

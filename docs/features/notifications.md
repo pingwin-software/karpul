@@ -33,7 +33,7 @@ toast and its bolt never show and a waiting build is taken only in the first sec
 10 minutes in a tab, because an iOS app woken from a long sleep can keep its worker waiting and a timed
 reload found it still waiting and reloaded again every few seconds).
 
-**Finding out why nothing arrives.** On a phone (`pointer: coarse`) whose push is merely off (supported, a server
+**Finding out why nothing arrives.** On a phone or a computer (a computer too since a colleague who only opens Karpul at their desk found out about a lost seat hours late) whose push is merely off (supported, a server
 key, not blocked, no subscription), `PushCard` sits above the board with the switch behind one button; the install
 card goes first, the card steps aside while the Notifications sheet is open, and *Not now* keeps it away for 30 days
 in that browser (`karpul.pushHint`). Admins get a *Test* section at the foot of `NotificationsSheet`: what this
