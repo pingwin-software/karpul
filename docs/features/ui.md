@@ -299,7 +299,15 @@ because the bolt you trace on it is the screen; destructive actions go through `
 `useBackClose` (`lib/useBackClose.ts`), so a phone's back button closes the topmost one instead
 of leaving the page: the first overlay to open pushes one history entry, the ones stacked on top
 join an in-memory stack, back pops the top and re-pushes while any remain, and a close by any
-other route pops the entry when it was the last, so back never lands on a dead entry. **No native pickers or dropdowns**: `Select`, `DatePicker` and `TimePicker` are
+other route pops the entry when it was the last, so back never lands on a dead entry. **The ride's day
+is the most prominent field on the ride form** (`DayHero` in `DatePicker.tsx`, `styles/dayhero.css`, used for
+the day and the day back): a tear-off calendar page in a card with *Today* / *Tomorrow* / *In N days*, a
+strip of the coming three weeks under it (a shared car's taken days red there too), and the month
+calendar a tap on the card away, in its `flashy` mode (the days settling in a quick wave, the month
+sliding the way you went). Picking a day rolls the new date up into the page, glides one green pill
+along the strip to it (`.dh-thumb`) and passes a thin band of light over the card. The owner asked for
+it sleek and modern: one green, a long ease-out with no overshoot, nothing bouncing or confetti-like;
+it all stops under reduced motion. **No native pickers or dropdowns**: `Select`, `DatePicker` and `TimePicker` are
 custom controls (and `Menu` is the ⋯ menu) built on `Popover`, which portals to `<body>` and
 positions itself against its anchor with `position: fixed`, so it is never clipped by a sheet's
 scrolling body and flips above the anchor when what is on screen runs out (the visual viewport: a

@@ -1537,6 +1537,8 @@ const en = {
     jumpTo: 'Jump to…',
     prevMonth: 'Previous month',
     nextMonth: 'Next month',
+    inDays: (n: number) => `In ${n} days`,
+    change: 'Change',
   },
 
   time: { hour: 'Hour', minute: 'Minute' },
@@ -4013,6 +4015,8 @@ const sr: Messages = {
     jumpTo: 'Idi na…',
     prevMonth: 'Prethodni mesec',
     nextMonth: 'Sledeći mesec',
+    inDays: (n: number) => `Za ${srPlural(n, 'dan', 'dana', 'dana')}`,
+    change: 'Promeni',
   },
 
   time: { hour: 'Sat', minute: 'Minut' },

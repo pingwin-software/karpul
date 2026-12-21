@@ -38,6 +38,8 @@
 @import './styles/bus.css';
 /* Support Karpul: the IPS QR sheet */
 @import './styles/donate.css';
+/* the ride form's day: the big calendar page, its strip of days, the sparks */
+@import './styles/dayhero.css';
 /* the phone layout, later additions: hints, pickup rows, week tiles, the upcoming filters, empty states, figures, all rides, the appearance switch */
 @import './styles/extras.css';
 /* the dark theme, fingers not cursors, wide screens, hover, support and feedback */

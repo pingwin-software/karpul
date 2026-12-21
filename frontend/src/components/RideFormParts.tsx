@@ -3,7 +3,7 @@ import { CarIcon, MinusIcon, PlusIcon } from './icons'
 import { useT } from '../lib/i18n'
 import { fmtKm } from '../lib/maps'
 import type { CarType, CorporateCar } from '../lib/types'
-import { DatePicker } from './DatePicker'
+import { DatePicker, DayHero } from './DatePicker'
 import { SegThumb } from './Segmented'
 import { Select } from './Select'
 import { TimePicker } from './TimePicker'
@@ -116,11 +116,8 @@ export function WhenField(p: {
           <input type="checkbox" checked={p.oneWay} onChange={(e) => p.onOneWay(e.target.checked)} />
         </label>
       </span>
-      <div className={p.oneWay ? 'when-grid when-grid-one' : 'when-grid'}>
-        <div className="subfield">
-          <span className="subfield-label">{t.form.day}</span>
-          <DatePicker label={t.form.day} value={p.rideDate} onChange={p.onRideDate} busy={p.busy} onMonth={p.onMonth} />
-        </div>
+      <DayHero label={t.form.day} value={p.rideDate} onChange={p.onRideDate} busy={p.busy} onMonth={p.onMonth} />
+      <div className={p.oneWay ? 'when-times when-times-one' : 'when-times'}>
         <div className="subfield">
           <span className="subfield-label">{t.form.departs}</span>
           <TimePicker label={t.form.departureTime} value={p.departure} onChange={p.onDeparture} />
@@ -159,16 +156,15 @@ export function WayBackField(p: {
         <input type="checkbox" checked={p.on} onChange={(e) => p.onToggle(e.target.checked)} />
       </label>
       {p.on && (
-        <div className="when-grid when-grid-one">
-          <div className="subfield">
-            <span className="subfield-label">{t.form.wayBackDay}</span>
-            <DatePicker label={t.form.wayBackDay} value={p.backDate} onChange={p.onBackDate} busy={p.busy} onMonth={p.onMonth} />
+        <>
+          <DayHero label={t.form.wayBackDay} value={p.backDate} onChange={p.onBackDate} busy={p.busy} onMonth={p.onMonth} />
+          <div className="when-times when-times-one">
+            <div className="subfield">
+              <span className="subfield-label">{t.form.wayBackLeaves}</span>
+              <TimePicker label={t.form.wayBackLeaves} value={p.backDeparture} onChange={p.onBackDeparture} />
+            </div>
           </div>
-          <div className="subfield">
-            <span className="subfield-label">{t.form.wayBackLeaves}</span>
-            <TimePicker label={t.form.wayBackLeaves} value={p.backDeparture} onChange={p.onBackDeparture} />
-          </div>
-        </div>
+        </>
       )}
     </div>
   )
