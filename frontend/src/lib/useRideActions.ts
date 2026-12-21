@@ -58,13 +58,19 @@ export function useRideActions({ me, rides, withBusy, upsertRide, removeRides, s
     })
 
   /** Your own seat goes at once; someone else's only after "are you sure?",
-   *  because they lose it (and are told who took it away). */
-  const onLeave = (ride: Ride, bookingId: number) => {
+   *  because they lose it (and are told who took it away). When no browser of
+   *  theirs takes notifications, the question says so: whoever takes the seat
+   *  away has to tell them, or they find out at the pickup point. */
+  const onLeave = async (ride: Ride, bookingId: number) => {
     const booking = ride.bookings.find((b) => b.id === bookingId)
     if (!booking || isMyBooking(booking, me)) return leave(ride, bookingId)
+    const reached = await api.reachable(ride.id, bookingId).then(
+      (r) => r.push,
+      () => true,
+    )
     setConfirm({
       title: t.confirm.takeOutTitle,
-      body: t.confirm.takeOutBody(booking.passenger_name),
+      body: reached ? t.confirm.takeOutBody(booking.passenger_name) : t.confirm.takeOutUnreachable(booking.passenger_name),
       label: t.common.remove,
       onConfirm: () => {
         setConfirm(null)

@@ -384,6 +384,9 @@ export const api = {
   people: () => request<Person[]>('/api/people'),
 
   leave: (rideId: number, bookingId: number) => request<Ride>(`/api/rides/${rideId}/bookings/${bookingId}`, { method: 'DELETE' }),
+  /** Before taking someone out: does a push reach them at all (a browser with notifications on)? */
+  reachable: (rideId: number, bookingId: number) =>
+    request<{ push: boolean }>(`/api/rides/${rideId}/bookings/${bookingId}/reachable`),
 
   /** Move a passenger to another of the ride's pickup points ("" = the origin),
    * or to a new one put on the route at `newStop`. */

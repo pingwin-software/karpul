@@ -83,6 +83,11 @@ CATEGORY_OF = {kind: category for category, kinds in CATEGORIES.items() for kind
 # Nor a bus you have a seat on that will not come (app/buses.py), nor a
 # colleague's trip you were joining being called off (app/trips.py).
 ALWAYS_SENT = frozenset({"taken_out", "guest_taken_out", "ride_removed", "car_blocked", "ride_approved", "bus_cancelled", "bus_off", "trip_off"})
+# Sent with `Urgency: high`: news that leaves someone without a way to work.
+# At "normal" an Android phone in Doze holds a push back until its next
+# maintenance window, which can be hours; the passenger taken out of the car
+# heard of it once the train had gone.
+URGENT = frozenset({"taken_out", "ride_removed", "car_blocked", "no_driver", "bus_cancelled", "bus_off", "trip_off"})
 # Kinds whose body names the car before the "when and where", and whose tap
 # opens the mail to the office about the ride (`/ride/{id}?mail=1`): days
 # later, the driver will not remember which booking it was.
@@ -357,12 +362,14 @@ def test_message(locale: str) -> dict[str, str]:
 def deliver(target: Target, message: dict[str, str], identity: Vapid) -> int:
     """POST one encrypted message to the push service; returns the status code.
     Module-level so tests can replace it."""
-    body = encrypt(json.dumps(message).encode("utf-8"), target.p256dh, target.auth)
+    urgency = message.get("urgency", "normal")
+    payload = {k: v for k, v in message.items() if k != "urgency"}
+    body = encrypt(json.dumps(payload).encode("utf-8"), target.p256dh, target.auth)
     headers = {
         "Content-Encoding": "aes128gcm",
         "Content-Type": "application/octet-stream",
         "TTL": str(PUSH_TTL_S),
-        "Urgency": "normal",
+        "Urgency": urgency,
         "Authorization": identity.authorization(target.endpoint),
     }
     response = httpx.post(target.endpoint, content=body, headers=headers, timeout=10)
@@ -437,10 +444,15 @@ def notify(
         contextvars.copy_context().run,
         deliver_all,
         targets,
-        lambda locale: ride_message(kind, snapshot, locale, url=url, body=body, request=asked, **args),
+        lambda locale: urgent(kind, ride_message(kind, snapshot, locale, url=url, body=body, request=asked, **args)),
         identity,
     )
     return len(targets)
+
+
+def urgent(kind: str, message: dict[str, str]) -> dict[str, str]:
+    """`message` marked for `deliver` to send at high urgency, when `kind` is URGENT."""
+    return {**message, "urgency": "high"} if kind in URGENT else message
 
 
 def notify_with(session: Session, user_ids: list[int | None], kind: str, make_message) -> int:
@@ -455,5 +467,5 @@ def notify_with(session: Session, user_ids: list[int | None], kind: str, make_me
     targets = targets_for(session, user_ids, kind)
     if not targets:
         return 0
-    _executor.submit(contextvars.copy_context().run, deliver_all, targets, make_message, identity)
+    _executor.submit(contextvars.copy_context().run, deliver_all, targets, lambda locale: urgent(kind, make_message(locale)), identity)
     return len(targets)

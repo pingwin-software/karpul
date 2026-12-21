@@ -9,11 +9,11 @@ and why. Keep them in step with the code like CLAUDE.md itself.
 Debian-patched setuptools; `tests/test_push.py` holds it to the RFC test vector. `app/push.py`
 keeps one `PushSubscription` per endpoint under the normalised name and the app language, and
 `notify()` collects the targets inside the request and sends from a small thread pool
-(`deliver`, `forget` for 404/410 endpoints; tests replace both). It is all off until
+(`deliver`, `forget` for 404/410 endpoints; tests replace both). The kinds in `URGENT` (a seat taken away, a ride or bus gone, a car blocked) go with `Urgency: high`, the rest `normal`: an Android phone in Doze holds a normal push back until its next maintenance window, and a passenger taken out of the car once heard of it after the trains had gone. `notify` marks the message (`urgent`) and `deliver` takes the mark off before encrypting. It is all off until
 `KARPUL_VAPID_PRIVATE_KEY` is set (`python -m app.vapid` prints one), read per request like the
 admin password. Pushes are addressed by account (`notify(session, user_ids, ...)`;
 a seat with no account is skipped). Who is told: the driver when someone gets in or out on their own, a passenger
-when the driver takes them out, the passengers when the ride moves (date, times or route, not a
+when the driver takes them out (the *are you sure?* first asks `GET /api/rides/{id}/bookings/{bid}/reachable` and, when no browser of theirs has notifications on, says that Karpul cannot tell them and the one taking the seat away should), the passengers when the ride moves (date, times or route, not a
 note) or is removed, the first in line when a seat frees up, the car when someone writes in its
 thread, the passengers when the driver is running late, the driver when a passenger says they are at the pickup point (`passenger_here`), a passenger the driver marked as not having turned up (`no_show`), the drivers who drive that way when someone
 asks for a ride, a requester when a driver answers, and everyone in the car before departure (`app/reminders.py`,

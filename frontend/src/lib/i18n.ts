@@ -1362,6 +1362,8 @@ const en = {
     giveCarLabel: 'Hand it over',
     takeOutTitle: 'Take them out of the car?',
     takeOutBody: (name: string) => `${name} loses the seat and is told who took it away. The thread keeps a line about it.`,
+    takeOutUnreachable: (name: string) =>
+      `${name} loses the seat, but has notifications off on every device, so Karpul cannot tell them in time. Let them know yourself, with a call or a message.`,
     deleteCarTitle: 'Delete this car?',
     deleteCarBody: (name: string, plate: string) =>
       `${name} (${plate}) will be deleted from the pool. Retiring it instead keeps it on past rides.`,
@@ -3615,6 +3617,8 @@ const sr: Messages = {
     giveCarLabel: 'Predaj',
     takeOutTitle: 'Ukloniti iz auta?',
     takeOutBody: (name) => `Bez mesta ostaje: ${name}. Dobiće obaveštenje ko je to uradio, a u temi vožnje ostaje zapis.`,
+    takeOutUnreachable: (name) =>
+      `Bez mesta ostaje: ${name}. Ta osoba nema uključena obaveštenja ni na jednom uređaju, pa od Karpula neće saznati na vreme. Javi joj sam/a, pozivom ili porukom.`,
     deleteCarTitle: 'Obrisati ovaj auto?',
     deleteCarBody: (name, plate) =>
       `${name} (${plate}) biće obrisan iz voznog parka. Ako ga umesto toga povučeš, ostaje na prošlim vožnjama.`,
