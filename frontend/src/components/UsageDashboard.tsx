@@ -337,6 +337,7 @@ function screenLabel(key: string): string {
     places: t.sidebar.places,
     rideLog: t.rideLog.title,
     adminLog: t.adminLog.title,
+    activity: t.activity.title,
     approvals: t.approvals.title,
     garage: t.garage.title,
     guests: t.guests.title,

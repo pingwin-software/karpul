@@ -101,3 +101,80 @@
 .log-change s {
   color: var(--muted);
 }
+
+/* --- Activity ------------------------------------------------------------------
+   What happened in the app over the last week (components/ActivityLog.tsx):
+   the admin log's lines, a bell instead of an avatar for a notification, its
+   outcome green when it reached a browser and orange when it did not. A name
+   narrows the list to that person. */
+.activity-log .segmented {
+  margin-bottom: 0.6rem;
+}
+.activity-bell {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.activity-who {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.activity-who:hover {
+  color: var(--green);
+}
+.activity-nobody {
+  color: var(--muted);
+  font-weight: 500;
+  cursor: default;
+}
+.activity-ok {
+  color: var(--green);
+}
+.activity-warn {
+  color: #b45309;
+}
+:root[data-resolved='dark'] .activity-warn {
+  color: #fcd34d;
+}
+.activity-ride {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.activity-person {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin-bottom: 0.4rem;
+  padding: 0.45rem 0.7rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.activity-person-clear {
+  margin-left: auto;
+  color: var(--green);
+  font-weight: 500;
+  font-size: 0.85rem;
+}

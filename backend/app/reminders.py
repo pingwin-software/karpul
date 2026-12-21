@@ -32,6 +32,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session, select
 
+from . import activity
 from .driverless import NUDGE_BEFORE, deadline_of
 from .models import CarType, ReminderSent, Ride, User
 from .push import notify, vapid
@@ -224,7 +225,9 @@ async def reminder_loop() -> None:
     from . import tenancy
 
     def tick(tenant_id: str) -> None:
-        with tenancy.use(tenant_id), Session(tenancy.engine_for(tenant_id)) as session:
+        # The notifications of the tick go to the admins' Activity once its
+        # session is closed (app/activity.py).
+        with tenancy.use(tenant_id), activity.collect(), Session(tenancy.engine_for(tenant_id)) as session:
             drop_driverless(session)
             if vapid() is not None:
                 send_due_reminders(session)

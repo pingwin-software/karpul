@@ -322,6 +322,32 @@ class AdminActionRead(BaseModel):
         return cls(**data)
 
 
+class ActivityRead(BaseModel):
+    """A line of the admins' *Activity* (app/activity.py)."""
+
+    id: int
+    at: datetime
+    kind: str
+    actor_id: int | None
+    actor_name: str
+    route: str
+    status: int
+    ms: int
+    ride_id: int | None
+    target_id: int | None
+    target_name: str
+    detail: str
+    outcome: str
+
+    @classmethod
+    def from_row(cls, row) -> "ActivityRead":
+        data = row.model_dump()
+        # SQLite hands the time back without its zone; it was written in UTC.
+        if data["at"].tzinfo is None:
+            data["at"] = data["at"].replace(tzinfo=timezone.utc)
+        return cls(**data)
+
+
 class AdminUserUpdate(BaseModel):
     """What an admin changes about an account; each field optional, and
     `shared_per_week: null` sent goes back to the office's share."""

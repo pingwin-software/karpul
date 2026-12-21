@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Rea
 import { AccountSheet } from './components/AccountSheet'
 import { AddCarCard } from './components/AddCarCard'
 import { NewRideButton, NewRideFab, NewRideSheet, type NewRideKind } from './components/AddRideButton'
+import { ActivityLog } from './components/ActivityLog'
 import { AdminLog } from './components/AdminLog'
 import { Approvals } from './components/Approvals'
 import { GarageList } from './components/GarageList'
@@ -62,6 +63,7 @@ import { useLocale } from './lib/locale'
 import { useUpdateNotices, useUpdateReady } from './lib/pwa'
 import type { CarType, DonateConfig, Ride, RideInput, RideRequest, TripInput } from './lib/types'
 import { boardRange, upcomingSelection, VIEWS, type View } from './lib/selection'
+import { useSecretTaps } from './lib/secretTaps'
 import { keepFor, restoreScroll, useKept } from './lib/keep'
 import { useBoard } from './lib/useBoard'
 import { useOverlays } from './lib/useOverlays'
@@ -111,6 +113,7 @@ type Overlay =
   | 'places'
   | 'rideLog'
   | 'adminLog'
+  | 'activity'
   | 'approvals'
   | 'garage'
   | 'bus'
@@ -698,6 +701,10 @@ function Board({ session }: { session: Session }) {
 
   // The app menu's items: a drawer under the ☰ on a phone, docked down the
   // left edge on a wide screen.
+  // A phone has no wordmark on screen: there the page's title takes the five
+  // taps that open the admins' Activity (lib/secretTaps.ts), as the dock's does.
+  const titleTaps = useSecretTaps(isAdmin ? () => show('activity') : undefined)
+
   const menu = {
     view: page,
     onView: setView,
@@ -709,6 +716,7 @@ function Board({ session }: { session: Session }) {
     onPlaces: () => show('places'),
     onRideLog: () => show('rideLog'),
     onAdminLog: () => show('adminLog'),
+    onActivity: isAdmin ? () => show('activity') : undefined,
     onApprovals: () => show('approvals'),
     approvals: waiting,
     onGarage: () => show('garage'),
@@ -755,7 +763,9 @@ function Board({ session }: { session: Session }) {
         {wide && <Dock {...menu} />}
         <div className="workspace">
           <header className="topbar">
-            <h1 className={wide ? 'toolbar-title' : 'topbar-title'}>{t.view[page]}</h1>
+            <h1 className={wide ? 'toolbar-title' : 'topbar-title'} onClick={wide ? undefined : titleTaps}>
+              {t.view[page]}
+            </h1>
             <div className="topbar-right">
               <span className={`live live-${liveStatus}`} role="status" title={t.live.title[liveStatus]}>
                 <span className="live-dot" aria-hidden="true" />
@@ -981,6 +991,8 @@ function Board({ session }: { session: Session }) {
         {is('rideLog') && isAdmin && <RideLog onClose={closer('rideLog')} />}
 
         {is('adminLog') && isAdmin && <AdminLog onOpenRide={openLoggedRide} onClose={closer('adminLog')} />}
+
+        {is('activity') && isAdmin && <ActivityLog onOpenRide={openLoggedRide} onClose={closer('activity')} />}
 
         {carMailFor && (
           <CarMailSheet

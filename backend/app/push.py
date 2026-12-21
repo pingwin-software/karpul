@@ -30,6 +30,7 @@ from typing import Any
 import httpx
 from sqlmodel import Session, select
 
+from . import activity
 from .models import PushSubscription, Ride, RideRequest, User
 from .webpush import Vapid, encrypt
 
@@ -61,6 +62,7 @@ class Target:
     p256dh: str
     auth: str
     locale: str
+    user_id: int | None = None
 
 
 # What a person can switch off, kind by kind (`User.push_muted`, the
@@ -107,7 +109,33 @@ def targets_for(session: Session, user_ids: list[int | None], kind: str | None =
     if not wanted:
         return []
     stmt = select(PushSubscription).where(PushSubscription.user_id.in_(wanted))  # type: ignore[union-attr]
-    return [Target(s.endpoint, s.p256dh, s.auth, s.locale) for s in session.exec(stmt)]
+    return [Target(s.endpoint, s.p256dh, s.auth, s.locale, s.user_id) for s in session.exec(stmt)]
+
+
+def report(session: Session, user_ids: list[int | None], kind: str, targets: list[Target] | None, ride_id: int | None = None) -> None:
+    """A line in the admins' *Activity* (app/activity.py) per person `kind`
+    was meant for: sent (to how many browsers), muted, no browser to send to,
+    or push not set up on this server at all (`targets` None)."""
+    wanted = list(dict.fromkeys(uid for uid in user_ids if uid is not None))
+    if not wanted or not activity.gathering():
+        return
+    people = {u.id: u for u in session.exec(select(User).where(User.id.in_(wanted)))}  # type: ignore[union-attr]
+    browsers: dict[int, int] = {}
+    for target in targets or []:
+        if target.user_id is not None:
+            browsers[target.user_id] = browsers.get(target.user_id, 0) + 1
+    category = CATEGORY_OF.get(kind)
+    for uid in wanted:
+        person = people.get(uid)
+        if targets is None:
+            outcome = "off"
+        elif uid in browsers:
+            outcome = f"sent:{browsers[uid]}"
+        elif person is not None and category is not None and kind not in ALWAYS_SENT and category in muted(person):
+            outcome = "muted"
+        else:
+            outcome = "no_browser"
+        activity.pushed(person, uid, kind, outcome, ride_id)
 
 
 # --- Wording ----------------------------------------------------------------
@@ -432,8 +460,10 @@ def notify(
     """
     identity = vapid()
     if identity is None:
+        report(session, user_ids, kind, None, ride.id if ride is not None else None)
         return 0
     targets = targets_for(session, user_ids, kind)
+    report(session, user_ids, kind, targets, ride.id if ride is not None else None)
     if not targets:
         return 0
     snapshot = Ride.model_validate(ride.model_dump()) if ride is not None else None
@@ -463,8 +493,10 @@ def notify_with(session: Session, user_ids: list[int | None], kind: str, make_me
     values: it runs on the push thread, after the request's session is gone."""
     identity = vapid()
     if identity is None:
+        report(session, user_ids, kind, None)
         return 0
     targets = targets_for(session, user_ids, kind)
+    report(session, user_ids, kind, targets)
     if not targets:
         return 0
     _executor.submit(contextvars.copy_context().run, deliver_all, targets, lambda locale: urgent(kind, make_message(locale)), identity)

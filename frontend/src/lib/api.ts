@@ -13,6 +13,7 @@ import type {
   BusProvider,
   BusProviderDesk,
   GuestList,
+  ActivityLine,
   AdminAction,
   AdminUser,
   AdminUserPatch,
@@ -503,6 +504,14 @@ export const api = {
     request<Ride>(`/api/admin/garage/${rideId}`, json('PUT', { registered, standing })),
   standingPlates: () => request<GaragePlate[]>('/api/admin/garage/plates'),
   removeStandingPlate: (id: number) => request<void>(`/api/admin/garage/plates/${id}`, { method: 'DELETE' }),
+  activity: (filter: { kind?: string; person?: number; before?: number }) => {
+    const q = new URLSearchParams()
+    if (filter.kind) q.set('kind', filter.kind)
+    if (filter.person) q.set('person', String(filter.person))
+    if (filter.before) q.set('before', String(filter.before))
+    const s = q.toString()
+    return request<ActivityLine[]>(`/api/admin/activity${s ? `?${s}` : ''}`)
+  },
   adminLog: (before?: number) => request<AdminAction[]>(`/api/admin/log${before ? `?before=${before}` : ''}`),
 
   setAdmin: (userId: number, isAdmin: boolean) => request<AdminUser>(`/api/admin/users/${userId}`, json('PATCH', { is_admin: isAdmin })),

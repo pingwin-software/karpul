@@ -317,6 +317,28 @@ export interface Road {
 }
 
 /** A line of the admin's log (GET /api/admin/log, backend: app/audit.py). */
+/** A line of the admins' Activity (backend app/activity.py). */
+export interface ActivityLine {
+  id: number
+  at: string
+  kind: 'request' | 'push'
+  actor_id: number | null
+  actor_name: string
+  /** "POST /api/rides/{ride_id}/bookings", a key of t.activity.routes. */
+  route: string
+  status: number
+  ms: number
+  ride_id: number | null
+  target_id: number | null
+  target_name: string
+  /** A notification's kind ("got_in"), a key of t.activity.pushes. */
+  detail: string
+  /** "sent:<browsers>", "muted", "no_browser", "off". */
+  outcome: string
+}
+
+export type ActivityFilter = 'all' | 'request' | 'push' | 'error'
+
 export interface AdminAction {
   id: number
   at: string

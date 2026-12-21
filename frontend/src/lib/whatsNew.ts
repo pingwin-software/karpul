@@ -8,7 +8,7 @@
  * showing only what this account has not seen in this browser and nothing from
  * before the account existed: a newcomer is not handed the history.
  */
-export type DemoKey = 'clientSeat' | 'handOver' | 'joinLink' | 'donate' | 'train' | 'bus' | 'busAdmin' | 'privateRide' | 'rideName' | 'newLook' | 'giveCar' | 'noDriver' | 'passkey' | 'imHere' | 'offlineRides' | 'forgotPassword' | 'officeMail' | 'carMail' | 'tourSpotlight' | 'noYou' | 'pickAfter' | 'whoWhere' | 'outOfService' | 'fleetUpkeep' | 'monthSummary' | 'pickColleague' | 'impact' | 'addedBy' | 'seatNotice' | 'carWhere' | 'carBusy' | 'prefill' | 'consent'
+export type DemoKey = 'activity' | 'clientSeat' | 'handOver' | 'joinLink' | 'donate' | 'train' | 'bus' | 'busAdmin' | 'privateRide' | 'rideName' | 'newLook' | 'giveCar' | 'noDriver' | 'passkey' | 'imHere' | 'offlineRides' | 'forgotPassword' | 'officeMail' | 'carMail' | 'tourSpotlight' | 'noYou' | 'pickAfter' | 'whoWhere' | 'outOfService' | 'fleetUpkeep' | 'monthSummary' | 'pickColleague' | 'impact' | 'addedBy' | 'seatNotice' | 'carWhere' | 'carBusy' | 'prefill' | 'consent'
 
 export type Audience = 'admins' | 'members'
 
@@ -23,6 +23,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 'activity', date: '2026-12-21', for: 'admins' },
   { id: 'clientSeat', date: '2026-12-21' },
   { id: 'handOver', date: '2026-12-21' },
   { id: 'joinLink', date: '2026-12-10', for: 'admins' },

@@ -50,3 +50,29 @@ link that sets it, exactly like a reset link. The mode, a new link and an
 added person are lines in the admin's log (`signup_mode`, `join_link`,
 `add_person`).
 
+
+## Activity: the last week, five taps away
+
+What happened in the app over the last 7 days, for admins (`app/activity.py`, `ActivityEvent`,
+`GET /api/admin/activity?kind=request|push|error&person=<id>&before=<id>`, `components/ActivityLog.tsx`).
+It is opened the way Iris opens its Backoffice: five taps on the **Karpul** wordmark within three seconds
+(the dock's on a wide screen, the page's title on a phone; `lib/secretTaps.ts`). That is a convenience,
+not a lock: the taps do nothing for a non-admin and the server answers them 403.
+
+Two kinds of line:
+
+- **A change** through the API: `ActivityMiddleware` in `main.py` (inside the firm's middleware) writes one
+  for every POST/PUT/PATCH/DELETE under `/api` and every 5xx, with the account (`activity.acting`, called by
+  `require_user` and on sign-in; for a request refused before its route asked, the bearer token is looked up
+  afterwards), the route's template, the status and the time. Never the body. The automatic writes
+  (`activity.QUIET`: the usage counts, the subscription renewed on every start, the reset poll) are left out.
+- **A notification**: `push.report`, from `notify` / `notify_with`, one line per person it was meant for,
+  with the outcome: `sent:<browsers>`, `muted`, `no_browser` (notifications off in every browser) or `off`
+  (no VAPID key on the server). This is how an admin answers "why didn't she hear about it?".
+
+The lines are gathered in memory for the request (or the reminder tick, `activity.collect`) and written
+once it is over, in a transaction of their own: never inside the request's, which may hold the write lock,
+and a line from outside a gathering is dropped. The hourly housekeeping deletes everything older than
+`ACTIVITY_DAYS` (7, `activity.purge`). The screen's words for each route and notification kind are
+`t.activity.routes` / `t.activity.pushes`; a new write route should get one in both languages (an unknown
+one shows its raw route). Tests: `tests/test_activity.py`, `lib/secretTaps.test.ts`.

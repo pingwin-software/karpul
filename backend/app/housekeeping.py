@@ -32,7 +32,7 @@ from pathlib import Path
 from sqlalchemy.engine import Engine, make_url
 from sqlmodel import Session
 
-from . import offsite
+from . import activity, offsite
 from .auth import purge_expired
 from .backup import snapshot
 
@@ -140,6 +140,7 @@ def run_housekeeping(target: Engine, now: datetime | None = None) -> dict[str, i
     now = now or datetime.now()
     with Session(target) as session:
         gone = purge_expired(session)
+        gone["activity"] = activity.purge(session)
         session.commit()
     done: dict[str, int | str | None] = {**gone, "backup": None}
     done["offsite"] = None
