@@ -92,6 +92,12 @@
   flex-direction: column;
   gap: 1rem;
 }
+/* A grouped list clips its corners (`overflow: hidden`), and a flex item that
+   clips may shrink below its content: in a full sheet it would squash to fit
+   and cut its last rows off instead of letting the body scroll. */
+.panel-body > .group {
+  flex: none;
+}
 .panel-foot {
   display: flex;
   flex-direction: column;
@@ -557,7 +563,8 @@
 }
 
 /* --- How to use Karpul (components/HowTo.tsx) ---------------------------- */
-/* Topics as Fluent accordion rows (the drawer's chevron well). The sheet has a
+/* Topics as one grouped list (`.group`), each row a title and a disclosure
+   chevron that turns down when it is open. The sheet has a
    height of its own: sized to its content it grew with every frame of an
    unfolding topic, its top edge climbing on a phone and the centred dialog
    re-centring on a desktop, so the whole panel shook. Now only the list inside
@@ -571,38 +578,19 @@
   /* Unfolding a topic must not drag the one you tapped up or down. */
   overflow-anchor: none;
 }
-.howto-list {
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow: hidden;
-}
-.howto-topic + .howto-topic {
-  box-shadow: inset 0 1px 0 var(--border);
-}
 .howto-head {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  min-height: 50px;
-  padding: 0.4rem 0.9rem 0.4rem 0.6rem;
-  border: none;
-  background: none;
-  color: var(--text);
   font: inherit;
-  font-weight: 600;
-  text-align: left;
   cursor: pointer;
-  transition: background var(--hover);
-}
-.howto-head:active {
-  background: color-mix(in srgb, var(--text) 11%, transparent);
 }
 .howto-head:focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid var(--green);
   outline-offset: -2px;
+}
+.howto-chevron {
+  display: grid;
+  transition:
+    transform var(--dur-normal) var(--ease-out),
+    color var(--hover);
 }
 .howto-open .howto-chevron {
   transform: rotate(90deg);
@@ -624,9 +612,8 @@
 .howto-steps {
   counter-reset: howto;
   list-style: none;
-  margin: 0 0.9rem 0 1.35rem;
-  padding: 0.15rem 0 0.9rem 1.05rem;
-  border-left: 1px solid var(--border);
+  margin: 0;
+  padding: 0.1rem 1rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
@@ -670,7 +657,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .howto-head:hover {
-    background: color-mix(in srgb, var(--text) 6%, transparent);
+    background: var(--fill);
   }
 }
 @media (prefers-reduced-motion: reduce) {
