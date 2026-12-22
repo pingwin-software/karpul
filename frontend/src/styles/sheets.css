@@ -193,6 +193,17 @@
   flex: 1;
   min-width: 0;
 }
+.people-pick-list {
+  transition: opacity var(--dur-normal) var(--ease-glide);
+}
+.people-pick-list.is-stale {
+  opacity: 0.45;
+}
+.people-pick-option mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}
 .people-pick-note {
   margin: 0;
   padding: 0.7rem;
@@ -1382,4 +1393,210 @@
 }
 .client-seat .field {
   margin: 0;
+}
+
+/* --- Picking a colleague (components/PassengerPicker.tsx) -------------------
+   The search field (`.sfield`, styles/controls.css) with *Cancel* beside it
+   and the names found in a grouped list under it; the names of the last
+   answer dim until the next one lands. */
+.psearch {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  animation: psearch-in var(--dur-gentle) var(--ease-glide) both;
+}
+@keyframes psearch-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.psearch-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.psearch-bar > .sfield {
+  flex: 1;
+  min-width: 0;
+}
+.psearch-cancel {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--green);
+  font-weight: 500;
+  font-size: 0.95rem;
+  transition: opacity var(--hover);
+}
+.psearch-cancel {
+  animation: psearch-cancel-in var(--dur-gentle) var(--ease-glide) both;
+}
+@keyframes psearch-cancel-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+.psearch-cancel:hover {
+  opacity: 0.7;
+}
+.psearch-list {
+  display: flex;
+  flex-direction: column;
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  position: relative;
+  /* The panel grows to its names where a browser can animate to a height of
+     `auto`; elsewhere it is simply that tall at once. */
+  interpolate-size: allow-keywords;
+  transition:
+    opacity var(--dur-normal) var(--ease-glide),
+    height var(--dur-gentle) var(--ease-glide);
+}
+/* An answer comes up as one layer, not name by name. */
+.psearch-rows {
+  display: flex;
+  flex-direction: column;
+  animation: psearch-in var(--dur-gentle) var(--ease-glide) both;
+}
+/* The lit name: one highlight that glides from row to row under the names. */
+.psearch-glow {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 52px;
+  background: var(--fill);
+  pointer-events: none;
+  transition: transform var(--dur-normal) var(--ease-glide);
+}
+/* Only a line of words (type more, nobody found): no panel, or it reads as a button. */
+.psearch-list.is-bare {
+  background: none;
+}
+.psearch-list.is-bare .psearch-note {
+  padding-block: 0.35rem 0.5rem;
+}
+.psearch-list.is-stale {
+  opacity: 0.45;
+}
+.psearch-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex: none;
+  height: 52px;
+  padding: 0 0.7rem;
+  border: none;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.98rem;
+  transition: background var(--hover);
+}
+/* A hairline between two names, from under the name as in a grouped list. */
+.psearch-option + .psearch-option::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto calc(0.7rem + 28px + 0.7rem);
+  border-top: 1px solid var(--border);
+}
+.psearch-option:active:not(:disabled) {
+  background: var(--fill-strong);
+}
+.psearch-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+/* What was typed is the part in full ink; the rest of the name steps back. */
+.psearch-name > mark {
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+}
+.psearch-add {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
+  transition:
+    background var(--dur-normal) var(--ease-glide),
+    color var(--dur-normal) var(--ease-glide);
+}
+/* The plus and the tick share the disc; taking a name turns one into the other. */
+.psearch-add > svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--dur-normal) var(--ease-glide),
+    transform var(--dur-gentle) var(--ease-glide);
+}
+.psearch-add > svg:last-child,
+.is-picked .psearch-add > svg:first-child {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.6);
+}
+.is-picked .psearch-add > svg:last-child {
+  opacity: 1;
+  transform: none;
+}
+.psearch-option.is-picked:disabled {
+  opacity: 1;
+}
+.psearch-option.is-picked .psearch-add,
+.psearch-option.is-lit .psearch-add {
+  background: var(--green);
+  color: #fff;
+}
+.psearch-note {
+  margin: 0;
+  padding: 0.9rem 0.9rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+  text-align: center;
+}
+.psearch-more {
+  border-top: 1px solid var(--border);
+  font-size: 0.84rem;
+}
+.psearch-wait {
+  display: flex;
+  flex-direction: column;
+  animation: live-pulse 1.4s ease-in-out infinite;
+}
+.psearch-ghost {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 52px;
+  padding: 0.5rem 0.7rem;
+}
+.psearch-ghost-face {
+  width: 28px;
+  height: 28px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .psearch,
+  .psearch-rows,
+  .psearch-cancel {
+    animation: none;
+  }
+  .psearch-list,
+  .psearch-glow,
+  .psearch-add > svg {
+    transition: none;
+  }
 }

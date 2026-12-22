@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aRide } from '../test/render'
-import { addable, fold } from './people'
+import { addable, fold, marks, searchable } from './people'
 
 const people = [
   { id: 1, display_name: 'Ana Petrović' },
@@ -32,5 +32,35 @@ describe('addable', () => {
 
   it('folds case and diacritics', () => {
     expect(fold('Đorđe Šćekić')).toBe('đorđe scekic')
+  })
+})
+
+describe('searchable', () => {
+  it('asks for nothing under two letters', () => {
+    expect(searchable('')).toBe('')
+    expect(searchable(' a ')).toBe('')
+    expect(searchable('a b')).toBe('a b')
+    expect(searchable('  ana   p ')).toBe('ana p')
+  })
+})
+
+describe('marks', () => {
+  const hits = (name: string, q: string) =>
+    marks(name, q)
+      .filter((m) => m.hit)
+      .map((m) => m.text)
+
+  it('finds what was typed, accents and case aside', () => {
+    expect(marks('Marko Jovanović', 'jov')).toEqual([
+      { text: 'Marko ', hit: false },
+      { text: 'Jov', hit: true },
+      { text: 'anović', hit: false },
+    ])
+    expect(hits('Đorđe Ilić', 'ILIC dord')).toEqual(['Đorđ', 'Ilić'])
+  })
+
+  it('leaves the name whole when nothing in it was typed', () => {
+    expect(marks('Ana Petrović', 'dj')).toEqual([{ text: 'Ana Petrović', hit: false }])
+    expect(marks('Ana Petrović', '')).toEqual([{ text: 'Ana Petrović', hit: false }])
   })
 })

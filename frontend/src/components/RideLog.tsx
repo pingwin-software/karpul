@@ -8,7 +8,8 @@ import { odometerSpan, kmDriven } from '../lib/odometer'
 import { atWheel, filterLog, passengerLabel, wheelBooked, logCsv, logTotals, sortLog, type LogKind, type LogSort, type SortKey } from '../lib/rideLog'
 import type { Ride } from '../lib/types'
 import { DatePicker } from './DatePicker'
-import { CarIcon, DownloadIcon, PeopleIcon, SearchIcon, TableIcon, XIcon } from './icons'
+import { CarIcon, DownloadIcon, PeopleIcon, TableIcon } from './icons'
+import { SearchField } from './SearchField'
 import { MonthSummaryView } from './MonthSummary'
 import { save } from '../lib/saveFile'
 import { SegThumb } from './Segmented'
@@ -154,15 +155,7 @@ export function RideLog({ onClose }: Props) {
             ]}
           />
         </div>
-        <label className="input-icon search log-search">
-          <SearchIcon size={16} />
-          <input type="search" placeholder={t.rideLog.search} aria-label={t.rideLog.search} value={query} onChange={(e) => setQuery(e.target.value)} />
-          {query && (
-            <button type="button" className="icon-btn icon-btn-sm input-clear" aria-label={t.common.close} onClick={() => setQuery('')}>
-              <XIcon size={16} />
-            </button>
-          )}
-        </label>
+        <SearchField className="log-search" label={t.rideLog.search} value={query} onChange={setQuery} />
       </div>
 
       {error && <p className="error">{error}</p>}

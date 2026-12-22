@@ -1,11 +1,12 @@
-import { useEffect, useId, useState } from 'react'
-import { api } from '../lib/api'
+import { useId, useState } from 'react'
 import { useT } from '../lib/i18n'
-import { fold } from '../lib/people'
-import type { AdminUser } from '../lib/types'
+import { useMe } from '../lib/me'
+import { marks, MIN_SEARCH } from '../lib/people'
+import { usePeopleSearch } from '../lib/usePeopleSearch'
 import { Avatar } from './Avatar'
-import { CheckIcon, ChevronDownIcon, SearchIcon } from './icons'
+import { CheckIcon, ChevronDownIcon } from './icons'
 import { Popover } from './Popover'
+import { SearchField } from './SearchField'
 
 export interface Driver {
   id: number
@@ -21,31 +22,26 @@ interface Props {
 
 /**
  * The form's driver line, for an admin adding a ride: the same line that
- * says who drives, made into a control. A tap lists everyone with an account,
- * with a search box, so a company car can be booked in a colleague's name.
+ * says who drives, made into a control. A tap opens a search over the people
+ * with an account, so a company car can be booked in a colleague's name.
+ * Until two letters are typed it offers only the driver chosen and you;
+ * nobody else is loaded before that (`usePeopleSearch`).
  * Everyone else gets the plain line (the ride is theirs).
  */
 export function DriverPicker({ value, meId, onChange }: Props) {
   const t = useT()
+  const me = useMe()
   const id = useId()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
-  const [people, setPeople] = useState<AdminUser[] | null>(null)
-  const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
+  const { q, people, stale, loading, failed, retry } = usePeopleSearch(query)
 
-  useEffect(() => {
-    if (!anchor || people !== null) return
-    api
-      .users()
-      .then(setPeople)
-      .catch(() => setFailed(true))
-  }, [anchor, people])
-
-  const q = fold(query.trim())
-  const shown = (people ?? [])
-    .filter((p) => !q || fold(`${p.display_name} ${p.username}`).includes(q))
-    // You first, then everyone by name.
-    .sort((a, b) => Number(b.id === meId) - Number(a.id === meId) || a.display_name.localeCompare(b.display_name))
+  const shown: Driver[] = q
+    ? // You first, then everyone the search found.
+      (people ?? []).map((p) => ({ id: p.id, name: p.display_name })).sort((a, b) => Number(b.id === meId) - Number(a.id === meId))
+    : value.id === meId
+      ? [value]
+      : [value, { id: meId, name: me.name }]
 
   return (
     <>
@@ -68,47 +64,45 @@ export function DriverPicker({ value, meId, onChange }: Props) {
       </button>
       {anchor && (
         <Popover id={id} role="dialog" aria-label={t.form.pickDriverTitle} anchor={anchor} align="stretch" className="people-pick" onClose={() => setAnchor(null)}>
-          <label className="input-icon people-pick-search">
-            <SearchIcon size={16} />
-            <input
-              type="search"
-              autoFocus
-              placeholder={t.form.searchPeople}
-              aria-label={t.form.searchPeople}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <div className="listbox people-pick-list" role="listbox" aria-label={t.form.pickDriverTitle}>
-            {people === null ? (
-              <p className="people-pick-note">{failed ? t.common.somethingWrong : t.common.loading}</p>
-            ) : shown.length === 0 ? (
+          <SearchField autoFocus autoCapitalize="words" label={t.form.searchPeople} loading={loading} maxLength={80} value={query} onChange={setQuery} />
+          <div className={stale ? 'listbox people-pick-list is-stale' : 'listbox people-pick-list'} role="listbox" aria-label={t.form.pickDriverTitle} aria-busy={loading}>
+            {shown.map((p) => {
+              const on = p.id === value.id
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="option"
+                  aria-selected={on}
+                  aria-label={p.name}
+                  className={on ? 'option option-on people-pick-option' : 'option people-pick-option'}
+                  disabled={stale}
+                  onClick={() => {
+                    onChange(p)
+                    setAnchor(null)
+                  }}
+                >
+                  <Avatar name={p.name} size="sm" />
+                  <span className="option-text">
+                    {marks(p.name, q).map((m, k) => (m.hit ? <mark key={k}>{m.text}</mark> : <span key={k}>{m.text}</span>))}
+                    {p.id === meId && <span className="control-hint">{t.detail.you}</span>}
+                  </span>
+                  {on && <CheckIcon size={18} />}
+                </button>
+              )
+            })}
+            {q === '' ? (
+              <p className="people-pick-note">{t.detail.searchMin(MIN_SEARCH)}</p>
+            ) : failed ? (
+              <p className="people-pick-note">
+                {t.common.somethingWrong}{' '}
+                <button type="button" className="link" onClick={retry}>
+                  {t.offline.retry}
+                </button>
+              </p>
+            ) : shown.length === 0 && !loading ? (
               <p className="people-pick-note">{t.form.noPeople}</p>
-            ) : (
-              shown.map((p) => {
-                const on = p.id === value.id
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="option"
-                    aria-selected={on}
-                    className={on ? 'option option-on people-pick-option' : 'option people-pick-option'}
-                    onClick={() => {
-                      onChange({ id: p.id, name: p.display_name })
-                      setAnchor(null)
-                    }}
-                  >
-                    <Avatar name={p.display_name} size="sm" />
-                    <span className="option-text">
-                      {p.display_name}
-                      <span className="control-hint">{p.id === meId ? t.detail.you : `@${p.username}`}</span>
-                    </span>
-                    {on && <CheckIcon size={18} />}
-                  </button>
-                )
-              })
-            )}
+            ) : null}
           </div>
         </Popover>
       )}

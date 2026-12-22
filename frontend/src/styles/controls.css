@@ -1067,3 +1067,115 @@ button.switch-row {
     animation: none;
   }
 }
+
+/* --- The search field (components/SearchField.tsx) ---------------------------
+   Every search box in the app, the way a phone draws one: a grey capsule with
+   the glass at its head and a round clear button at its end once something is
+   typed. The glass turns green with the focus, and into a ring that spins
+   while the server is asked, in the same spot, so nothing moves. */
+.sfield {
+  position: relative;
+  display: block;
+}
+.sfield > input {
+  height: 44px;
+  padding: 0 2.6rem 0 2.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+  /* 16px and up: a phone does not zoom into the page on focus. */
+  font-size: 1rem;
+}
+/* The field has its own clear button; Chrome and Safari would add a second. */
+.sfield > input::-webkit-search-cancel-button,
+.sfield > input::-webkit-search-decoration {
+  appearance: none;
+  display: none;
+}
+.sfield > input::placeholder {
+  color: var(--muted);
+}
+.sfield-glyph {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  width: 17px;
+  height: 17px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.sfield-glyph > * {
+  position: absolute;
+  inset: 0;
+  transition:
+    opacity var(--dur-normal) var(--ease-glide),
+    transform var(--dur-normal) var(--ease-glide);
+}
+.sfield:focus-within .sfield-glyph {
+  color: var(--green);
+}
+.sfield-spin {
+  border: 2px solid var(--fill-strong);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.6);
+  animation: sfield-spin 0.7s linear infinite paused;
+}
+.sfield.is-loading .sfield-glyph > svg {
+  opacity: 0;
+  transform: scale(0.6);
+}
+.sfield.is-loading .sfield-spin {
+  opacity: 1;
+  transform: none;
+  animation-play-state: running;
+}
+@keyframes sfield-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.sfield-clear {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  color: var(--surface);
+  animation: sfield-pop var(--dur-fast) var(--ease-glide) both;
+}
+/* The disc is drawn smaller than the 44px it is tapped on. */
+.sfield-clear::before {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: background var(--hover);
+}
+.sfield-clear > svg {
+  position: relative;
+}
+.sfield-clear:hover::before {
+  background: var(--text);
+}
+@keyframes sfield-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sfield-clear {
+    animation: none;
+  }
+  .sfield-glyph > * {
+    transition: none;
+  }
+}

@@ -41,6 +41,14 @@ are in the last two and must stay last). The tokens (`styles/tokens.css`, the da
   is 16px with a slight negative tracking; a title is 700 and tighter.
 - **Controls** (`styles/controls.css`). A field is filled (`--fill`), with no stroke until it has
   the focus (a tint edge and a soft ring); the custom pickers and the route box follow it. The
+  search box is one component everywhere (`components/SearchField.tsx`, `.sfield`): a capsule with
+  the glass at its head, which turns into a spinning ring in the same spot while the server is
+  asked, and a round clear button at its end that keeps the focus; Escape empties it before it
+  closes anything. A search over people (`PassengerPicker`, the admin's `DriverPicker`) loads
+  nobody until two letters are typed (`lib/usePeopleSearch.ts`, `GET /api/people?q=`): it waits
+  for the typing to rest, drops the answer to an older query, keeps the last names dimmed while
+  the next come, shows what was typed in bold in each name, and in `PassengerPicker` one highlight
+  glides between the names with the arrows. The
   switch is iOS's: a capsule track that turns green (`--switch-on`) under a white knob. The
   segmented control (`SegThumb`, `components/Segmented.tsx`) is a grey capsule with the picked
   choice on a white thumb, one element that slides; with more choices than fit side by side in a
