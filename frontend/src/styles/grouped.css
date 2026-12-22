@@ -84,6 +84,21 @@ button.group-row:active {
 .tile-orange {
   background: #ff9500;
 }
+.tile-red {
+  background: #ff3b30;
+}
+.tile-pink {
+  background: #ff2d55;
+}
+.tile-indigo {
+  background: #5856d6;
+}
+.tile-gray {
+  background: #8e8e93;
+}
+.tile-brown {
+  background: #a2845e;
+}
 
 /* --- New ride (components/AddRideButton.tsx) ------------------------------
    The sheet's three rows, on the sheet's white: the group takes the grey. */
@@ -289,7 +304,7 @@ button.group-row:active {
   color: var(--muted);
 }
 .you .group-row {
-  --group-inset: 3.25rem;
+  --group-inset: 3.75rem;
   min-height: 52px;
   padding: 0.5rem 1rem;
 }
@@ -300,10 +315,14 @@ button.group-row:active {
   justify-content: space-between;
   gap: 0.5rem;
 }
-.you-switches {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+/* The answers of a setting picked on its row (Sidebar.tsx, `ChoiceRow`): the
+   tick trails the one in force. */
+.choice-item {
+  justify-content: space-between;
+  min-width: 11rem;
+}
+.choice-tick {
+  color: var(--green);
 }
 
 /* --- The dock's view switch (components/Sidebar.tsx, `Dock`) -------------- */

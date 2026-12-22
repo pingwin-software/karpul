@@ -53,7 +53,9 @@ main,
   gap: 0.25rem;
 }
 
-/* Live indicator: a small lamp next to the day menu. */
+/* Live indicator: a small lamp in the top bar, lit only while something is
+   wrong (connecting, or live updates down); live is the normal state and
+   shows nothing. */
 .live {
   display: inline-grid;
   place-items: center;

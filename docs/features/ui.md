@@ -184,7 +184,8 @@ ground's own). The dark tokens live under both `:root[data-theme='dark']` and th
 `prefers-color-scheme` media query (so a dark phone never paints light before the script runs);
 the rules that were never tokens (the pastel avatars, the toast, the error text, the dark ink on
 the bright dark-theme green) key off `data-resolved`. The switch (`ThemeSwitch`) sits above the
-language switch under *Settings*.
+language switch in the dock's *Settings* card; on the *You* tab both are rows of the *Settings*
+list that say how they stand and open their answers as a menu (`ChoiceRow` in `Sidebar.tsx`).
 
 **Screen structure: three places.** The views are `View` in `lib/selection.ts`, remembered in
 `localStorage` (`karpul.view`):
@@ -204,8 +205,9 @@ language switch under *Settings*.
 - **Cars** (`day`). The shared cars' day as a timetable (below).
 - **You** (`you`, a phone's third tab). `YouPage` in `components/Sidebar.tsx`: your account on
   top, then grouped lists of everything that is not about one ride: *Your rides* (`MyRides`),
-  *Shared cars* (`SharedCars`: how they stand, managed on the same cards by admins, who also get
-  the *Usage* tab), the *Shared car guide* (`CarGuide`), *Manage* for admins (approvals, the
+  *Car status* (`SharedCars`: how they stand; the timetable is the *Cars* place, so the row is
+  named for what it adds; an admin has it as *Shared cars* under *Manage*, the pool on the same
+  cards and the *Usage* tab), every row's mark on a coloured tile (`Item.tile`), the *Shared car guide* (`CarGuide`), *Manage* for admins (approvals, the
   garage list, people, places, every ride, the log), *Settings* (*Notifications*, whose row says *On* or, in amber, *Off* for this browser (`Item.value`, the `usePush` state; every `usePush` looks again when one of them switches, `karpul:push-changed`), and an amber dot on the folded *Settings* card of the `Dock` while they are off, *Install the
   app* while the browser can, the theme and the language) and *Help* (*How to use Karpul*,
   *What's new*, *Take the tour*, *Contact support*, *Report a bug or send feedback*). It used to
@@ -223,7 +225,7 @@ the one question that matters first, who drives: *Shared car*, *My car* or *I ne
 who meant to book a shared car used to ask for a seat instead; three plainly worded rows end that.
 The answer opens `RideForm` on that kind (`kind`), or the request form. It is deliberately the
 only add control. The title at the top of a phone is a large title that scrolls away with the page
-(`.topbar-title`); the live lamp sits beside it.
+(`.topbar-title`); the live lamp sits beside it, shown only while the socket is connecting or down.
 
 *Cars* is the day plan (`components/DayPlan.tsx`, the arithmetic in `lib/dayPlan.ts`, tested in `dayPlan.test.ts`) is
 one day for scheduling the company cars, drawn as one *road* per car: every active pool car (free

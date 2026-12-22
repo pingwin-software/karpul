@@ -264,6 +264,9 @@
   margin-top: 0.6rem;
   font-weight: 600;
 }
+.empty-card .empty-add {
+  margin-top: 1rem;
+}
 .empty-card > span:last-child {
   font-size: 0.86rem;
   color: var(--muted);

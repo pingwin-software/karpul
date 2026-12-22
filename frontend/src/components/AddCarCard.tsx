@@ -5,14 +5,17 @@ interface Props {
   isPast: boolean
   /** Title when there is nothing yet; the default speaks of a day. */
   emptyTitle?: string
+  /** The next step, on the card itself: a phone's empty *Rides* opens *New ride* from here. */
+  onAdd?: () => void
 }
 
 /**
  * The placeholder shown where a ride would be: "nothing yet" or
- * "nothing went". It does not add a ride itself; that is the floating plus
- * (components/AddRideButton.tsx), which needs no pointing at.
+ * "nothing went". With `onAdd` it also carries the next step: the floating
+ * plus (components/AddRideButton.tsx) has no words on it, so an empty list
+ * says them.
  */
-export function AddCarCard({ isPast, emptyTitle }: Props) {
+export function AddCarCard({ isPast, emptyTitle, onAdd }: Props) {
   const t = useT()
   if (isPast) {
     return (
@@ -26,6 +29,11 @@ export function AddCarCard({ isPast, emptyTitle }: Props) {
     <div className="card empty-card">
       <Badge />
       <strong>{emptyTitle ?? t.empty.noRidesDay}</strong>
+      {onAdd && (
+        <button type="button" className="btn btn-primary empty-add" onClick={onAdd}>
+          {t.empty.addFirst}
+        </button>
+      )}
     </div>
   )
 }

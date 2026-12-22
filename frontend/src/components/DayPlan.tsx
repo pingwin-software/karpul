@@ -141,7 +141,8 @@ export function DayPlan({ date, rides, cars, loading, isPast, selectedId, onSele
   for (let h = axis.from; h <= axis.to; h += 60) hours.push(h)
   const step = (n: number) => onDate(toISODate(addDays(parseISODate(date), n)))
   const showNow = isToday && now >= axis.from && now <= axis.to
-  const nearNow = (h: number) => showNow && Math.abs(h - now) < 25
+  // An hour this close to now would sit under now's own, wider label ("1111:27").
+  const nearNow = (h: number) => showNow && Math.abs(h - now) < 35
   const style = { '--plan-hours': (axis.to - axis.from) / 60 } as CSSProperties
   const empty = pool.length === 0 && own.length === 0
 
