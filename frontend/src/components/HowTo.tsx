@@ -12,8 +12,9 @@ function rich(text: string): ReactNode[] {
 /**
  * The app's own how-to: a topic per thing people come to do, each folding
  * open to a few numbered steps that name the controls as the screen does.
- * A topic unfolds the way a drawer group does (a grid row from 0fr to 1fr,
- * inert while shut) and its steps follow one after another.
+ * The topics are one grouped list (`.group`), each row with a disclosure
+ * chevron; a topic unfolds as a grid row from 0fr to 1fr (inert while shut)
+ * and its steps follow one after another.
  * The words are `howTo` in `lib/i18n.ts` (both languages; the longer version
  * is docs/user-guide.md, keep them in step); the admin topic shows to admins
  * only. Its foot is the way to a person (`SupportSheet`).
@@ -45,16 +46,18 @@ export function HowTo({ isAdmin, onSupport, onClose }: { isAdmin: boolean; onSup
         </button>
       }
     >
-      <div className="howto-list">
+      <ul className="group howto-list">
         {topics.map((topic: HowToTopic, i: number) => {
           const shown = open.has(i)
           return (
-            <div key={topic.title} className={shown ? 'howto-topic howto-open' : 'howto-topic'}>
-              <button type="button" className="howto-head" aria-expanded={shown} aria-controls={`howto-${i}`} onClick={() => toggle(i)}>
-                <span className="drawer-group-chevron howto-chevron" aria-hidden="true">
-                  <ChevronRightIcon size={14} />
+            <li key={topic.title} className={shown ? 'howto-topic howto-open' : 'howto-topic'}>
+              <button type="button" className="group-row howto-head" aria-expanded={shown} aria-controls={`howto-${i}`} onClick={() => toggle(i)}>
+                <span className="group-text">
+                  <strong>{topic.title}</strong>
                 </span>
-                <span>{topic.title}</span>
+                <span className="group-chevron howto-chevron" aria-hidden="true">
+                  <ChevronRightIcon size={16} />
+                </span>
               </button>
               <div id={`howto-${i}`} className="howto-body" inert={!shown}>
                 <div className="howto-clip">
@@ -67,10 +70,10 @@ export function HowTo({ isAdmin, onSupport, onClose }: { isAdmin: boolean; onSup
                   </ol>
                 </div>
               </div>
-            </div>
+            </li>
           )
         })}
-      </div>
+      </ul>
     </Sheet>
   )
 }
