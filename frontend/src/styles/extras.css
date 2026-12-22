@@ -1167,28 +1167,14 @@
   right: 10px;
   z-index: 800;
 }
-.map-search-icon {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 1;
-  color: var(--muted);
-  pointer-events: none;
+/* The app's search field (`.sfield`), lifted off the map on a solid surface. */
+.map-search .sfield {
+  flex: 1;
+  min-width: 0;
 }
-.map-search .place-input input {
-  width: 100%;
-  height: 42px;
-  padding-left: 38px;
-  border: none;
-  border-radius: 21px;
+.map-search .sfield > input {
   background: var(--surface);
   box-shadow: var(--shadow-pop);
-  font-size: 0.95rem;
-}
-.map-search .place-input input:focus {
-  outline: 2px solid var(--green);
-  outline-offset: 0;
 }
 .map-pick .map-canvas {
   height: min(48vh, 360px);
@@ -1455,9 +1441,49 @@
   align-items: center;
   gap: 0.25rem;
 }
-.place-input input {
+/* The field itself: its input, and at its end the ring that spins while the
+   server is asked or the round button that empties it (the search field's own,
+   `.sfield-spin` and `.sfield-clear` in controls.css). */
+.place-field {
+  position: relative;
   flex: 1;
   min-width: 0;
+  display: block;
+}
+.place-field > input {
+  width: 100%;
+}
+.place-field:focus-within > input {
+  padding-right: 2.6rem;
+}
+.place-field-spin {
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  width: 17px;
+  height: 17px;
+  margin-top: -8.5px;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-normal) var(--ease-glide),
+    transform var(--dur-normal) var(--ease-glide);
+}
+.place-field.is-loading .place-field-spin {
+  opacity: 1;
+  transform: none;
+  animation-play-state: running;
+}
+/* What was typed is the part in bold; the last suggestions dim until the next come. */
+.place-list .option-text mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}
+.place-list {
+  transition: opacity var(--dur-normal) var(--ease-glide);
+}
+.place-list.is-stale {
+  opacity: 0.5;
 }
 /* The way to the map beside a place: a labelled chip in the accent, so it
    reads as a control at a glance; solid once the place is pinned. */

@@ -5,7 +5,7 @@ import { useT } from '../lib/i18n'
 import { useLocale } from '../lib/locale'
 import { mapsOn, useMapConfig } from '../lib/places'
 import type { Point } from '../lib/types'
-import { LocateIcon, SearchIcon } from './icons'
+import { LocateIcon } from './icons'
 import { PlaceInput } from './PlaceInput'
 import { HOME_VIEW } from '../lib/maps'
 import { loadLeaflet } from '../lib/leaflet'
@@ -152,8 +152,8 @@ export function MapPicker({ initial, near, onPick, onCancel, embedded = false, o
         {!embedded && (
           // Enter picks a suggestion, never submits the form the picker sits in.
           <div className="map-search" onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}>
-            <SearchIcon size={18} className="map-search-icon" />
             <PlaceInput
+              search
               label={t.map.searchAddress}
               placeholder={t.map.searchPlaceholder}
               value={query}
