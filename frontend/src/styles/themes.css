@@ -198,10 +198,10 @@
     max-width: none;
     max-height: calc(100dvh - 1.5rem);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    animation: sheet-up 0.3s var(--ease-out);
+    animation: sheet-up 0.42s var(--ease-sheet);
   }
   .backdrop-closing .panel-sheet {
-    animation: sheet-down 0.22s var(--ease-in) forwards;
+    animation: sheet-down 0.3s var(--ease-sheet) forwards;
   }
   .panel-sheet .panel-grab {
     display: block;
@@ -215,10 +215,10 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    animation: sheet-up 0.3s var(--ease-out);
+    animation: sheet-up 0.42s var(--ease-sheet);
   }
   .backdrop-closing .panel-place {
-    animation: sheet-down 0.22s var(--ease-in) forwards;
+    animation: sheet-down 0.3s var(--ease-sheet) forwards;
   }
   .place-dialog-top {
     padding-top: calc(0.6rem + env(safe-area-inset-top));

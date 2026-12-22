@@ -144,6 +144,26 @@ only ever holds the ones meant for you, and they wear a lock (`LockIcon`, the *P
 is off every list and its own goes with it (`guests.forget`; ids are handed on). Tests:
 `tests/test_private_rides.py`, `CarDetail.test.tsx`, `e2e/private.spec.ts`.
 
+**Guest groups** (`GuestGroup`, `GroupMember`, `Ride.guest_groups`, an `ADDED_COLUMNS` column). Beside the list
+a driver keeps up to `MAX_GUEST_GROUPS` (10) named groups (the football lot, the neighbours), and says for each
+private ride which of them it is for; someone may be in several, and need not be on the guest list.
+`Ride.guest_groups` is the ids, comma-separated, `0` standing for the guest list itself: empty is the guest
+list alone (every private ride from before groups, and what a ride gets when the form says nothing), `"-"` is
+nobody. On the wire it is a list (`RideCreate` / `RideUpdate` / `RideRead.guest_groups`; `[]` on a ride that is
+not private, and wiped when one stops being private). `services.ride_guest_ids(session, ride)` is who a ride is
+for and replaces the bare guest list in `access.invited`, `audience` and `drop_unlisted_waiters`;
+`services.invites(session, user_id)` is what one account is let into, asked once for the board
+(`Invites.covers(ride)`, in `visible_to`). A group only counts while it is the driver's own (`check_groups` is a
+422 on create and edit, and both lookups pair a group with its owner, because SQLite hands ids on), so an admin
+editing someone's ride never sends the field and the ride keeps its own. `GET /api/guests` carries
+`groups: [{id, name, members}]`; `POST /api/guests/groups`, `PATCH` / `DELETE /api/guests/groups/{id}` and
+`PUT` / `DELETE /api/guests/groups/{id}/members/{user_id}` change them, each answering the whole list. Out of a
+group is out of its rides' queues like off the list (`_settle`), a seat already taken stays; a deleted group
+is struck from the driver's rides, and one that was for it alone is then for nobody, never for the guest list
+by accident. On screen: the *Guest list* sheet has its lists as chips (*All guests*, the groups, *New group*),
+one open at a time, and the ride form shows *Who it is for* under *Private ride* once the driver has a group
+(`audienceSize` in `lib/guests.ts` counts the people picked, each once). Tests: `tests/test_guest_groups.py`.
+
 **Adding a ride.** `RideForm` is one form at two depths, switched by the segmented control
 stuck to the head of the sheet's body and remembered as `karpul.formMode` (*Simple* is the
 default). Simple asks only what a ride cannot be made without: the car, the seats, the day and

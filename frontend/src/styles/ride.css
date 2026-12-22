@@ -97,10 +97,10 @@
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  animation: ride-page-in var(--dur-gentle) var(--ease-out);
+  animation: ride-page-in 0.38s var(--ease-sheet);
 }
 .ride-page-closing {
-  animation: ride-page-out var(--dur-normal) var(--ease-in) forwards;
+  animation: ride-page-out 0.26s var(--ease-sheet) forwards;
   pointer-events: none;
 }
 .ride-page-bar {
@@ -829,7 +829,7 @@
 .odo-strip {
   display: flex;
   flex-direction: column;
-  transition: transform 450ms var(--ease-bounce);
+  transition: transform 450ms var(--ease-glide);
 }
 .odo-strip > span {
   display: grid;
@@ -1142,7 +1142,7 @@
   fill: var(--text);
 }
 .wash-card-on .wash-car {
-  animation: wash-pop 400ms var(--ease-bounce);
+  animation: wash-pop 400ms var(--ease-glide);
   transform-origin: 62px 42px;
   transform-box: view-box;
 }
@@ -1271,7 +1271,7 @@
   animation: odo-glint 3.2s var(--ease-smooth) infinite;
 }
 .report-idle .odo-wheel:nth-last-child(2) {
-  animation: odo-nudge 3.2s var(--ease-bounce) infinite;
+  animation: odo-nudge 3.2s var(--ease-smooth) infinite;
 }
 .report-idle .battery-none .battery-cell::before {
   content: '';
@@ -1310,11 +1310,8 @@
   100% {
     transform: translateY(0);
   }
-  78% {
+  82% {
     transform: translateY(-3px);
-  }
-  86% {
-    transform: translateY(1px);
   }
 }
 @keyframes battery-hint {

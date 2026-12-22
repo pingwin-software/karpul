@@ -12,7 +12,20 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import object_session, selectinload
 from sqlmodel import Session, col, func, or_, select
 
-from .models import Booking, CarType, CorporateCar, Guest, PushSubscription, Ride, RideMessage, RideRequest, User, WaitlistEntry
+from .models import (
+    Booking,
+    CarType,
+    CorporateCar,
+    GroupMember,
+    Guest,
+    GuestGroup,
+    PushSubscription,
+    Ride,
+    RideMessage,
+    RideRequest,
+    User,
+    WaitlistEntry,
+)
 from .schemas import MAX_STOPS, Point
 
 
@@ -160,6 +173,7 @@ def to_ride_read_dict(ride: Ride, extras: BoardExtras | None = None) -> dict:
     data["points"] = load_points(ride.points)
     data["proposal"] = json.loads(ride.proposal) if ride.proposal else None
     data["share_key"] = share_key(ride)
+    data["guest_groups"] = ride_groups(ride) if ride.is_private else []
     return data
 
 
@@ -204,13 +218,88 @@ def host_ids(session: Session, user_id: int | None) -> set[int]:
     return set(session.exec(select(Guest.owner_id).where(Guest.guest_id == user_id)).all())
 
 
+def ride_groups(ride: Ride) -> list[int]:
+    """Which of the driver's lists a private ride is for (`Ride.guest_groups`):
+    group ids, 0 standing for the guest list itself."""
+    text = ride.guest_groups
+    if not text:
+        return [0]
+    return [int(part) for part in text.split(",") if part.isdigit()]
+
+
+def groups_to_text(groups: list[int] | None) -> str:
+    """The column for a chosen set of lists: None is the guest list alone, an
+    empty choice is nobody (never, by accident, the guest list)."""
+    if groups is None:
+        return ""
+    return ",".join(str(g) for g in sorted(set(groups))) or "-"
+
+
+def ride_guest_ids(session: Session, ride: Ride) -> set[int]:
+    """The accounts a private ride is for: the driver's guest list and the
+    members of the driver's groups, whichever the ride names. A group id only
+    counts while it is the driver's own (ids are handed on)."""
+    if ride.driver_id is None:
+        return set()
+    chosen = ride_groups(ride)
+    ids = guest_ids(session, ride.driver_id) if 0 in chosen else set()
+    named = [g for g in chosen if g]
+    if named:
+        ids.update(
+            session.exec(
+                select(GroupMember.user_id)
+                .join(GuestGroup, col(GuestGroup.id) == GroupMember.group_id)
+                .where(GuestGroup.owner_id == ride.driver_id, col(GroupMember.group_id).in_(named))
+            ).all()
+        )
+    return ids
+
+
+@dataclass(frozen=True)
+class Invites:
+    """What one account is let into, asked once for a whole list of rides:
+    the drivers whose guest list it is on, and the groups it is in, each with
+    its owner."""
+
+    hosts: frozenset[int]
+    groups: frozenset[tuple[int, int]]
+
+    def covers(self, ride: Ride) -> bool:
+        if ride.driver_id is None:
+            return False
+        return any(
+            (ride.driver_id in self.hosts) if g == 0 else ((ride.driver_id, g) in self.groups) for g in ride_groups(ride)
+        )
+
+
+def invites(session: Session, user_id: int | None) -> Invites:
+    if user_id is None:
+        return Invites(frozenset(), frozenset())
+    groups = session.exec(
+        select(GuestGroup.owner_id, GuestGroup.id)
+        .join(GroupMember, col(GroupMember.group_id) == GuestGroup.id)
+        .where(GroupMember.user_id == user_id)
+    ).all()
+    return Invites(frozenset(host_ids(session, user_id)), frozenset((o, g) for o, g in groups))  # type: ignore[misc]
+
+
+def check_groups(session: Session, driver_id: int | None, groups: list[int] | None) -> None:
+    """A ride names only its driver's own groups."""
+    named = {g for g in groups or [] if g}
+    if not named:
+        return
+    own = set(session.exec(select(GuestGroup.id).where(GuestGroup.owner_id == driver_id)).all())
+    if any(g < 0 for g in groups or []) or not named <= own:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A private ride is for your own guest groups")
+
+
 def drop_unlisted_waiters(session: Session, ride: Ride) -> bool:
     """A private ride's queue holds only the driver's guests: whoever queued
     before the ride went private, or was taken off the list since, stops
     waiting. Returns whether anyone went."""
     if not ride.is_private or not ride.waitlist:
         return False
-    guests = guest_ids(session, ride.driver_id)
+    guests = ride_guest_ids(session, ride)
     gone = [e for e in ride.waitlist if e.user_id not in guests]
     for entry in gone:
         ride.waitlist.remove(entry)
@@ -224,6 +313,7 @@ def ride_to_create_dict(ride: Ride) -> dict:
     data["stops"] = stops_from_text(ride.stops)
     data["stops_before"] = stops_from_text(ride.stops_before)
     data["points"] = load_points(ride.points)
+    data["guest_groups"] = ride_groups(ride) if ride.guest_groups else None
     return data
 
 

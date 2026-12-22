@@ -15,7 +15,7 @@ import { Avatar } from './Avatar'
 import { DriverPicker, type Driver } from './DriverPicker'
 import { ChevronRightIcon, HandIcon, PinIcon, PlusIcon, XIcon } from './icons'
 import { GuestList } from './GuestList'
-import { useGuestList } from '../lib/guests'
+import { audienceSize, useGuestList } from '../lib/guests'
 import { SegThumb } from './Segmented'
 import { Sheet } from './Sheet'
 import { CarField, ExtrasFields, RepeatField, SeatsField, WayBackField, WhenField } from './RideFormParts'
@@ -104,7 +104,11 @@ export function RideForm({ date, userName, cars, existing, template, request = n
   const [name, setName] = useKept('rideForm.name', seed?.name ?? '')
   const [isPrivate, setIsPrivate] = useKept('rideForm.isPrivate', fill?.is_private ?? false)
   const [guestsOpen, setGuestsOpen] = useState(false)
-  const guestCount = useGuestList().guests.length
+  const guestList = useGuestList()
+  // Which of your lists a private ride is for: 0 is the guest list, else a group's id.
+  const [forLists, setForLists] = useKept<number[]>('rideForm.forLists', fill?.is_private && fill.guest_groups ? fill.guest_groups : [0])
+  const chosenLists = forLists.filter((id) => id === 0 || guestList.groups.some((g) => g.id === id))
+  const guestCount = audienceSize(guestList, chosenLists)
   const [passengersManage, setPassengersManage] = useKept('rideForm.passengersManage', fill?.passengers_manage ?? false)
   const [passengersAddStops, setPassengersAddStops] = useKept('rideForm.passengersAddStops', fill?.passengers_add_stops ?? true)
   const [coffee, setCoffee] = useKept('rideForm.coffee', fill?.coffee_please ?? false)
@@ -184,6 +188,7 @@ export function RideForm({ date, userName, cars, existing, template, request = n
     setNotes(r?.notes ?? '')
     setPassengersManage(r?.passengers_manage ?? false)
     setIsPrivate(r?.is_private ?? false)
+    setForLists(r?.is_private && r.guest_groups ? r.guest_groups : [0])
     setPassengersAddStops(r?.passengers_add_stops ?? true)
     setCoffee(r?.coffee_please ?? false)
     setPlate(r ? r.plate : (base.plate ?? ''))
@@ -371,6 +376,8 @@ export function RideForm({ date, userName, cars, existing, template, request = n
       name: name.trim(),
       // A shared car is everyone's: its ride is never private (the server says the same).
       is_private: carType === 'own' && isPrivate,
+      // Your own lists, so only for a ride you drive; anyone else's keeps its own.
+      guest_groups: carType === 'own' && isPrivate && ownRide ? chosenLists : undefined,
       passengers_manage: passengersManage,
       passengers_add_stops: passengersAddStops,
       coffee_please: coffee,
@@ -486,10 +493,31 @@ export function RideForm({ date, userName, cars, existing, template, request = n
               <label className="switch-row">
                 <span className="switch-row-text">
                   <span className="switch-row-title">{t.form.private}</span>
-                  {isPrivate && <span className="switch-row-desc">{ownRide ? t.form.privateHint(guestCount) : t.form.privateHintFor(listDriver)}</span>}
+                  {isPrivate && <span className="switch-row-desc">{ownRide ? t.form.privateHint(guestCount, guestList.groups.length > 0) : t.form.privateHintFor(listDriver)}</span>}
                 </span>
                 <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
               </label>
+            )}
+            {carType === 'own' && isPrivate && ownRide && guestList.groups.length > 0 && (
+              <div className="switch-row form-for" role="group" aria-label={t.guests.forWhom}>
+                <span className="switch-row-title">{t.guests.forWhom}</span>
+                <span className="form-for-chips">
+                  {[{ id: 0, name: t.guests.everyone }, ...guestList.groups].map((g) => {
+                    const on = chosenLists.includes(g.id)
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        className={on ? 'chip chip-on' : 'chip'}
+                        aria-pressed={on}
+                        onClick={() => setForLists(on ? chosenLists.filter((id) => id !== g.id) : [...chosenLists, g.id])}
+                      >
+                        {g.name}
+                      </button>
+                    )
+                  })}
+                </span>
+              </div>
             )}
             {carType === 'own' && isPrivate && ownRide && (
               <button type="button" className="switch-row form-guests" onClick={() => setGuestsOpen(true)}>

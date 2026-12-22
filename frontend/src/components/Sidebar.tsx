@@ -157,7 +157,7 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
     },
     {
       label: t.tour.menu,
-      icon: 'book',
+      icon: 'compass',
       onSelect: pick(onTour),
     },
     {

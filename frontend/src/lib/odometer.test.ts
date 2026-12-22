@@ -34,6 +34,7 @@ const ride = (legs: DriveLeg[], over: Partial<Ride> = {}): Ride =>
     coffee_please: false,
     name: '',
     is_private: false,
+    guest_groups: [],
     share_key: '',
     added_by_name: '',
     plate: '',

@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { addDays, fmtShortDate, parseISODate, startOfWeek, toISODate, todayISO } from '../lib/dates'
 import { useT } from '../lib/i18n'
 import { intlTag } from '../lib/locale'
@@ -76,11 +76,11 @@ interface CalendarProps {
   onPick: (iso: string) => void
   busy?: (iso: string) => string | null
   onMonth?: (iso: string) => void
-  /** The ride form's calendar: the days cascade in and the month slides. */
-  flashy?: boolean
+  /** The ride form's calendar, laid into the form: as wide as its card, and the month slides the way you went. */
+  inline?: boolean
 }
 
-function Calendar({ value, onPick, busy, onMonth, flashy }: CalendarProps) {
+function Calendar({ value, onPick, busy, onMonth, inline }: CalendarProps) {
   const t = useT()
   const selected = parseISODate(value)
   const [view, setView] = useState(() => new Date(selected.getFullYear(), selected.getMonth(), 1))
@@ -101,21 +101,19 @@ function Calendar({ value, onPick, busy, onMonth, flashy }: CalendarProps) {
   }
 
   return (
-    <div className={flashy ? 'cal cal-flashy' : 'cal'}>
+    <div className={inline ? 'cal cal-inline' : 'cal'}>
       <div className="cal-head">
         <button type="button" className="icon-btn" aria-label={t.dates.prevMonth} onClick={() => shift(-1)}>
           <ChevronLeftIcon />
         </button>
-        <strong key={flashy ? monthLabel : undefined} className={flashy ? 'cal-month' : undefined}>
-          {monthLabel}
-        </strong>
+        <strong className={inline ? 'cal-month' : undefined}>{monthLabel}</strong>
         <button type="button" className="icon-btn" aria-label={t.dates.nextMonth} onClick={() => shift(1)}>
           <ChevronRightIcon />
         </button>
       </div>
       <div
-        key={flashy ? monthLabel : undefined}
-        className={flashy ? `cal-grid ${dir < 0 ? 'cal-from-left' : dir > 0 ? 'cal-from-right' : ''}` : 'cal-grid'}
+        key={inline ? monthLabel : undefined}
+        className={inline && dir ? `cal-grid ${dir < 0 ? 'cal-from-left' : 'cal-from-right'}` : 'cal-grid'}
         role="grid"
       >
         {weekdays.map((w, i) => (
@@ -123,7 +121,7 @@ function Calendar({ value, onPick, busy, onMonth, flashy }: CalendarProps) {
             {w}
           </span>
         ))}
-        {cells.map((d, i) => {
+        {cells.map((d) => {
           const iso = toISODate(d)
           const why = busy?.(iso) ?? null
           const cls = [
@@ -143,7 +141,6 @@ function Calendar({ value, onPick, busy, onMonth, flashy }: CalendarProps) {
               aria-pressed={iso === value}
               aria-label={why ? `${fmtShortDate(iso)}: ${why}` : fmtShortDate(iso)}
               title={why ?? undefined}
-              style={flashy ? ({ '--i': (i % 7) + Math.floor(i / 7) } as CSSProperties) : undefined}
               disabled={!!why && iso !== value}
               onClick={() => onPick(iso)}
             >
@@ -170,17 +167,62 @@ function Calendar({ value, onPick, busy, onMonth, flashy }: CalendarProps) {
 
 /**
  * The ride form's day: one big button, a tear-off calendar page with the day
- * spelled out beside it, that opens the month. Picking a day rolls the new date
- * into the page and sends a thin light across the card.
+ * spelled out beside it. A tap unfolds the month right under it, in the form
+ * (as iOS lays a date picker into its list), so nothing floats over the form
+ * or flips above it on a short screen. Picking a day folds the month away and
+ * rolls the new date into the page.
  */
 export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, 'variant' | 'linkText' | 'disabled'>) {
   const t = useT()
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const [open, setOpen] = useState(false)
+  // The month stays in the page while it folds away, and leaves it afterwards.
+  const [shown, setShown] = useState(false)
   const [burst, setBurst] = useState(0)
   const id = useId()
+  const foldRef = useRef<HTMLDivElement>(null)
   const start = parseISODate(todayISO())
 
+  const toggle = () => {
+    if (!open) setShown(true)
+    setOpen(!open)
+  }
+
+  // Escape folds the month away and leaves the sheet under it open: both
+  // handlers live on window, so this one listens first and stops the other.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopImmediatePropagation()
+      setOpen(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [open])
+
+  // The whole month comes on screen as it unfolds: the sheet scrolls along
+  // with its growing lower edge, frame by frame, so there is one movement
+  // (a scroll asked for up front would stop at the end of a box still short).
+  useEffect(() => {
+    const fold = foldRef.current
+    if (!open || !fold) return
+    let scroller: HTMLElement | null = fold.parentElement
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    if (!scroller) return
+    const box = scroller
+    const until = performance.now() + 500
+    let frame = 0
+    const follow = () => {
+      const over = fold.getBoundingClientRect().bottom + 12 - box.getBoundingClientRect().bottom
+      if (over > 0) box.scrollTop += over
+      if (performance.now() < until) frame = requestAnimationFrame(follow)
+    }
+    frame = requestAnimationFrame(follow)
+    return () => cancelAnimationFrame(frame)
+  }, [open])
+
   const pick = (iso: string) => {
+    setOpen(false)
     if (iso === value) return
     onChange(iso)
     setBurst((b) => b + 1)
@@ -195,15 +237,14 @@ export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, '
   const why = busy?.(value) ?? null
 
   return (
-    <div className="dh">
+    <div className={open ? 'dh dh-is-open' : 'dh'}>
       <button
         type="button"
         className={why ? 'dh-card dh-card-busy' : 'dh-card'}
         aria-label={`${label}: ${fmtShortDate(value)}`}
-        aria-haspopup="dialog"
-        aria-expanded={anchor !== null}
-        aria-controls={anchor ? id : undefined}
-        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={toggle}
       >
         {burst > 0 && (
           <span key={`sheen${burst}`} className="dh-fx" aria-hidden="true">
@@ -237,20 +278,18 @@ export function DayHero({ value, onChange, label, busy, onMonth }: Omit<Props, '
         </span>
       </button>
 
-      {anchor && (
-        <Popover id={id} role="dialog" aria-label={label} anchor={anchor} align="stretch" className="cal-pop cal-pop-flashy" onClose={() => setAnchor(null)}>
-          <Calendar
-            value={value}
-            busy={busy}
-            onMonth={onMonth}
-            flashy
-            onPick={(iso) => {
-              pick(iso)
-              setAnchor(null)
-            }}
-          />
-        </Popover>
-      )}
+      <div
+        ref={foldRef}
+        id={id}
+        role="group"
+        aria-label={label}
+        className="dh-fold"
+        onTransitionEnd={(e) => {
+          if (e.target === e.currentTarget && !open) setShown(false)
+        }}
+      >
+        <div className="dh-fold-in">{shown && <Calendar value={value} busy={busy} onMonth={onMonth} inline onPick={pick} />}</div>
+      </div>
     </div>
   )
 }

@@ -11,7 +11,7 @@ import type { DemoKey } from '../lib/whatsNew'
 export function WhatsNewArt({ demo }: { demo: DemoKey }) {
   return (
     <div className={`wn-art wn-${demo}`} aria-hidden="true">
-      {demo === 'activity' ? <ActivityDemo /> : demo === 'clientSeat' ? <ClientSeatDemo /> : demo === 'handOver' ? <HandOverDemo /> : demo === 'joinLink' ? <JoinLinkDemo /> : demo === 'donate' ? <DonateDemo /> : demo === 'train' ? <TrainDemo /> : demo === 'bus' ? <BusDemo /> : demo === 'busAdmin' ? <BusAdminDemo /> : demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
+      {demo === 'guestGroups' ? <GuestGroupsDemo /> : demo === 'activity' ? <ActivityDemo /> : demo === 'clientSeat' ? <ClientSeatDemo /> : demo === 'handOver' ? <HandOverDemo /> : demo === 'joinLink' ? <JoinLinkDemo /> : demo === 'donate' ? <DonateDemo /> : demo === 'train' ? <TrainDemo /> : demo === 'bus' ? <BusDemo /> : demo === 'busAdmin' ? <BusAdminDemo /> : demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
     </div>
   )
 }
@@ -42,6 +42,40 @@ function NewLookDemo() {
         </div>
         <span className="wn-look-new">
           <span className="wn-line" />
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** Guest groups: the ride is for one group, then the other; each time only that group's person stays on the board. */
+function GuestGroupsDemo() {
+  return (
+    <div className="wn-card wn-private wn-groups">
+      <div className="wn-here-row wn-groups-chips">
+        <span className="wn-groups-chip wn-groups-a">
+          <span className="wn-line" />
+        </span>
+        <span className="wn-groups-chip wn-groups-b">
+          <span className="wn-line" />
+        </span>
+      </div>
+      <div className="wn-here-row wn-groups-a">
+        <span className="wn-pax-avatar">MB</span>
+        <span className="wn-here-text">
+          <span className="wn-line wn-line-label" />
+        </span>
+        <span className="wn-private-tick">
+          <Tick />
+        </span>
+      </div>
+      <div className="wn-here-row wn-groups-b">
+        <span className="wn-pax-avatar">ZK</span>
+        <span className="wn-here-text">
+          <span className="wn-line wn-line-label" />
+        </span>
+        <span className="wn-private-tick">
+          <Tick />
         </span>
       </div>
     </div>

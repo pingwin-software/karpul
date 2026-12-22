@@ -254,6 +254,47 @@ button.switch-row {
   text-align: left;
   color: var(--muted);
 }
+/* Which lists a private ride is for: the guest list and the groups, as
+   chips that wrap under their label. */
+.form-for {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.form-for-chips,
+.guest-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+/* The guest list's sheet: its lists as chips, and the field a group is named in. */
+.guest-tabs {
+  margin-bottom: 0.75rem;
+}
+.guest-tab-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--green);
+}
+.guest-name {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+.guest-name > input {
+  flex: 1;
+  min-width: 0;
+}
+.guest-group-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1.1rem;
+  margin-top: 0.9rem;
+}
+.link.link-danger {
+  color: var(--red);
+}
 .form-guests-count {
   font-size: 0.92rem;
   font-variant-numeric: tabular-nums;
@@ -716,8 +757,8 @@ button.switch-row {
 }
 /* The phone's tab bar: a capsule floating over the board on a blurred
    material, the one translucent surface in the app. The picked tab is in the
-   tint, its mark filled, on one grey pill (.tab-glider) that slides to it,
-   stretching as it sets off; the mark it lands on settles with a small bounce.
+   tint, its mark filled, on one grey pill (.tab-glider) that glides to it and
+   stops there: no stretch, no bounce, and nothing laid out again on the way.
    `--tabbar` (layout.css) is the room the dock takes, its gap below included. */
 .tabbar {
   flex: 1;
@@ -729,7 +770,7 @@ button.switch-row {
   backdrop-filter: blur(22px) saturate(1.8);
   border: none;
   box-shadow: inset 0 0 0 0.5px var(--border-strong), 0 10px 30px rgba(0, 0, 0, 0.14);
-  animation: tabbar-in 0.5s var(--ease-bounce) backwards;
+  animation: tabbar-in 0.45s var(--ease-sheet) backwards;
 }
 .tabbar-track {
   position: relative;
@@ -744,7 +785,7 @@ button.switch-row {
   width: calc(100% / 3);
   height: 100%;
   transform: translateX(calc(var(--tab, 0) * 100%));
-  transition: transform 0.45s var(--ease-bounce);
+  transition: transform 0.38s var(--ease-glide);
   pointer-events: none;
 }
 .tab-glider-pill {
@@ -752,9 +793,7 @@ button.switch-row {
   inset: 0;
   border-radius: var(--radius-pill);
   background: var(--fill-strong);
-  animation: glider-stretch 0.45s var(--ease-out);
 }
-/* The ring that spreads from the pill as it lands. */
 .tab {
   position: relative;
   display: flex;
@@ -779,22 +818,16 @@ button.switch-row {
   place-items: center;
   transition: transform var(--dur-fast) var(--ease-out);
 }
-/* The press: the mark sinks under the finger before it jumps. */
+/* The press: the mark sinks a little under the finger. */
 .tab:active .tab-pill {
-  transform: scale(0.86);
-}
-.tab-label {
-  transition: transform var(--dur-gentle) var(--ease-out), letter-spacing var(--dur-gentle) var(--ease-out);
+  transform: scale(0.92);
 }
 .tab-on {
   color: var(--green);
   font-weight: 600;
 }
 .tab-on .tab-icon {
-  animation: tab-pop 0.6s var(--ease-bounce);
-}
-.tab:not(.tab-on) .tab-icon {
-  animation: tab-settle var(--dur-normal) var(--ease-out);
+  animation: tab-pop 0.3s var(--ease-glide);
 }
 .tab:focus-visible {
   outline: none;
@@ -820,33 +853,10 @@ button.switch-row {
     transform: translateY(120%);
   }
 }
-/* A small bounce as the mark is picked: in a touch, out a touch, then still. */
+/* The picked mark comes up to size, once, and stays. */
 @keyframes tab-pop {
-  0% {
-    transform: scale(0.82);
-  }
-  55% {
-    transform: scale(1.1);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes tab-settle {
   from {
-    transform: scale(0.88);
-    opacity: 0.6;
-  }
-}
-@keyframes glider-stretch {
-  0% {
-    transform: scaleX(1) scaleY(1);
-  }
-  35% {
-    transform: scaleX(1.12) scaleY(0.92);
-  }
-  100% {
-    transform: none;
+    transform: scale(0.9);
   }
 }
 /* Things laid out in one grid cell, only one visible (`.is-ghost` keeps its

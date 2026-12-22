@@ -30,7 +30,7 @@ from ..push import notify
 from ..ride_edits import CONSENT_FIELDS, apply_edit, approval_for, consenting, plan, prepare, tell_applied
 from ..ride_removal import hands_over, remove_rides
 from ..schemas import RideCreate, RideRead, RideUpdate
-from ..services import board_extras, ensure_not_released, host_ids, to_ride_read_dict, weekly_dates
+from ..services import board_extras, check_groups, ensure_not_released, invites, to_ride_read_dict, weekly_dates
 from .seats import seated
 
 router = APIRouter(prefix="/api/rides", tags=["rides"])
@@ -78,8 +78,8 @@ def list_rides(
         .options(selectinload(Ride.bookings), selectinload(Ride.waitlist), selectinload(Ride.legs))  # type: ignore[arg-type]
         .order_by(Ride.ride_date, Ride.departure_time, Ride.id)
     )
-    hosts = host_ids(session, user.id)
-    rides = [r for r in session.exec(stmt).all() if visible_to(r, user, hosts)]
+    let_in = invites(session, user.id)
+    rides = [r for r in session.exec(stmt).all() if visible_to(r, user, let_in)]
     extras = board_extras(session, list(rides))
     return [to_ride_read_dict(r, extras) for r in rides]
 
@@ -127,6 +127,8 @@ def create_ride(payload: RideCreate, session: WriteSessionDep, creds: CredsDep):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
         driver = found
     payload = payload.model_copy(update={"driver_name": driver.display_name})
+    if payload.is_private:
+        check_groups(session, driver.id, payload.guest_groups)
     request = _request_to_answer(session, payload, driver)
     dates = weekly_dates(payload.ride_date, payload.repeat_until)
     series_id = uuid4().hex if len(dates) > 1 else None

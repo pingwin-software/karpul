@@ -2487,6 +2487,71 @@
   44%, 100% { opacity: 0.12; }
 }
 
+/* Guest groups: the ride is for the first group (its chip green, its person
+   ticked, the other faded), then for the second. The base styles are the
+   first half, where the loops rest under reduced motion. */
+.wn-groups-chips {
+  gap: 0.4rem;
+}
+.wn-groups-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 1.5rem;
+  padding: 0 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+  color: var(--green);
+}
+.wn-groups-chip .wn-line {
+  width: 2.2rem;
+  background: currentColor;
+  opacity: 0.55;
+}
+.wn-groups-chip.wn-groups-a .wn-line {
+  width: 2.8rem;
+}
+.wn-groups-chip.wn-groups-a {
+  animation: wn-groups-chip-a 6s var(--ease-glide) infinite;
+}
+.wn-groups-chip.wn-groups-b {
+  color: var(--muted);
+  animation: wn-groups-chip-b 6s var(--ease-glide) infinite;
+}
+.wn-here-row.wn-groups-a {
+  animation: wn-groups-row-a 6s var(--ease-glide) infinite;
+}
+.wn-here-row.wn-groups-b {
+  opacity: 0.12;
+  animation: wn-groups-row-b 6s var(--ease-glide) infinite;
+}
+.wn-groups .wn-private-tick {
+  animation: none;
+}
+.wn-groups-chips.wn-here-row {
+  animation: none;
+  opacity: 1;
+}
+@keyframes wn-groups-chip-a {
+  0%, 42% { color: var(--green); }
+  50%, 92% { color: var(--muted); }
+  100% { color: var(--green); }
+}
+@keyframes wn-groups-chip-b {
+  0%, 42% { color: var(--muted); }
+  50%, 92% { color: var(--green); }
+  100% { color: var(--muted); }
+}
+@keyframes wn-groups-row-a {
+  0%, 42% { opacity: 1; }
+  50%, 92% { opacity: 0.12; }
+  100% { opacity: 1; }
+}
+@keyframes wn-groups-row-b {
+  0%, 42% { opacity: 0.12; }
+  50%, 92% { opacity: 1; }
+  100% { opacity: 0.12; }
+}
+
 /* A ride's name: it writes itself in where the way used to lead. */
 .wn-name .wn-here-row {
   align-items: flex-start;

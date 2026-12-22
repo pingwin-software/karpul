@@ -233,7 +233,7 @@ def test_the_list_is_its_owners(client):
     ana = client.get("/api/guests", headers=as_("Ana")).json()
     assert [g["display_name"] for g in ana["guests"]] == ["Bojan", "Mila"]
     # A guest reads nothing of it, not even that they are on it.
-    assert client.get("/api/guests", headers=as_("Bojan")).json() == {"guests": []}
+    assert client.get("/api/guests", headers=as_("Bojan")).json() == {"guests": [], "groups": []}
 
 
 def test_what_cannot_go_on_a_list(client):

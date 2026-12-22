@@ -293,6 +293,11 @@ export const api = {
   guests: () => request<GuestList>('/api/guests'),
   addGuest: (id: number) => request<GuestList>(`/api/guests/${id}`, { method: 'PUT' }),
   removeGuest: (id: number) => request<GuestList>(`/api/guests/${id}`, { method: 'DELETE' }),
+  addGroup: (name: string) => request<GuestList>('/api/guests/groups', json('POST', { name })),
+  renameGroup: (id: number, name: string) => request<GuestList>(`/api/guests/groups/${id}`, json('PATCH', { name })),
+  removeGroup: (id: number) => request<GuestList>(`/api/guests/groups/${id}`, { method: 'DELETE' }),
+  addGroupMember: (group: number, id: number) => request<GuestList>(`/api/guests/groups/${group}/members/${id}`, { method: 'PUT' }),
+  removeGroupMember: (group: number, id: number) => request<GuestList>(`/api/guests/groups/${group}/members/${id}`, { method: 'DELETE' }),
   lastRide: () => request<Ride | null>('/api/rides/last'),
   updateMe: (patch: ProfilePatch) => request<AuthUser>('/api/auth/me', json('PATCH', patch)),
 

@@ -35,6 +35,7 @@ const MARKS = {
   megaphone: ['megaphone-outline', 'megaphone'],
   train: ['train-outline', 'train'],
   coffee: ['cafe-outline', 'cafe'],
+  compass: ['compass-outline', 'compass'],
 } as const satisfies Record<string, readonly [IonName, IonName]>
 
 export type NavName = keyof typeof MARKS
