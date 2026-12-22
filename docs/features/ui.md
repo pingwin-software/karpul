@@ -217,7 +217,7 @@ language switch under *Settings*.
 The phone's tab bar (`.tabbar` in `App.tsx`, a radio group named *View*) is a capsule floating
 over the board on a blurred material, the one translucent surface in the app; the picked tab is in
 the tint on a grey pill (`.tab-glider`) that glides to it. **New ride** (`NewRideFab`, a green
-capsule with its name on it) floats beside it in `.bottom-bar`; a wide screen has `NewRideButton`
+circle with a plus, its name only its label) floats beside it in `.bottom-bar`; a wide screen has `NewRideButton`
 at the head of the list. Either opens `NewRideSheet` (`components/AddRideButton.tsx`), which asks
 the one question that matters first, who drives: *Shared car*, *My car* or *I need a seat*. People
 who meant to book a shared car used to ask for a seat instead; three plainly worded rows end that.

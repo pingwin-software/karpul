@@ -711,25 +711,23 @@ button.switch-row {
   color: var(--muted);
 }
 
-/* *New ride* (components/AddRideButton.tsx): a green capsule beside the tab
-   bar, with its name on it. The press pulse: it contracts the moment it is
+/* *New ride* (components/AddRideButton.tsx): a green circle beside the tab
+   bar, a plus and nothing else. The press pulse: it contracts the moment it is
    pressed and springs back when the finger lifts. `.fab-pressed` is set from
    pointer and key events, deliberately not `:active`: touch browsers apply
    that late and Chrome holds it on after the finger lifts. */
 .fab {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  justify-content: center;
   flex: none;
+  width: 64px;
   height: 64px;
-  padding: 0 1.2rem 0 0.9rem;
+  padding: 0;
   border: none;
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   background: var(--green);
   color: #fff;
-  font-size: 1rem;
-  font-weight: 600;
-  white-space: nowrap;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
   /* A tap must fire click at once (no double-tap zoom wait) and without the
      platform's grey tap flash over the capsule. */
@@ -743,6 +741,11 @@ button.switch-row {
     opacity: 0;
     transform: scale(0.6);
   }
+}
+/* The plus is redrawn when the pressed state changes; a tap that began on it
+   would then end on another element and never become a click. */
+.fab svg {
+  pointer-events: none;
 }
 .fab:hover {
   background: var(--green-dark);
