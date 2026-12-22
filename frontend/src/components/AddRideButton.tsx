@@ -51,8 +51,9 @@ function usePressed() {
 }
 
 /**
- * The one way to add anything: *New ride*, a green capsule floating beside the
- * tab bar on a phone and a button at the head of the list on a wide screen.
+ * The one way to add anything: *New ride*, a green circle with a plus floating
+ * beside the tab bar on a phone (its name is its label, not on it) and a
+ * button at the head of the list on a wide screen.
  * Either opens the same sheet (`NewRideSheet`), which asks the one question
  * that matters first: who drives. People who meant to book a shared car used
  * to ask for a seat instead, because the two ways in looked alike and sat
@@ -62,9 +63,14 @@ export function NewRideFab({ onClick }: { onClick: () => void }) {
   const t = useT()
   const { pressed, ...press } = usePressed()
   return (
-    <button type="button" className={pressed ? 'fab fab-pressed' : 'fab'} onClick={onClick} {...press}>
-      <PlusIcon size={22} weight="bold" />
-      {t.newRide.button}
+    <button
+      type="button"
+      className={pressed ? 'fab fab-pressed' : 'fab'}
+      aria-label={t.newRide.button}
+      onClick={onClick}
+      {...press}
+    >
+      <PlusIcon size={26} weight="bold" />
     </button>
   )
 }
