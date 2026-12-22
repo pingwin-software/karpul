@@ -124,7 +124,10 @@ entering `.swap-*` is marked `data-after` and holds, invisible, for the snapshot
 (100ms) before its own step, so the two are never on screen together), a flyout comes 10px out of
 its anchor, a dialog grows a little out of the middle as it fades in, a toast rises 16px, on
 curves that decelerate in and accelerate out (`--ease-out`, `--ease-in`; the one overshoot is
-`--ease-bounce`, on the update screen's bolt and the tab bar's glide) and short durations
+`--ease-bounce`, on the update screen's bolt only: the tab bar's pill glides on `--ease-glide` and
+stops, with no stretch and no pop). What crosses the whole screen (a phone's sheet rising, a ride's
+page, the drawer) runs longer on `--ease-sheet`, iOS's sheet curve, because `--ease-out` spends its
+way in the first frames and reads as a jump over that distance. Otherwise short durations
 (`--dur-fast` 150ms, `--dur-normal` 200ms, `--dur-gentle` 250ms, hover 100ms). The keyframes are
 in the *Motion* and *Sheets & dialogs* sections of the stylesheets, the two hooks in
 `lib/motion.ts`. `useSlideDir(value, rank)` says which side freshly keyed content enters from (a
@@ -301,11 +304,13 @@ of leaving the page: the first overlay to open pushes one history entry, the one
 join an in-memory stack, back pops the top and re-pushes while any remain, and a close by any
 other route pops the entry when it was the last, so back never lands on a dead entry. **The ride's day
 is the most prominent field on the ride form** (`DayHero` in `DatePicker.tsx`, `styles/dayhero.css`, used for
-the day and the day back): a tear-off calendar page in a card with *Today* / *Tomorrow* / *In N days*, a
-strip of the coming three weeks under it (a shared car's taken days red there too), and the month
-calendar a tap on the card away, in its `flashy` mode (the days settling in a quick wave, the month
-sliding the way you went). Picking a day rolls the new date up into the page, glides one green pill
-along the strip to it (`.dh-thumb`) and passes a thin band of light over the card. The owner asked for
+the day and the day back): a tear-off calendar page in a card with *Today* / *Tomorrow* / *In N days*.
+A tap unfolds the month under the card, in the form itself (`.dh-fold`, as iOS lays a date picker into
+its list), not in a popover: on a phone a popover that tall flipped above the card and covered the form
+up to its title. The sheet scrolls along with the month's lower edge as it unfolds, the month slides
+whole the way you went (one layer, not a cascade of days), Escape or a second tap folds it away, and a
+shared car's taken days are red in it. Picking a day folds the month, rolls the new date up into the page
+and passes a thin band of light over the card. The owner asked for
 it sleek and modern: one green, a long ease-out with no overshoot, nothing bouncing or confetti-like;
 it all stops under reduced motion. **No native pickers or dropdowns**: `Select`, `DatePicker` and `TimePicker` are
 custom controls (and `Menu` is the ⋯ menu) built on `Popover`, which portals to `<body>` and

@@ -1,11 +1,10 @@
 /* --- The ride form's day (DayHero in components/DatePicker.tsx) --------------
    The one field a new ride is built around, so it is the most prominent thing
-   on the form: a tear-off calendar page in a card, the coming three weeks as a
-   strip, and the month a tap away. The motion is quick and exact rather than
-   playful: one green, no overshoot, things glide and roll into place. Picking
-   a day rolls the new date up into the page, slides one green pill along the
-   strip to it and passes a thin band of light over the card. Only transform
-   and opacity animate. */
+   on the form: a tear-off calendar page in a card, and the month a tap away,
+   unfolding under the card in the form itself. The motion is quick and exact
+   rather than playful: one green, no overshoot, things glide and roll into
+   place. Picking a day folds the month away, rolls the new date up into the
+   page and passes a thin band of light over the card. */
 
 .dh {
   /* A long, decisive ease-out: fast start, a soft landing, never past the mark. */
@@ -41,7 +40,6 @@
     transform 0.25s var(--dh-ease),
     border-color 0.25s var(--dh-ease),
     box-shadow 0.25s var(--dh-ease);
-  animation: dh-in 0.5s var(--dh-ease) both;
   -webkit-tap-highlight-color: transparent;
 }
 @media (hover: hover) {
@@ -203,7 +201,7 @@
   display: inline-grid;
   transition: transform 0.3s var(--dh-ease);
 }
-.dh-card[aria-expanded='true'] .dh-open-chev {
+.dh-is-open .dh-open-chev {
   transform: rotate(180deg);
 }
 .dh-card-busy .dh-open {
@@ -226,49 +224,63 @@
   grid-template-columns: 1fr;
 }
 
-/* The month calendar the card opens: it opens out of the card, its days
-   settle in a quick diagonal wave, and the month slides the way you went. */
-.cal-pop-flashy {
-  animation: dh-open 0.35s var(--dh-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
+/* The month the card unfolds: it is laid into the form under the card, which
+   makes room for it (the one thing here that is laid out as it moves, and it
+   is a single box), and it fades in as it comes. The month slides, whole, the
+   way you went: one layer, not forty-two days each on its own. */
+.dh-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.34s var(--ease-glide);
 }
-.cal-flashy {
+.dh-is-open .dh-fold {
+  grid-template-rows: 1fr;
+}
+.dh-fold-in {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease-smooth);
+}
+.dh-is-open .dh-fold-in {
+  opacity: 1;
+  transition: opacity 0.3s var(--ease-smooth) 0.06s;
+}
+.cal-inline {
   width: auto;
-  min-width: 300px;
-  padding: 0.7rem 0.75rem 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.6rem 0.4rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
 }
-.cal-flashy .cal-head {
+:root[data-resolved='dark'] .cal-inline {
+  background: var(--sheet-cell);
+}
+.cal-inline .cal-head {
   font-size: 1rem;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.3rem;
 }
-.cal-flashy .cal-month {
-  animation: dh-rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+.cal-inline .cal-month {
   text-transform: capitalize;
 }
-.cal-flashy .cal-day {
-  min-height: 40px;
-  font-weight: 500;
-  transition:
-    background 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    color 0.2s;
-  animation: dh-day-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--i) * 12ms);
+.cal-inline .cal-day {
+  aspect-ratio: auto;
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  justify-self: center;
 }
-.cal-flashy .cal-day-selected {
+.cal-inline .cal-day-selected {
   font-weight: 700;
 }
-.cal-flashy .cal-from-right .cal-day {
-  animation-name: dh-day-in-right;
+.cal-inline .cal-from-right {
+  animation: dh-month-right 0.3s var(--ease-glide) both;
 }
-.cal-flashy .cal-from-left .cal-day {
-  animation-name: dh-day-in-left;
+.cal-inline .cal-from-left {
+  animation: dh-month-left 0.3s var(--ease-glide) both;
 }
 
-@keyframes dh-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
 @keyframes dh-sheen {
   to {
     transform: translateX(440%) skewX(-16deg);
@@ -286,28 +298,16 @@
     transform: translateY(5px);
   }
 }
-@keyframes dh-open {
+@keyframes dh-month-right {
   from {
     opacity: 0;
-    transform: scale(0.97) translateY(-4px);
+    transform: translateX(18px);
   }
 }
-@keyframes dh-day-in {
+@keyframes dh-month-left {
   from {
     opacity: 0;
-    transform: translateY(4px);
-  }
-}
-@keyframes dh-day-in-right {
-  from {
-    opacity: 0;
-    transform: translateX(14px);
-  }
-}
-@keyframes dh-day-in-left {
-  from {
-    opacity: 0;
-    transform: translateX(-14px);
+    transform: translateX(-18px);
   }
 }
 
@@ -317,17 +317,14 @@
 }
 :root[data-resolved='dark'] .dh-page-month,
 :root[data-resolved='dark'] .dh-card:hover .dh-open,
-:root[data-resolved='dark'] .dh-card[aria-expanded='true'] .dh-open {
+:root[data-resolved='dark'] .dh-is-open .dh-open {
   color: #10141a;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dh *,
-  .dh-card,
-  .cal-pop-flashy,
-  .cal-flashy .cal-day,
-  .cal-flashy .cal-month {
+  .dh * {
     animation: none !important;
+    transition: none !important;
   }
   .dh-fx {
     display: none;

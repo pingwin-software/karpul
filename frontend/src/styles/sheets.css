@@ -883,10 +883,10 @@
   box-shadow: 0 0 8px rgba(0, 0, 0, 0.2), 0 32px 64px rgba(0, 0, 0, 0.24);
   overflow: hidden;
   outline: none;
-  animation: drawer-in 0.25s var(--ease-out);
+  animation: drawer-in 0.38s var(--ease-sheet);
 }
 .backdrop-closing .drawer {
-  animation: drawer-out 0.2s var(--ease-in) forwards;
+  animation: drawer-out 0.28s var(--ease-sheet) forwards;
 }
 .drawer-head {
   display: flex;
