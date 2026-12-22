@@ -511,8 +511,8 @@ def claim_driver_rides(session: Session, user: User, name: str) -> list[Ride]:
 
 
 def seat_elsewhere(session: Session, user_id: int, ride_date: date, exclude_ride_id: int | None) -> bool:
-    """Does this person already sit in another car that day? One seat a day:
-    `join_ride` refuses a second, and a ride does not move onto such a day."""
+    """Does this person already sit in another car that day? (The rule is
+    `ensure_free_seat_day` / `ensure_free_to_drive`.)"""
     riding = session.exec(
         select(Booking.id)
         .join(Ride, Ride.id == Booking.ride_id)  # type: ignore[arg-type]
@@ -521,12 +521,36 @@ def seat_elsewhere(session: Session, user_id: int, ride_date: date, exclude_ride
     return riding is not None
 
 
-def seated_elsewhere(session: Session, user_id: int, ride_date: date, exclude_ride_id: int | None) -> bool:
-    """Is this person already driving, or sitting in, another car that day?"""
+def driving_elsewhere(session: Session, user_id: int, ride_date: date, exclude_ride_id: int | None) -> bool:
+    """Does this person drive another ride that day?"""
     driving = session.exec(
         select(Ride.id).where(Ride.ride_date == ride_date, Ride.driver_id == user_id, Ride.id != exclude_ride_id)
     ).first()
-    return driving is not None or seat_elsewhere(session, user_id, ride_date, exclude_ride_id)
+    return driving is not None
+
+
+def seated_elsewhere(session: Session, user_id: int, ride_date: date, exclude_ride_id: int | None) -> bool:
+    """Is this person already driving, or sitting in, another car that day?"""
+    return driving_elsewhere(session, user_id, ride_date, exclude_ride_id) or seat_elsewhere(
+        session, user_id, ride_date, exclude_ride_id
+    )
+
+
+def ensure_free_seat_day(session: Session, user_id: int, name: str, ride_date: date, exclude_ride_id: int | None) -> None:
+    """One car a day, for a seat: 409 when the person already sits in, or
+    drives, another car that day. (Driving two rides of your own, there and
+    back, is not this rule's business.)"""
+    if seat_elsewhere(session, user_id, ride_date, exclude_ride_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{name} already has a seat in another car that day")
+    if driving_elsewhere(session, user_id, ride_date, exclude_ride_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{name} drives another car that day")
+
+
+def ensure_free_to_drive(session: Session, user_id: int, name: str, ride_date: date, exclude_ride_id: int | None) -> None:
+    """The same rule from the wheel: nobody drives a ride on a day they have
+    a seat in another car."""
+    if seat_elsewhere(session, user_id, ride_date, exclude_ride_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{name} already has a seat in another car that day")
 
 
 def leave_waitlists_that_day(session: Session, user_id: int, ride_date: date) -> list[Ride]:

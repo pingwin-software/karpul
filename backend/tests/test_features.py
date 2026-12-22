@@ -270,7 +270,9 @@ def test_my_stats_count_rides_driven_and_ridden(client):
     yesterday = (date.today() - timedelta(days=1)).isoformat()
     driven = client.post("/api/rides", json=own_ride(ride_date=yesterday, distance_km=40)).json()
     client.post(f"/api/rides/{driven['id']}/bookings", json={"passenger_name": "Bojan"})
-    ridden = client.post("/api/rides", json=own_ride(ride_date=yesterday, driver_name="Mila", distance_km=10)).json()
+    # Another day: nobody drives one car and sits in another on the same one.
+    earlier = (date.today() - timedelta(days=2)).isoformat()
+    ridden = client.post("/api/rides", json=own_ride(ride_date=earlier, driver_name="Mila", distance_km=10)).json()
     client.post(f"/api/rides/{ridden['id']}/bookings", json={"passenger_name": "ana"})
     # Tomorrow's ride is not history yet.
     client.post("/api/rides", json=own_ride(distance_km=99))

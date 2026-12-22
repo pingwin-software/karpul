@@ -32,12 +32,12 @@ from ..schemas import (
 from ..services import (
     account_for_name,
     add_stop,
+    ensure_free_seat_day,
     is_passenger,
     leave_waitlists_that_day,
     norm_name,
     pickup_or_422,
     promote_waitlist,
-    seat_elsewhere,
     to_ride_read_dict,
 )
 
@@ -83,7 +83,7 @@ def join_ride(ride_id: int, payload: BookingCreate, session: WriteSessionDep, cr
     by a passenger already in the car, and only someone with an account
     (`passenger_id`, picked from `GET /api/people`; a name is matched to its
     account, and a name with no account is refused). `pickup` is where they get in: the origin by default, or one of
-    the stops. Nobody sits in two cars on one day (409). A seat also ends the passenger's wait for the other cars that
+    the stops. Nobody sits in two cars on one day, or in one on a day they drive another (409). A seat also ends the passenger's wait for the other cars that
     day and answers their request for it. A private ride (`is_private`) takes
     only the driver's guests, and whoever the driver puts in (`may_enter`).
     """
@@ -125,9 +125,8 @@ def join_ride(ride_id: int, payload: BookingCreate, session: WriteSessionDep, cr
         for b in ride.bookings
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{name} already joined this ride")
-    # One seat a day: whoever sits in another car that day leaves it first.
-    if seat_elsewhere(session, passenger.id, ride.ride_date, ride.id):  # type: ignore[arg-type]
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{name} already has a seat in another car that day")
+    # One car a day: whoever sits in, or drives, another car that day is taken.
+    ensure_free_seat_day(session, passenger.id, name, ride.ride_date, ride.id)  # type: ignore[arg-type]
     if len(ride.bookings) >= ride.seats:
         raise HTTPException(status.HTTP_409_CONFLICT, "No free seats left")
     added = _new_stop(session, ride, user, payload.pickup, payload.new_stop)
