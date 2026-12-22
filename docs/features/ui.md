@@ -48,7 +48,10 @@ are in the last two and must stay last). The tokens (`styles/tokens.css`, the da
   nobody until two letters are typed (`lib/usePeopleSearch.ts`, `GET /api/people?q=`): it waits
   for the typing to rest, drops the answer to an older query, keeps the last names dimmed while
   the next come, shows what was typed in bold in each name, and in `PassengerPicker` one highlight
-  glides between the names with the arrows. The
+  glides between the names with the arrows. A place field (`PlaceInput`) borrows the same parts:
+  the ring at its end while the server is asked, the clear button while it has the focus, bold
+  matches, Escape for the list first; as the map picker's own search (`search`) it is the
+  capsule itself, lifted off the map. The
   switch is iOS's: a capsule track that turns green (`--switch-on`) under a white knob. The
   segmented control (`SegThumb`, `components/Segmented.tsx`) is a grey capsule with the picked
   choice on a white thumb, one element that slides; with more choices than fit side by side in a

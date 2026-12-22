@@ -4,7 +4,8 @@ import { useT } from '../lib/i18n'
 import { useLocale } from '../lib/locale'
 import { mapsOn, SEARCH_MIN, SEARCH_PAUSE_MS, useMapConfig, useMapsAllowed } from '../lib/places'
 import type { PlaceSuggestion, Point } from '../lib/types'
-import { MapIcon, PinIcon } from './icons'
+import { marks } from '../lib/people'
+import { MapIcon, PinIcon, SearchIcon, XIcon } from './icons'
 import { Popover } from './Popover'
 
 interface Props {
@@ -23,6 +24,8 @@ interface Props {
   required?: boolean
   autoFocus?: boolean
   maxLength?: number
+  /** A search box of its own (the map picker's), drawn as every other one (`.sfield`): the glass at its head, a capsule. */
+  search?: boolean
 }
 
 /**
@@ -34,15 +37,25 @@ interface Props {
  * nobody suggested is fine too: the place is then just its words. The small
  * map button beside it says whether the place is pinned and opens the picker.
  * No native datalist: the suggestions are a `Popover`, like every other list.
+ *
+ * It behaves as the app's search boxes do (`SearchField`): a ring spins at
+ * the field's end while the server is asked (in place of the glass, when it
+ * is a `search` box), a round button there empties the field while it has the
+ * focus, what was typed is bold in each suggestion, the last suggestions stay,
+ * dimmed, until the next come, and Escape puts the list away before it
+ * closes anything. No suggestion is lit until an arrow asks: Enter on typed
+ * words is the form's, not a pick.
  */
-export function PlaceInput({ value, point, onChange, near, onMap, label, placeholder, required, autoFocus, maxLength = 120 }: Props) {
+export function PlaceInput({ value, point, onChange, near, onMap, label, placeholder, required, autoFocus, maxLength = 120, search = false }: Props) {
   const t = useT()
   const locale = useLocale()
   const config = useMapConfig()
   const id = useId()
   const [input, setInput] = useState<HTMLInputElement | null>(null)
   const [open, setOpen] = useState(false)
-  const [found, setFound] = useState<PlaceSuggestion[]>([])
+  /** The last answer, and what it answered: a newer question shows it dimmed until its own lands. */
+  const [answer, setAnswer] = useState<{ q: string; list: PlaceSuggestion[] }>({ q: '', list: [] })
+  const [focused, setFocused] = useState(false)
   const [active, setActive] = useState(-1)
   const [query, setQuery] = useState<string | null>(null)
   const map = onMap && mapsOn(config)
@@ -58,11 +71,12 @@ export function PlaceInput({ value, point, onChange, near, onMap, label, placeho
     const timer = window.setTimeout(() => {
       api.places(q, locale, near ?? null, ctl.signal).then(
         (list) => {
-          setFound(list)
+          setAnswer({ q, list })
           setActive(-1)
         },
         () => {
-          /* aborted, offline or throttled: no suggestions, the words still count */
+          // Offline or throttled: no suggestions, the words still count, and the ring stops.
+          if (!ctl.signal.aborted) setAnswer({ q, list: [] })
         },
       )
     }, SEARCH_PAUSE_MS)
@@ -72,6 +86,9 @@ export function PlaceInput({ value, point, onChange, near, onMap, label, placeho
     }
   }, [query, locale, near, allowed])
 
+  const found = answer.list
+  const asked = allowed && query !== null && query.trim().length >= SEARCH_MIN ? query.trim() : ''
+  const loading = asked !== '' && answer.q !== asked
   const choices = found.length + (map ? 1 : 0)
   // Only real suggestions open the list (the map entry rides along at its
   // foot); the pin button beside the field is always the way to the map.
@@ -90,6 +107,13 @@ export function PlaceInput({ value, point, onChange, near, onMap, label, placeho
 
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     if (!showing) return
+    if (e.key === 'Escape') {
+      // The list goes first; the sheet around the field stays.
+      e.preventDefault()
+      e.stopPropagation()
+      setOpen(false)
+      return
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setActive((a) => (a + 1) % choices)
@@ -107,30 +131,65 @@ export function PlaceInput({ value, point, onChange, near, onMap, label, placeho
     s === 'office' ? t.map.sourceOffice : s === 'car_home' ? t.map.sourceCar : s === 'learned' ? t.map.sourceLearned : ''
 
   return (
-    <span className="place-input">
-      <input
-        ref={setInput}
-        role="combobox"
-        aria-label={label}
-        aria-autocomplete="list"
-        aria-expanded={showing}
-        aria-controls={showing ? id : undefined}
-        aria-activedescendant={showing && active >= 0 ? `${id}-${active}` : undefined}
-        autoComplete="off"
-        required={required}
-        autoFocus={autoFocus}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value, null)
-          setQuery(e.target.value)
-          setOpen(true)
-        }}
-        onKeyDown={onKey}
-        // Leaving the field puts the list away; a pick keeps the focus (onMouseDown below).
-        onBlur={() => setOpen(false)}
-      />
+    <span className={search ? 'place-input place-input-search' : 'place-input'}>
+      <span className={`${search ? 'sfield' : 'place-field'}${loading ? ' is-loading' : ''}`}>
+        {search ? (
+          <span className="sfield-glyph" aria-hidden="true">
+            <SearchIcon size={17} />
+            <span className="sfield-spin" />
+          </span>
+        ) : (
+          <span className="place-field-spin sfield-spin" aria-hidden="true" />
+        )}
+        <input
+          ref={setInput}
+          role="combobox"
+          aria-label={label}
+          aria-autocomplete="list"
+          aria-expanded={showing}
+          aria-controls={showing ? id : undefined}
+          aria-activedescendant={showing && active >= 0 ? `${id}-${active}` : undefined}
+          aria-busy={loading}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint={search ? 'search' : undefined}
+          required={required}
+          autoFocus={autoFocus}
+          maxLength={maxLength}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value, null)
+            setQuery(e.target.value)
+            setOpen(true)
+          }}
+          onKeyDown={onKey}
+          onFocus={() => setFocused(true)}
+          // Leaving the field puts the list away; a pick keeps the focus (onMouseDown below).
+          onBlur={() => {
+            setOpen(false)
+            setFocused(false)
+          }}
+        />
+        {focused && value !== '' && !(loading && !search) && (
+          <button
+            type="button"
+            className="sfield-clear"
+            aria-label={t.common.clear}
+            tabIndex={-1}
+            // The field keeps the focus through the tap.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onChange('', null)
+              setQuery('')
+              setOpen(false)
+            }}
+          >
+            <XIcon size={12} />
+          </button>
+        )}
+      </span>
       {map && (
         <button
           type="button"
@@ -144,7 +203,7 @@ export function PlaceInput({ value, point, onChange, near, onMap, label, placeho
         </button>
       )}
       {showing && (
-        <Popover id={id} role="listbox" aria-label={label} anchor={input} align="stretch" className="listbox place-list" onClose={() => setOpen(false)}>
+        <Popover id={id} role="listbox" aria-label={label} anchor={input} align="stretch" className={loading ? 'listbox place-list is-stale' : 'listbox place-list'} onClose={() => setOpen(false)}>
           {found.map((place, i) => (
             <button
               key={`${place.name}-${i}`}
@@ -158,7 +217,7 @@ export function PlaceInput({ value, point, onChange, near, onMap, label, placeho
             >
               <PinIcon size={16} />
               <span className="option-text">
-                {place.name}
+                {marks(place.name, asked || answer.q).map((m, k) => (m.hit ? <mark key={k}>{m.text}</mark> : <span key={k}>{m.text}</span>))}
                 {sourceLabel(place.source) && <span className="control-hint">{sourceLabel(place.source)}</span>}
               </span>
             </button>
