@@ -94,7 +94,7 @@ test('the shared cars sheet opens on the status for everyone', async ({ browser 
   const tag = attempt(info).toLowerCase()
   const page = await register(browser, { username: `vuk.${tag}`, first: 'Vuk', last: `Perić ${tag}` }, info.project.use)
   if (info.project.name === 'phone') await page.getByRole('radio', { name: 'You' }).click()
-  await page.getByRole('button', { name: 'Shared cars' }).click()
+  await page.getByRole('button', { name: 'Car status' }).click()
   const sheet = page.getByRole('dialog', { name: 'Shared cars' })
   await expect(sheet).toBeVisible()
   // Not an admin: the status only, no pool or usage tabs.

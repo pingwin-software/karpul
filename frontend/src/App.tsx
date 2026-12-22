@@ -768,7 +768,7 @@ function Board({ session }: { session: Session }) {
             </h1>
             <div className="topbar-right">
               <span className={`live live-${liveStatus}`} role="status" title={t.live.title[liveStatus]}>
-                <span className="live-dot" aria-hidden="true" />
+                {liveStatus !== 'live' && <span className="live-dot" aria-hidden="true" />}
                 <span className="sr-only">{t.live.label[liveStatus]}</span>
               </span>
             </div>
@@ -799,7 +799,7 @@ function Board({ session }: { session: Session }) {
                 ) : rides.length === 0 && openRequests.length === 0 && busSeats.length === 0 && trips.length === 0 ? (
                   <>
                     {wide && <NewRideButton onClick={() => show('newRide')} />}
-                    <AddCarCard isPast={false} emptyTitle={t.empty.noUpcoming} />
+                    <AddCarCard isPast={false} emptyTitle={t.empty.noUpcoming} onAdd={!wide && canAdd ? () => show('newRide') : undefined} />
                   </>
                 ) : (
                   <div className={wide ? 'split' : undefined}>

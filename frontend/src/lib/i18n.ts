@@ -158,6 +158,7 @@ const en = {
 
   sidebar: {
     cars: 'Shared cars',
+    carStatus: 'Car status',
     people: 'People',
     places: 'Places',
     guide: 'Shared car guide',
@@ -1648,7 +1649,8 @@ const en = {
 
   empty: {
     noRidesDay: 'No rides on this day yet',
-    noUpcoming: 'No upcoming sessions yet',
+    noUpcoming: 'No upcoming rides yet',
+    addFirst: 'Add the first one',
     noRidesWent: 'No rides went on this day',
   },
 
@@ -2698,6 +2700,7 @@ const sr: Messages = {
 
   sidebar: {
     cars: 'Zajednički automobili',
+    carStatus: 'Stanje automobila',
     people: 'Ljudi',
     places: 'Mesta',
     guide: 'Vodič za zajednički auto',
@@ -4156,6 +4159,7 @@ const sr: Messages = {
   empty: {
     noRidesDay: 'Za ovaj dan još nema vožnji',
     noUpcoming: 'Još nema predstojećih vožnji',
+    addFirst: 'Dodaj prvu',
     noRidesWent: 'Tog dana nije bilo vožnji',
   },
 

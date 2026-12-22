@@ -1,14 +1,17 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useT } from '../lib/i18n'
 import { usePush } from '../lib/push'
 import type { View } from '../lib/selection'
 import { useSecretTaps } from '../lib/secretTaps'
 import { Avatar } from './Avatar'
 import { NavIcon, type NavName } from './NavIcon'
-import { ChevronRightIcon, ChevronUpIcon } from './icons'
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from './icons'
 import { Logo } from './Logo'
-import { LanguageSwitch } from './LanguageSwitch'
+import { LanguageSwitch, LOCALE_NAMES } from './LanguageSwitch'
+import { Popover } from './Popover'
 import { ThemeSwitch } from './ThemeSwitch'
+import { LOCALES, setLocale, useLocale } from '../lib/locale'
+import { setTheme, THEMES, useTheme } from '../lib/theme'
 
 interface Content {
   /** The place on screen, and going to another (a wide screen's dock carries the switch). */
@@ -72,6 +75,60 @@ interface Item {
   warn?: boolean
   /** The first-login tour points here (`data-tour`, lib/tour.ts). */
   tour?: string
+  /** The colour of the tile its mark sits on, on the *You* tab (`.tile-*`). */
+  tile: string
+  /** A setting picked on the row itself: its choices open as a menu under it. */
+  choices?: { label: string; on: boolean; lang?: string; pick: () => void }[]
+}
+
+/**
+ * A setting with a handful of answers (the appearance, the language), as
+ * iOS's Settings has them: the row says how it stands, and a tap opens the
+ * answers as a menu with a tick on the one in force.
+ */
+function ChoiceRow({ item }: { item: Item }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const id = useId()
+  return (
+    <>
+      <button
+        type="button"
+        className="group-row drawer-item"
+        aria-haspopup="menu"
+        aria-expanded={anchor !== null}
+        aria-controls={anchor ? id : undefined}
+        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+      >
+        <span className={`tile ${item.tile}`} aria-hidden="true">
+          <NavIcon name={item.icon} variant="filled" size={18} />
+        </span>
+        <span className="drawer-item-label">{item.label}</span>
+        <span className="drawer-value">{item.value}</span>
+        <ChevronDownIcon size={14} className="group-chevron" />
+      </button>
+      {anchor && (
+        <Popover id={id} role="menu" anchor={anchor} align="right" className="menu-pop" onClose={() => setAnchor(null)}>
+          {item.choices?.map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              role="menuitemradio"
+              aria-checked={c.on}
+              lang={c.lang}
+              className="menu-item choice-item"
+              onClick={() => {
+                setAnchor(null)
+                c.pick()
+              }}
+            >
+              {c.label}
+              {c.on && <CheckIcon size={16} className="choice-tick" />}
+            </button>
+          ))}
+        </Popover>
+      )}
+    </>
+  )
 }
 
 type GroupKey = 'admin' | 'help' | 'settings'
@@ -106,6 +163,8 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
   const { state: push } = usePush()
   const pushOff = push === 'off' || push === 'denied'
   const pushValue = push === 'on' ? t.notif.stateOn : pushOff ? t.notif.stateOff : undefined
+  const theme = useTheme()
+  const locale = useLocale()
   const [open, setOpen] = useState(loadOpen)
   const toggle = (key: GroupKey) =>
     setOpen((prev) => {
@@ -123,23 +182,24 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
     {
       label: t.myRides.title,
       icon: 'route',
+      tile: 'tile-green',
       onSelect: pick(onMyRides),
     },
-    {
-      label: t.sidebar.cars,
-      icon: 'car',
-      onSelect: pick(onSharedCars),
-      tour: 'sharedCars',
-    },
-    ...(onBus ? [{ label: t.bus.title, icon: 'bus' as const, onSelect: pick(onBus) }] : []),
+    // The timetable is the *Cars* place; this row is how the cars stand
+    // (kilometres, battery, anything wrong), and says so. An admin's row, the
+    // pool with the same status on it, is under *Manage*.
+    ...(isAdmin ? [] : [{ label: t.sidebar.carStatus, icon: 'gauge' as const, tile: 'tile-blue', onSelect: pick(onSharedCars), tour: 'sharedCars' }]),
+    ...(onBus ? [{ label: t.bus.title, icon: 'bus' as const, tile: 'tile-purple', onSelect: pick(onBus) }] : []),
     {
       label: t.sidebar.guide,
       icon: 'plug',
+      tile: 'tile-orange',
       onSelect: pick(onGuide),
     },
     {
       label: t.guests.title,
-      icon: 'lock',
+      icon: 'guests',
+      tile: 'tile-teal',
       onSelect: pick(onGuests),
     },
   ]
@@ -148,88 +208,137 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
     {
       label: t.howTo.menu,
       icon: 'book',
+      tile: 'tile-orange',
       onSelect: pick(onHowTo),
     },
     {
       label: t.whatsNew.menu,
       icon: 'sparkle',
+      tile: 'tile-pink',
       onSelect: pick(onWhatsNew),
     },
     {
       label: t.tour.menu,
       icon: 'compass',
+      tile: 'tile-blue',
       onSelect: pick(onTour),
     },
     {
       label: t.support.title,
       icon: 'lifebuoy',
+      tile: 'tile-green',
       onSelect: pick(onSupport),
     },
     {
       label: t.feedback.title,
       icon: 'bug',
+      tile: 'tile-red',
       onSelect: pick(onFeedback),
     },
-    ...(onDonate ? [{ label: t.donate.title, icon: 'coffee' as const, onSelect: pick(onDonate) }] : []),
+    ...(onDonate ? [{ label: t.donate.title, icon: 'coffee' as const, tile: 'tile-brown', onSelect: pick(onDonate) }] : []),
   ]
   // How the app behaves on this device and for this account.
   const settings: Item[] = [
     {
       label: t.notif.title,
       icon: 'bell',
+      tile: 'tile-red',
       onSelect: pick(onNotifications),
       value: pushValue,
       warn: pushOff,
     },
-    ...(onInstall ? [{ label: t.install.menu, icon: 'install' as const, onSelect: pick(onInstall) }] : []),
+    ...(onInstall ? [{ label: t.install.menu, icon: 'install' as const, tile: 'tile-gray', onSelect: pick(onInstall) }] : []),
+  ]
+  // On the *You* tab the appearance and the language are rows of the same
+  // list; the dock keeps them as switches in its settings card.
+  const choices: Item[] = [
+    {
+      label: t.theme.label,
+      icon: 'contrast',
+      tile: 'tile-indigo',
+      onSelect: () => {},
+      value: t.theme[theme],
+      choices: THEMES.map((th) => ({ label: t.theme[th], on: th === theme, pick: () => setTheme(th) })),
+    },
+    {
+      label: t.common.language,
+      icon: 'globe',
+      tile: 'tile-blue',
+      onSelect: () => {},
+      value: LOCALE_NAMES[locale],
+      choices: LOCALES.map((l) => ({ label: LOCALE_NAMES[l], on: l === locale, lang: l === 'sr' ? 'sr-Latn' : 'en', pick: () => setLocale(l) })),
+    },
   ]
   const admin: Item[] = isAdmin
     ? [
           {
+            label: t.sidebar.cars,
+            icon: 'car',
+            tile: 'tile-blue',
+            onSelect: pick(onSharedCars),
+            tour: 'sharedCars',
+          },
+          {
             label: t.approvals.title,
             icon: 'approvals',
+      tile: 'tile-orange',
             onSelect: pick(onApprovals),
             count: approvals,
           },
           {
             label: t.garage.title,
             icon: 'garage',
+      tile: 'tile-gray',
             onSelect: pick(onGarage),
             count: garage,
           },
           {
             label: t.sidebar.people,
             icon: 'people',
+      tile: 'tile-indigo',
             onSelect: pick(onPeople),
           },
           {
             label: t.sidebar.places,
             icon: 'map',
+      tile: 'tile-green',
             onSelect: pick(onPlaces),
           },
           {
             label: t.bus.manage,
             icon: 'bus',
+      tile: 'tile-purple',
             onSelect: pick(onBusAdmin),
           },
           {
             label: t.rideLog.title,
             icon: 'table',
+      tile: 'tile-teal',
             onSelect: pick(onRideLog),
           },
           {
             label: t.adminLog.title,
             icon: 'log',
+      tile: 'tile-gray',
             onSelect: pick(onAdminLog),
           },
       ]
     : []
 
-  const renderItem = (it: Item) => (
+  const renderItem = (it: Item) =>
+    it.choices ? (
+      <ChoiceRow key={it.label} item={it} />
+    ) : (
     <button key={it.label} type="button" className={flat ? 'group-row drawer-item' : 'drawer-item'} data-tour={it.tour} onClick={it.onSelect}>
-      <span className="drawer-item-icon">
-        <NavIcon name={it.icon} size={20} />
-      </span>
+      {flat ? (
+        <span className={`tile ${it.tile}`} aria-hidden="true">
+          <NavIcon name={it.icon} variant="filled" size={18} />
+        </span>
+      ) : (
+        <span className="drawer-item-icon">
+          <NavIcon name={it.icon} size={20} />
+        </span>
+      )}
       <span className="drawer-item-label">
         {it.label}
         {!!it.count && <span className="drawer-count" aria-label={t.approvals.count(it.count)}>{it.count}</span>}
@@ -237,7 +346,7 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
       {it.value && <span className={it.warn ? 'drawer-value drawer-value-warn' : 'drawer-value'}>{it.value}</span>}
       {flat && <ChevronRightIcon size={16} className="group-chevron" />}
     </button>
-  )
+    )
 
   if (flat) {
     const section = (title: string | null, items: Item[]) => (
@@ -256,11 +365,7 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
         <nav className="you-nav" aria-label={t.common.menu}>
           {section(null, daily)}
           {admin.length > 0 && section(t.sidebar.admin, admin)}
-          {section(t.sidebar.settings, settings)}
-          <div className="you-switches">
-            <ThemeSwitch />
-            <LanguageSwitch />
-          </div>
+          {section(t.sidebar.settings, [...settings, ...choices])}
           {section(t.sidebar.help, help)}
         </nav>
       </div>

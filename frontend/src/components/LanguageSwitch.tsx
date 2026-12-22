@@ -3,7 +3,7 @@ import { LOCALES, setLocale, useLocale, type Locale } from '../lib/locale'
 import { SegThumb } from './Segmented'
 
 /** Each language names itself, so a person can always find their way back. */
-const NAMES: Record<Locale, string> = { en: 'English', sr: 'Srpski' }
+export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', sr: 'Srpski' }
 
 /**
  * The English / Srpski segmented control. It sits at the foot of the app
@@ -29,7 +29,7 @@ export function LanguageSwitch({ compact = false }: { compact?: boolean }) {
             className={l === locale ? 'seg seg-on' : 'seg'}
             onClick={() => setLocale(l)}
           >
-            {NAMES[l]}
+            {LOCALE_NAMES[l]}
           </button>
         ))}
       </div>
