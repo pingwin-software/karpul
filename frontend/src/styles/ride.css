@@ -80,6 +80,53 @@
   color: var(--green);
   font-weight: 600;
 }
+/* On a phone every row is two lines and no more: the way (or the ride's
+   name) across the row, cut short where it runs out, and under it who drives
+   with how the ride stands for you at the line's end. */
+@media (max-width: 600px) {
+  .session {
+    display: grid;
+    grid-template-columns: 3.1rem minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 2px 0.75rem;
+  }
+  .session .group-text {
+    display: contents;
+  }
+  .session-time {
+    grid-row: 1 / span 2;
+  }
+  .session-route {
+    grid-area: 1 / 2 / auto / 4;
+    display: flex;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .session-from,
+  .session-to,
+  .session-name,
+  .session .group-text > small {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .session-name {
+    display: block;
+  }
+  .session .group-text > small {
+    grid-area: 2 / 2;
+  }
+  .session-trail {
+    grid-area: 2 / 3;
+  }
+  .session .group-text > .session-flag {
+    grid-area: 3 / 2 / auto / 4;
+  }
+  .session-state {
+    font-size: 0.85rem;
+  }
+}
 /* The open row, beside its ride on a wide screen. */
 .session-open,
 .session-open:active {
