@@ -33,9 +33,10 @@ from ..schemas import RideCreate, RideRead, RideUpdate
 from ..services import (
     board_extras,
     check_groups,
+    ensure_free_seat_day,
+    ensure_free_to_drive,
     ensure_not_released,
     invites,
-    seat_elsewhere,
     to_ride_read_dict,
     weekly_dates,
 )
@@ -104,9 +105,8 @@ def _request_to_answer(session: Session, payload: RideCreate, user: User) -> Rid
         raise HTTPException(status.HTTP_409_CONFLICT, "That is your own request")
     if payload.ride_date != request.request_date:
         raise HTTPException(422, "The ride has to be on the requested day")
-    # One seat a day: they found a car since asking.
-    if seat_elsewhere(session, request.user_id, request.request_date, None):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{request.name} already has a seat in another car that day")
+    # One car a day: they found a car, or offered one, since asking.
+    ensure_free_seat_day(session, request.user_id, request.name, request.request_date, None)
     if payload.seats < 1:
         raise HTTPException(422, "Offer at least one seat to take the person who asked")
     return request
@@ -147,6 +147,8 @@ def create_ride(payload: RideCreate, session: WriteSessionDep, creds: CredsDep):
     for ride_date in dates:
         occurrence = payload.model_copy(update={"ride_date": ride_date})
         try:
+            # One car a day: no ride on a day the driver has a seat in another.
+            ensure_free_to_drive(session, driver.id, driver.display_name, ride_date, None)  # type: ignore[arg-type]
             if occurrence.car_type == CarType.corporate and not is_admin(user):
                 ensure_not_released(session, occurrence.corporate_car_id, ride_date, driver.id)
             data = prepare(session, occurrence)

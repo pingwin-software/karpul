@@ -27,12 +27,13 @@ from .services import (
     corporate_car_label,
     drop_orphaned_pickups,
     ensure_car_available,
+    ensure_free_seat_day,
+    ensure_free_to_drive,
     groups_to_text,
     over_shared_car_share,
     promote_waitlist,
     resolve_corporate_car,
     ride_to_create_dict,
-    seat_elsewhere,
     stops_to_text,
 )
 
@@ -135,14 +136,14 @@ def plan(session: Session, user: User, ride: Ride, sent: dict) -> tuple[RideCrea
         driver = session.get(User, ride.driver_id) if ride.driver_id is not None else None
         if driver is not None:
             data["approval"] = approval_for(session, user, driver, validated, exclude_ride_id=ride.id)
-    # One seat a day: the ride does not move onto a day a passenger of it
-    # already sits in another car.
+    # One car a day: the ride does not move onto a day its driver has a seat
+    # in another car, or a passenger of it sits in or drives another.
     if data["ride_date"] != ride.ride_date:
+        if ride.driver_id is not None:
+            ensure_free_to_drive(session, ride.driver_id, ride.driver_name, data["ride_date"], ride.id)
         for booking in ride.bookings:
-            if booking.passenger_id is not None and seat_elsewhere(session, booking.passenger_id, data["ride_date"], ride.id):
-                raise HTTPException(
-                    status.HTTP_409_CONFLICT, f"{booking.passenger_name} already has a seat in another car that day"
-                )
+            if booking.passenger_id is not None:
+                ensure_free_seat_day(session, booking.passenger_id, booking.passenger_name, data["ride_date"], ride.id)
     if validated.seats < len(ride.bookings):
         raise HTTPException(
             status.HTTP_409_CONFLICT,

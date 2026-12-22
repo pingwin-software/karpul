@@ -116,8 +116,8 @@ def test_deleting_an_account_clears_its_plans_and_keeps_its_past(client, admin_a
 
     from app.models import Ride, RideMessage, User
 
-    # Marko drives tomorrow with Mila in; he also sits in Ana's full car, Ivo waiting behind him.
-    his = client.post("/api/rides", json=own_ride("Marko")).json()
+    # Marko drives the day after tomorrow with Mila in; tomorrow he sits in Ana's full car, Ivo waiting behind him.
+    his = client.post("/api/rides", json=own_ride("Marko", ride_date=(date.today() + timedelta(days=2)).isoformat())).json()
     client.post(f"/api/rides/{his['id']}/bookings", json={"passenger_name": "Mila"})
     hers = client.post("/api/rides", json=own_ride("Ana", departure_time="08:00")).json()
     client.post(f"/api/rides/{hers['id']}/bookings", json={"passenger_name": "Marko"})
@@ -125,7 +125,7 @@ def test_deleting_an_account_clears_its_plans_and_keeps_its_past(client, admin_a
     client.post(f"/api/rides/{hers['id']}/messages", json={"body": "on my way"}, headers=as_("Marko"))
     client.post("/api/requests", json={"request_date": TOMORROW, "origin": "A", "destination": "B", "departure_time": "09:00"}, headers=as_("Marko"))
     # And one ride in the past.
-    old = client.post("/api/rides", json=own_ride("Marko", departure_time="10:00")).json()
+    old = client.post("/api/rides", json=own_ride("Marko", departure_time="10:00", ride_date=(date.today() + timedelta(days=3)).isoformat())).json()
     with session_factory() as s:
         ride = s.get(Ride, old["id"])
         ride.ride_date = date.today() - timedelta(days=3)

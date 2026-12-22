@@ -23,7 +23,7 @@ whoever answers now, *Withdraw* for whoever asked), *Suggest another time* under
 `consentHint` under the times, and the toast says the passengers were asked (`newlyAsked` in `App.tsx`). An
 invalid merged edit is a 422 now, not a crash. Tests: `tests/test_consent.py`.
 
-**One seat a day.** Nobody sits in two cars on one day (`services.seat_elsewhere`): `join_ride` refuses a second seat with a 409, whoever asks for it (yourself, the driver adding a colleague, a ride offered to your request), which is why *Switch to this car* leaves the other car first; a ride does not move onto a day one of its passengers is taken on (`ride_edits.plan`). Driving one car and sitting in another the same day stays allowed (there in yours, back in a colleague's). Tests: `tests/test_one_seat_a_day.py`.
+**One car a day.** Nobody sits in two cars on one day, or sits in one on a day they drive another (`services.ensure_free_seat_day`, `ensure_free_to_drive`; `seat_elsewhere` / `driving_elsewhere`): `join_ride` refuses the seat with a 409, whoever asks for it (yourself, the driver adding a colleague, a ride offered to your request), which is why *Switch to this car* leaves the other car first; `create_ride` refuses a ride on a day its driver has a seat in another car; and a ride does not move onto a day its driver or a passenger is taken on (`ride_edits.plan`). One driver driving two rides of their own the same day (there and back) is not this rule's business. Tests: `tests/test_one_seat_a_day.py`.
 
 **Waiting list, thread, requests.** A full car has a queue (`WaitlistEntry`, `POST/DELETE
 /api/rides/{id}/waitlist`): only for yourself, refused while seats are free. When a seat frees
