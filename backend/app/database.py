@@ -159,6 +159,7 @@ ADDED_COLUMNS: list[tuple[str, str, str]] = [
     ("ride", "driver_nudged", "BOOLEAN NOT NULL DEFAULT 0"),
     ("ride", "name", "VARCHAR NOT NULL DEFAULT ''"),
     ("ride", "is_private", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("ride", "guest_groups", "VARCHAR NOT NULL DEFAULT ''"),
 ]
 
 # What a column just added says about the rows that were already there, run

@@ -665,10 +665,15 @@ const en = {
     name: 'Name',
     namePlaceholder: 'e.g. Team offsite',
     private: 'Private ride',
-    privateHint: (guests: number) =>
-      guests === 0
-        ? 'Your guest list is empty, so nobody sees this ride but the people you put in yourself.'
-        : `Only the ${enPlural(guests, 'person', 'people')} on your guest list see it and can get in.`,
+    /** `picked`: the driver has groups, so the people are the ones in the lists picked below. */
+    privateHint: (guests: number, picked = false) =>
+      picked
+        ? guests === 0
+          ? 'Nobody is on the lists you picked, so nobody sees this ride but the people you put in yourself.'
+          : `Only the ${enPlural(guests, 'person', 'people')} you picked see it and can get in.`
+        : guests === 0
+          ? 'Your guest list is empty, so nobody sees this ride but the people you put in yourself.'
+          : `Only the ${enPlural(guests, 'person', 'people')} on your guest list see it and can get in.`,
     privateHintFor: (driver: string) => `Only people on the guest list of ${driver} see it and can get in.`,
     car: 'Car',
     companyCar: 'Shared car',
@@ -1105,6 +1110,11 @@ const en = {
       'PUT /api/cars/corporate/reports/{report_id}/status': 'Changed a car report\'s status',
       'PUT /api/fleet/settings': 'Changed the shared-car settings',
       'PUT /api/guests/{guest_id}': 'Put someone on a guest list',
+      'POST /api/guests/groups': 'Made a guest group',
+      'PATCH /api/guests/groups/{group_id}': 'Renamed a guest group',
+      'DELETE /api/guests/groups/{group_id}': 'Deleted a guest group',
+      'PUT /api/guests/groups/{group_id}/members/{member_id}': 'Put someone in a guest group',
+      'DELETE /api/guests/groups/{group_id}/members/{member_id}': 'Took someone out of a guest group',
       'PUT /api/push/preferences': 'Changed which notifications',
       'PUT /api/rides/{ride_id}/bookings/{booking_id}/no-show': 'Noted a no-show',
     },
@@ -1653,10 +1663,22 @@ const en = {
   /** Your guest list: who gets into your private rides (components/GuestList.tsx). */
   guests: {
     title: 'Guest list',
-    lead: 'Your private rides are for them: nobody else sees one.',
+    lead: 'Your private rides are for them: nobody else sees one. With groups, each ride can be for just some of them.',
     empty: 'Nobody yet.',
     add: 'Add a person',
     remove: (name: string) => `Take ${name} off the list`,
+    /** The chips: the guest list itself, then your groups. */
+    lists: 'Lists',
+    everyone: 'All guests',
+    newGroup: 'New group',
+    groupName: 'Group name',
+    groupNamePlaceholder: 'e.g. Football',
+    create: 'Create',
+    rename: 'Rename',
+    removeGroup: 'Delete group',
+    removeGroupSure: (name: string) => `Delete ${name}`,
+    /** On the ride form: which lists this private ride is for. */
+    forWhom: 'Who it is for',
   },
 
   powertrain: { electric: 'Electric', hybrid: 'Hybrid', diesel: 'Diesel', petrol: 'Petrol' } as Record<PowertrainKind, string>,
@@ -2132,6 +2154,10 @@ const en = {
         title: 'You run a bus company now (sort of)',
         body: "**Shared buses** under **Manage** keeps the departures: add the company, then each bus, **Once** for a day or **Every week** (the way back is a departure of its own). **Make a link** gives the company a page of its own, no account needed: there it posts delays and cancellations straight to the people with a seat, and sees how many are coming each day, never who. The link went to the wrong inbox? Make a new one and the old one stops. Heard it over the phone instead? **Announce** passes it on in their name.",
       },
+      guestGroups: {
+        title: 'Not everyone at once',
+        body: "The football lot and the neighbours need not know about each other's lifts. Open **Guest list** under **You**, tap **New group**, name it and put people in; someone can be in several. Then, on a **Private ride**, pick under **Who it is for** which groups it is for (or **All guests**, as before). A ride for one group does not exist for the other: not on the board, not through its link. Private rides you already have stay exactly as they were. Seating plans for weddings remain out of scope.",
+      },
       privateRide: {
         title: 'Guest list only',
         body: "Some rides are not for the whole office. Drive your own car, switch **Private ride** on in the ride form (under **Advanced**), and the ride is only for the people on your **Guest list**, plus anyone you put in yourself. Nobody else sees it: not on the board, not through its link. The list lives under **You**, holds for every private ride you drive, and takes your friend's mechanic as gladly as a colleague, so long as they have an account. The shared cars stay everyone's, so they have no such switch. Velvet rope not included.",
@@ -2347,6 +2373,12 @@ const SR_API_ERRORS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^This ride is private: only people on the driver's guest list can get in$/, () => 'Ova vožnja je privatna: ulaze samo ljudi sa vozačeve liste gostiju'],
   [/^This ride is private: only the driver can add someone who is not on their guest list$/, () => 'Ova vožnja je privatna: nekoga ko nije na listi gostiju može da doda samo vozač'],
   [/^A guest list holds at most (\d+) people$/, (m) => `Na listi gostiju može biti najviše ${m[1]} ljudi`],
+  [/^A group holds at most (\d+) people$/, (m) => `U grupi može biti najviše ${m[1]} ljudi`],
+  [/^You can keep at most (\d+) groups$/, (m) => `Možeš da imaš najviše ${m[1]} grupa`],
+  [/^A group needs a name$/, () => 'Grupi treba ime'],
+  [/^Group not found$/, () => 'Grupa nije pronađena'],
+  [/^You already have a group by that name$/, () => 'Već imaš grupu sa tim imenom'],
+  [/^A private ride is for your own guest groups$/, () => 'Privatna vožnja može da bude samo za tvoje grupe gostiju'],
   [/^You are always welcome in your own car$/, () => 'U svoj auto ulaziš i bez liste'],
   [/^A ride in a shared car cannot be private$/, () => 'Vožnja zajedničkim autom ne može biti privatna'],
   [/^Range may not exceed (\d+) days$/, (m) => `Opseg ne može biti duži od ${m[1]} dana`],
@@ -3161,10 +3193,14 @@ const sr: Messages = {
     name: 'Naziv',
     namePlaceholder: 'npr. Timski izlet',
     private: 'Privatna vožnja',
-    privateHint: (guests) =>
-      guests === 0
-        ? 'Lista gostiju ti je prazna, pa vožnju vide samo oni koje ti dodaš u auto.'
-        : `Vožnju vide i u nju ulaze samo ljudi sa tvoje liste gostiju (${guests}).`,
+    privateHint: (guests, picked = false) =>
+      picked
+        ? guests === 0
+          ? 'Na izabranim listama nema nikog, pa vožnju vide samo oni koje ti dodaš u auto.'
+          : `Vožnju vide i u nju ulaze samo ljudi sa izabranih lista (${guests}).`
+        : guests === 0
+          ? 'Lista gostiju ti je prazna, pa vožnju vide samo oni koje ti dodaš u auto.'
+          : `Vožnju vide i u nju ulaze samo ljudi sa tvoje liste gostiju (${guests}).`,
     privateHintFor: (driver) => `Vožnju vide i u nju ulaze samo ljudi sa liste gostiju koju vodi ${driver}.`,
     car: 'Auto',
     companyCar: 'Zajednički auto',
@@ -3443,6 +3479,11 @@ const sr: Messages = {
       'PUT /api/cars/corporate/reports/{report_id}/status': 'Promenjen status prijave za auto',
       'PUT /api/fleet/settings': 'Promenjena podešavanja zajedničkih auta',
       'PUT /api/guests/{guest_id}': 'Dodat na spisak gostiju',
+      'POST /api/guests/groups': 'Napravljena grupa gostiju',
+      'PATCH /api/guests/groups/{group_id}': 'Preimenovana grupa gostiju',
+      'DELETE /api/guests/groups/{group_id}': 'Obrisana grupa gostiju',
+      'PUT /api/guests/groups/{group_id}/members/{member_id}': 'Dodat u grupu gostiju',
+      'DELETE /api/guests/groups/{group_id}/members/{member_id}': 'Izbačen iz grupe gostiju',
       'PUT /api/push/preferences': 'Promenjeno koja obaveštenja',
       'PUT /api/rides/{ride_id}/bookings/{booking_id}/no-show': 'Zabeleženo da se nije pojavio',
     },
@@ -4127,10 +4168,20 @@ const sr: Messages = {
 
   guests: {
     title: 'Lista gostiju',
-    lead: 'Tvoje privatne vožnje su za njih: niko drugi ih ne vidi.',
+    lead: 'Tvoje privatne vožnje su za njih: niko drugi ih ne vidi. Uz grupe, svaka vožnja može da bude samo za neke od njih.',
     empty: 'Još nikog.',
     add: 'Dodaj osobu',
     remove: (name) => `Skini sa liste: ${name}`,
+    lists: 'Liste',
+    everyone: 'Svi gosti',
+    newGroup: 'Nova grupa',
+    groupName: 'Ime grupe',
+    groupNamePlaceholder: 'npr. Fudbal',
+    create: 'Napravi',
+    rename: 'Preimenuj',
+    removeGroup: 'Obriši grupu',
+    removeGroupSure: (name) => `Obriši: ${name}`,
+    forWhom: 'Za koga je',
   },
 
   powertrain: { electric: 'Električni', hybrid: 'Hibrid', diesel: 'Dizel', petrol: 'Benzin' },
@@ -4591,6 +4642,10 @@ const sr: Messages = {
       busAdmin: {
         title: 'Sada vodiš autobusku firmu (skoro)',
         body: "**Zajednički autobusi** pod **Upravljanje** čuvaju polaske: dodaj firmu, pa svaki autobus, **Jednom** za jedan dan ili **Svake sedmice** (povratak je poseban polazak). **Napravi link** daje prevozniku njegovu stranicu, bez naloga: tamo objavljuje kašnjenja i otkazivanja pravo ljudima koji imaju mesto i vidi koliko ih dolazi svakog dana, ali ne i ko. Link je otišao na pogrešnu adresu? Napravi novi i stari prestaje da radi. Javili su telefonom? **Objavi obaveštenje** prenosi poruku u njihovo ime.",
+      },
+      guestGroups: {
+        title: 'Ne svi odjednom',
+        body: 'Ekipa sa fudbala i komšije ne moraju da znaju jedni za druge. Otvori **Lista gostiju** pod **Ti**, dodirni **Nova grupa**, daj joj ime i ubaci ljude; ista osoba može u više grupa. Onda na **privatnoj vožnji**, pod **Za koga je**, izaberi za koje grupe važi (ili **Svi gosti**, kao do sad). Vožnja za jednu grupu za drugu ne postoji: ni na tabli ni preko linka. Privatne vožnje koje već imaš ostaju iste kakve su bile. Raspored sedenja za svadbe i dalje ne radimo.',
       },
       privateRide: {
         title: 'Samo sa spiska',

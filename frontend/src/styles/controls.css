@@ -254,6 +254,47 @@ button.switch-row {
   text-align: left;
   color: var(--muted);
 }
+/* Which lists a private ride is for: the guest list and the groups, as
+   chips that wrap under their label. */
+.form-for {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.form-for-chips,
+.guest-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+/* The guest list's sheet: its lists as chips, and the field a group is named in. */
+.guest-tabs {
+  margin-bottom: 0.75rem;
+}
+.guest-tab-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--green);
+}
+.guest-name {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+.guest-name > input {
+  flex: 1;
+  min-width: 0;
+}
+.guest-group-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1.1rem;
+  margin-top: 0.9rem;
+}
+.link.link-danger {
+  color: var(--red);
+}
 .form-guests-count {
   font-size: 0.92rem;
   font-variant-numeric: tabular-nums;

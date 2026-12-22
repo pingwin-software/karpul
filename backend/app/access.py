@@ -15,7 +15,7 @@ from sqlmodel import Session
 
 from .admin import admin_ids, is_admin
 from .models import Booking, CarType, Ride, User
-from .services import guest_ids, host_ids, is_passenger, is_person
+from .services import Invites, invites, is_passenger, is_person, ride_guest_ids
 
 
 def get_ride_or_404(session: Session, ride_id: int, user: User | None = None) -> Ride:
@@ -74,8 +74,9 @@ def may_take_out(ride: Ride, user: User) -> bool:
 
 
 def invited(session: Session, ride: Ride, user: User) -> bool:
-    """Whether `user` is on the guest list of whoever drives this ride."""
-    return user.id in guest_ids(session, ride.driver_id)
+    """Whether this ride is for `user`: on the driver's guest list or in one
+    of the driver's groups, whichever the ride names (`Ride.guest_groups`)."""
+    return user.id in ride_guest_ids(session, ride)
 
 
 def may_enter(session: Session, ride: Ride, user: User) -> bool:
@@ -98,15 +99,15 @@ def in_ride(ride: Ride, user: User) -> bool:
     return booking_of(ride, user) is not None or any(e.user_id == user.id for e in ride.waitlist)
 
 
-def visible_to(ride: Ride, user: User, hosts: set[int]) -> bool:
-    """`may_see` for a whole list: `hosts` is `host_ids` for `user`, asked once."""
+def visible_to(ride: Ride, user: User, let_in: Invites) -> bool:
+    """`may_see` for a whole list: `let_in` is `services.invites` for `user`, asked once."""
     if not ride.is_private or may_run(user, ride):
         return True
-    return ride.driver_id in hosts or in_ride(ride, user)
+    return let_in.covers(ride) or in_ride(ride, user)
 
 
 def may_see(session: Session, ride: Ride, user: User) -> bool:
-    return not ride.is_private or visible_to(ride, user, host_ids(session, user.id))
+    return not ride.is_private or visible_to(ride, user, invites(session, user.id))
 
 
 def audience(session: Session, ride: Ride) -> set[int] | None:
@@ -114,7 +115,7 @@ def audience(session: Session, ride: Ride) -> set[int] | None:
     else exactly the people `may_see` answers yes to."""
     if not ride.is_private:
         return None
-    ids = {ride.driver_id, *admin_ids(session), *guest_ids(session, ride.driver_id)}
+    ids = {ride.driver_id, *admin_ids(session), *ride_guest_ids(session, ride)}
     ids.update(b.passenger_id for b in ride.bookings)
     ids.update(e.user_id for e in ride.waitlist)
     return {i for i in ids if i is not None}

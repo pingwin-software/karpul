@@ -947,6 +947,9 @@ MAX_STOPS = 6
 MAX_REPEAT_WEEKS = 26
 # A ride's name is a title, not a note: one short line.
 MAX_RIDE_NAME = 60
+# Guest groups: a handful per person, with a short name each.
+MAX_GUEST_GROUPS = 10
+MAX_GROUP_NAME = 40
 
 
 def _clean_stops(stops: list[str]) -> list[str]:
@@ -990,6 +993,9 @@ class RideBase(BaseModel):
     # Only the driver's guest list gets in (access.may_enter) or sees it at
     # all (access.may_see). Own cars only.
     is_private: bool = False
+    # Which of the driver's lists a private ride is for: ids of their guest
+    # groups, 0 for the guest list itself. None is the guest list alone.
+    guest_groups: list[int] | None = Field(default=None, max_length=MAX_GUEST_GROUPS + 1)
     passengers_manage: bool = False
     passengers_add_stops: bool = True
     # "I would appreciate a coffee": the driver's hint to the passengers.
@@ -1084,6 +1090,7 @@ class RideUpdate(BaseModel):
     notes: str | None = Field(default=None, max_length=500)
     name: str | None = Field(default=None, max_length=MAX_RIDE_NAME)
     is_private: bool | None = None
+    guest_groups: list[int] | None = Field(default=None, max_length=MAX_GUEST_GROUPS + 1)
     passengers_manage: bool | None = None
     passengers_add_stops: bool | None = None
     coffee_please: bool | None = None
@@ -1151,6 +1158,7 @@ class RideRead(BaseModel):
     notes: str
     name: str = ""
     is_private: bool = False
+    guest_groups: list[int] = []
     # What the ride's link carries after `?k=` (services.share_key): it tells
     # this ride from one that had its id before it, and changes with what the
     # link's preview says, so a chat app never shows an old one.
@@ -1214,10 +1222,31 @@ class GuestRead(BaseModel):
     display_name: str
 
 
+class GuestGroupRead(BaseModel):
+    """One of your guest groups, with the people in it."""
+
+    id: int
+    name: str
+    members: list[GuestRead]
+
+
 class GuestListRead(BaseModel):
-    """Your guest list: who sees and gets into your private rides."""
+    """Your guest list and your groups: who sees and gets into your private rides."""
 
     guests: list[GuestRead]
+    groups: list[GuestGroupRead] = []
+
+
+class GuestGroupIn(BaseModel):
+    name: str = Field(min_length=1, max_length=MAX_GROUP_NAME)
+
+    @field_validator("name")
+    @classmethod
+    def one_line(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("A group needs a name")
+        return v
 
 
 # --- ride requests ------------------------------------------------------------

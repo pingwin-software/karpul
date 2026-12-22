@@ -23,9 +23,11 @@ from .offices import garage_task, office_distance
 from .push import notify
 from .schemas import RideCreate, RideUpdate
 from .services import (
+    check_groups,
     corporate_car_label,
     drop_orphaned_pickups,
     ensure_car_available,
+    groups_to_text,
     over_shared_car_share,
     promote_waitlist,
     resolve_corporate_car,
@@ -39,6 +41,7 @@ def prepare(session: Session, validated: RideCreate | RideUpdate, exclude_ride_i
     data = validated.model_dump(exclude={"repeat_until", "request_id", "driver_id", "request_approval"})
     data["stops"] = stops_to_text(validated.stops)  # type: ignore[arg-type]
     data["stops_before"] = stops_to_text(validated.stops_before)  # type: ignore[arg-type]
+    data["guest_groups"] = groups_to_text(validated.guest_groups) if validated.is_private else ""
     # The road between the offices is a known length (app/offices.py): a blank
     # distance on that route is filled in, so the figures never miss it.
     if data["distance_km"] is None:
@@ -117,6 +120,8 @@ def plan(session: Session, user: User, ride: Ride, sent: dict) -> tuple[RideCrea
             422, [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
         ) from exc
     data = prepare(session, validated, exclude_ride_id=ride.id)
+    if validated.is_private:
+        check_groups(session, ride.driver_id, validated.guest_groups)
     # Moving an unapproved ride into a week (or onto a day) that already has
     # the driver's shared car, or stretching it into their next one, is the
     # same ask as adding one there; a pending ride stays pending wherever it

@@ -170,6 +170,10 @@ class Ride(SQLModel, table=True):
     # the driver's guest list (`Guest`), and whoever the driver puts in by
     # hand (access.may_enter). Nobody else sees it at all (access.may_see).
     is_private: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
+    # Which of the driver's lists a private ride is for (services.ride_groups):
+    # group ids, comma-separated, 0 for the guest list itself. Empty is the
+    # guest list alone (every private ride from before groups); "-" is nobody.
+    guest_groups: str = Field(default="", sa_column_kwargs={"server_default": ""})
     # Driver's choice: may the passengers add and remove each other? Off, only
     # the driver (and each passenger, for themself) touches the seat list.
     passengers_manage: bool = Field(default=False)
@@ -324,6 +328,28 @@ class Guest(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     owner_id: int = Field(foreign_key="appuser.id", index=True)
     guest_id: int = Field(foreign_key="appuser.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class GuestGroup(SQLModel, table=True):
+    """A named group of guests someone keeps beside their guest list (the
+    football lot, the neighbours): a private ride is for the guest list, for
+    some of the groups, or both (`Ride.guest_groups`, services.ride_guest_ids)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    owner_id: int = Field(foreign_key="appuser.id", index=True)
+    name: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class GroupMember(SQLModel, table=True):
+    """One person in a `GuestGroup`. Someone may be in several."""
+
+    __table_args__ = (UniqueConstraint("group_id", "user_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    group_id: int = Field(foreign_key="guestgroup.id", index=True)
+    user_id: int = Field(foreign_key="appuser.id", index=True)
     created_at: datetime = Field(default_factory=utcnow)
 
 

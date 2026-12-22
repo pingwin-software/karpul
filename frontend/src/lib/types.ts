@@ -128,6 +128,8 @@ export interface Ride {
   name: string
   /** Driver's switch, own cars only: the ride is for the driver's guest list. Nobody else is sent it at all (backend: access.may_see). */
   is_private: boolean
+  /** Which of the driver's lists a private ride is for: ids of their guest groups, 0 for the guest list itself. */
+  guest_groups: number[]
   /** What the ride's link carries after `?k=` (backend: services.share_key). */
   share_key: string
   /** Driver's switch: passengers may add and remove each other. */
@@ -402,6 +404,7 @@ export interface RideInput {
   notes: string
   name?: string
   is_private?: boolean
+  guest_groups?: number[]
   passengers_manage: boolean
   passengers_add_stops: boolean
   coffee_please: boolean
@@ -776,8 +779,16 @@ export interface WaitingResetAsk {
 }
 
 /** Your guest list (backend: routers/guests.py): who sees and gets into your private rides. */
+export interface GuestGroup {
+  id: number
+  name: string
+  members: { id: number; display_name: string }[]
+}
+
 export interface GuestList {
   guests: { id: number; display_name: string }[]
+  /** Your named groups: a private ride is for the guest list, some groups, or both (`Ride.guest_groups`). */
+  groups: GuestGroup[]
 }
 
 // --- the bus (backend: app/buses.py, routers/buses.py) ---
