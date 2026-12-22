@@ -32,6 +32,7 @@ from .services import (
     promote_waitlist,
     resolve_corporate_car,
     ride_to_create_dict,
+    seat_elsewhere,
     stops_to_text,
 )
 
@@ -134,6 +135,14 @@ def plan(session: Session, user: User, ride: Ride, sent: dict) -> tuple[RideCrea
         driver = session.get(User, ride.driver_id) if ride.driver_id is not None else None
         if driver is not None:
             data["approval"] = approval_for(session, user, driver, validated, exclude_ride_id=ride.id)
+    # One seat a day: the ride does not move onto a day a passenger of it
+    # already sits in another car.
+    if data["ride_date"] != ride.ride_date:
+        for booking in ride.bookings:
+            if booking.passenger_id is not None and seat_elsewhere(session, booking.passenger_id, data["ride_date"], ride.id):
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT, f"{booking.passenger_name} already has a seat in another car that day"
+                )
     if validated.seats < len(ride.bookings):
         raise HTTPException(
             status.HTTP_409_CONFLICT,

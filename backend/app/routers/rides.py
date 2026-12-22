@@ -30,7 +30,15 @@ from ..push import notify
 from ..ride_edits import CONSENT_FIELDS, apply_edit, approval_for, consenting, plan, prepare, tell_applied
 from ..ride_removal import hands_over, remove_rides
 from ..schemas import RideCreate, RideRead, RideUpdate
-from ..services import board_extras, check_groups, ensure_not_released, invites, to_ride_read_dict, weekly_dates
+from ..services import (
+    board_extras,
+    check_groups,
+    ensure_not_released,
+    invites,
+    seat_elsewhere,
+    to_ride_read_dict,
+    weekly_dates,
+)
 from .seats import seated
 
 router = APIRouter(prefix="/api/rides", tags=["rides"])
@@ -96,6 +104,9 @@ def _request_to_answer(session: Session, payload: RideCreate, user: User) -> Rid
         raise HTTPException(status.HTTP_409_CONFLICT, "That is your own request")
     if payload.ride_date != request.request_date:
         raise HTTPException(422, "The ride has to be on the requested day")
+    # One seat a day: they found a car since asking.
+    if seat_elsewhere(session, request.user_id, request.request_date, None):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{request.name} already has a seat in another car that day")
     if payload.seats < 1:
         raise HTTPException(422, "Offer at least one seat to take the person who asked")
     return request
