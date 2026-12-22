@@ -2388,6 +2388,7 @@ const SR_API_ERRORS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Range may not exceed (\d+) days$/, (m) => `Opseg ne može biti duži od ${m[1]} dana`],
   [/^`to` must not be before `from`$/, () => 'Krajnji datum ne može biti pre početnog'],
   [/^(.+) already joined this ride$/, (m) => `${m[1]} već ima mesto u ovoj vožnji`],
+  [/^(.+) already has a seat in another car that day$/, (m) => `${m[1]} tog dana već ima mesto u drugom autu`],
   [/^(.+) is the driver of this ride$/, (m) => `${m[1]} je vozač ove vožnje`],
   [/^(.+) only has (\d+) passenger seats$/, (m) => `${m[1]} ima samo ${srSeats(Number(m[2]))} za putnike`],
   [/^(\d+) passengers already joined; seats cannot go below that$/, (m) => `Već upisanih: ${srPassengers(Number(m[1]))}; broj mesta ne može biti manji od toga`],

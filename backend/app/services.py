@@ -510,19 +510,23 @@ def claim_driver_rides(session: Session, user: User, name: str) -> list[Ride]:
     return claimed
 
 
-def seated_elsewhere(session: Session, user_id: int, ride_date: date, exclude_ride_id: int | None) -> bool:
-    """Is this person already driving, or sitting in, another car that day?"""
-    driving = session.exec(
-        select(Ride.id).where(Ride.ride_date == ride_date, Ride.driver_id == user_id, Ride.id != exclude_ride_id)
-    ).first()
-    if driving is not None:
-        return True
+def seat_elsewhere(session: Session, user_id: int, ride_date: date, exclude_ride_id: int | None) -> bool:
+    """Does this person already sit in another car that day? One seat a day:
+    `join_ride` refuses a second, and a ride does not move onto such a day."""
     riding = session.exec(
         select(Booking.id)
         .join(Ride, Ride.id == Booking.ride_id)  # type: ignore[arg-type]
         .where(Ride.ride_date == ride_date, Booking.passenger_id == user_id, Ride.id != exclude_ride_id)
     ).first()
     return riding is not None
+
+
+def seated_elsewhere(session: Session, user_id: int, ride_date: date, exclude_ride_id: int | None) -> bool:
+    """Is this person already driving, or sitting in, another car that day?"""
+    driving = session.exec(
+        select(Ride.id).where(Ride.ride_date == ride_date, Ride.driver_id == user_id, Ride.id != exclude_ride_id)
+    ).first()
+    return driving is not None or seat_elsewhere(session, user_id, ride_date, exclude_ride_id)
 
 
 def leave_waitlists_that_day(session: Session, user_id: int, ride_date: date) -> list[Ride]:
