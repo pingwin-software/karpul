@@ -17,14 +17,8 @@
 .input-row {
   margin-bottom: 0.45rem;
 }
-.input-row > input,
-.search > input {
+.input-row > input {
   padding-right: 2.6rem;
-}
-/* The box has its own clear button; Chrome and Safari would add a second. */
-.search > input::-webkit-search-cancel-button {
-  appearance: none;
-  display: none;
 }
 .input-clear {
   position: absolute;
@@ -299,9 +293,6 @@
   background: color-mix(in srgb, var(--green) 14%, transparent);
   color: var(--green);
   font-weight: 600;
-}
-.search > input {
-  min-height: 40px;
 }
 .upcoming-head {
   position: sticky;
@@ -841,9 +832,6 @@
 .log-search {
   flex: 1 1 16rem;
 }
-.log-search > input {
-  min-height: 44px;
-}
 .log-summary {
   display: flex;
   flex-wrap: wrap;
@@ -1309,38 +1297,7 @@
   flex-direction: column;
 }
 .place-dialog-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
   margin: 0 1rem 0.5rem;
-}
-.place-dialog-search-icon {
-  position: absolute;
-  left: 14px;
-  color: var(--muted);
-  pointer-events: none;
-}
-.place-dialog-search input {
-  flex: 1;
-  min-width: 0;
-  height: 46px;
-  padding: 0 0.9rem 0 42px;
-  border-radius: 23px;
-  background: var(--surface-2);
-  font-size: 1rem;
-}
-.place-dialog-search input:focus {
-  outline: 2px solid var(--green);
-  outline-offset: -1px;
-  background: var(--surface);
-}
-.place-dialog-search input::-webkit-search-cancel-button {
-  display: none;
-}
-.place-dialog-search .icon-btn {
-  position: absolute;
-  right: 6px;
 }
 .place-dialog-scroll {
   flex: 1;

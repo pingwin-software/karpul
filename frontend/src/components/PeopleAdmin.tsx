@@ -8,7 +8,8 @@ import type { AdminUser, AdminUserPatch } from '../lib/types'
 import { Avatar } from './Avatar'
 import { JoinSettings } from './JoinSettings'
 import { ConfirmDialog } from './ConfirmDialog'
-import { CopyIcon, KebabIcon, KeyIcon, LogoutIcon, PencilIcon, SearchIcon, ShieldIcon, TrashIcon, XIcon } from './icons'
+import { CopyIcon, KebabIcon, KeyIcon, LogoutIcon, PencilIcon, ShieldIcon, TrashIcon, XIcon } from './icons'
+import { SearchField } from './SearchField'
 import { Select } from './Select'
 import { Menu } from './Menu'
 import { Sheet } from './Sheet'
@@ -152,15 +153,7 @@ export function PeopleAdmin({ onNotice, onClose }: Props) {
   return (
     <Sheet id="people-title" title={t.people.title} onClose={onClose}>
       {people && people.length > 6 && (
-        <label className="input-icon search">
-          <SearchIcon size={16} />
-          <input type="search" placeholder={t.people.search} aria-label={t.people.search} value={query} onChange={(e) => setQuery(e.target.value)} />
-          {query && (
-            <button type="button" className="icon-btn icon-btn-sm input-clear" aria-label={t.common.close} onClick={() => setQuery('')}>
-              <XIcon size={16} />
-            </button>
-          )}
-        </label>
+        <SearchField label={t.people.search} value={query} onChange={setQuery} />
       )}
       {error && <p className="error">{error}</p>}
       {people === null && !error && <p className="hint">{t.common.loading}</p>}

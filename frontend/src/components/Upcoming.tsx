@@ -9,7 +9,8 @@ import { inTrip, tripLeft, type BusTrip } from '../lib/buses'
 import type { Ride, RideRequest, Trip } from '../lib/types'
 import { useCoarsePointer } from '../lib/useCoarsePointer'
 import { Avatar } from './Avatar'
-import { ArrowRightIcon, BusIcon, CheckIcon, FilterIcon, LockIcon, SearchIcon, TrainIcon, XIcon } from './icons'
+import { ArrowRightIcon, BusIcon, CheckIcon, FilterIcon, LockIcon, TrainIcon, XIcon } from './icons'
+import { SearchField } from './SearchField'
 import { Menu } from './Menu'
 import { NextRide } from './NextRide'
 import { RequestList } from './RequestList'
@@ -204,15 +205,7 @@ export function Upcoming({ rides, requests, bus = [], onBus, trips = [], onTrip,
       {next && <NextRide ride={next} busy={busy} onOpen={() => onOpen(next.id)} onHere={onHere} />}
 
       <div className="list-tools">
-        <label className="input-icon search">
-          <SearchIcon size={16} />
-          <input type="search" placeholder={t.filters.search} aria-label={t.filters.search} value={query} onChange={(e) => setQuery(e.target.value)} />
-          {query && (
-            <button type="button" className="icon-btn icon-btn-sm input-clear" aria-label={t.common.close} onClick={() => setQuery('')}>
-              <XIcon size={16} />
-            </button>
-          )}
-        </label>
+        <SearchField label={t.filters.search} value={query} onChange={setQuery} />
         <Menu
           className={filter === 'all' ? 'list-filter' : 'list-filter list-filter-on'}
           trigger={<FilterIcon size={18} />}

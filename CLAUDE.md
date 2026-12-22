@@ -80,7 +80,7 @@ accounts, falls back to the normalised name (`norm_name`, mirrored by `sameName`
 start (and gives every account a calendar token); registering claims the id-less rows that go
 by the new name (`claim_rows`), which is how an old seat by name becomes theirs. Someone else
 is put in a car only as an account: *Add a colleague* (`PassengerPicker`, `lib/people.ts`) searches
-`GET /api/people` (id and name of every account, any signed-in user) and sends `passenger_id`;
+`GET /api/people?q=` (id and name of the accounts the typed words find, any signed-in user; nobody is loaded under two letters, `MIN_SEARCH`, and with no `q` the route lists everyone) and sends `passenger_id`;
 `join_ride` refuses a name nobody has an account under (422), so no new seat has `passenger_id` null. A ride whose driver is a name with no account (`driver_id` null, mostly the
 backfilled paper log) wears a *No account* tag on the driver card, and someone signed in under a
 *similar* name (`similar_names` in `services.py`: diacritics, case and word order aside, edit

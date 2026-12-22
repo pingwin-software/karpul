@@ -11,6 +11,7 @@ import { useBackClose } from '../lib/useBackClose'
 import { useCoarsePointer } from '../lib/useCoarsePointer'
 import { ArrowLeftIcon, CarIcon, ChevronRightIcon, PencilIcon, MapIcon, PinIcon, SearchIcon, XIcon } from './icons'
 import { MapPicker } from './MapPicker'
+import { SearchField } from './SearchField'
 
 interface Props {
   /** What the place is, for the title ("Drop-off location"). */
@@ -104,7 +105,8 @@ export function PlaceDialog({ title, value, point, near = null, onPick, onClose,
       api.places(q, locale, near, ctl.signal).then(
         (list) => setFound({ q, list }),
         () => {
-          /* aborted, offline or throttled: the saved places still show */
+          // Offline or throttled: the saved places still show, and the field stops spinning.
+          if (!ctl.signal.aborted) setFound({ q, list: [] })
         },
       )
     }, SEARCH_PAUSE_MS)
@@ -240,32 +242,23 @@ export function PlaceDialog({ title, value, point, near = null, onPick, onClose,
     </div>
   ) : (
     <div className="place-dialog-list">
-      <div className="place-dialog-search">
-        <SearchIcon size={18} className="place-dialog-search-icon" />
-        <input
-          type="search"
-          aria-label={t.map.searchPlaces}
-          placeholder={t.map.searchPlacesPlaceholder}
-          autoFocus={!coarse}
-          autoComplete="off"
-          enterKeyHint="search"
-          maxLength={120}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
-            e.preventDefault()
-            const first = shownSaved[0] ?? addresses[0]
-            if (first) (first.source === 'search' ? pickAddress : pickSaved)(first)
-            else if (typed) done(typed, null)
-          }}
-        />
-        {query && (
-          <button type="button" className="icon-btn icon-btn-sm" aria-label={t.common.clear} onClick={() => setQuery('')}>
-            <XIcon size={16} />
-          </button>
-        )}
-      </div>
+      <SearchField
+        className="place-dialog-search"
+        label={t.map.searchPlaces}
+        placeholder={t.map.searchPlacesPlaceholder}
+        loading={searching && results === null}
+        autoFocus={!coarse}
+        maxLength={120}
+        value={query}
+        onChange={setQuery}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          const first = shownSaved[0] ?? addresses[0]
+          if (first) (first.source === 'search' ? pickAddress : pickSaved)(first)
+          else if (typed) done(typed, null)
+        }}
+      />
       <div className="place-dialog-scroll">
         {typed && (
           <button type="button" className="place-row place-row-map" onClick={() => done(typed, null)}>

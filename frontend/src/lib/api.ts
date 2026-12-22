@@ -389,7 +389,8 @@ export const api = {
       json('POST', { passenger_name: passengerName, passenger_id: passengerId, pickup, new_stop: newStop }),
     ),
   /** Everyone with an account, to pick a colleague from (backend: routers/people.py). */
-  people: () => request<Person[]>('/api/people'),
+  /** Everyone with an account; with `q`, only those it finds (nobody under two letters). */
+  people: (q?: string, signal?: AbortSignal) => request<Person[]>(q === undefined ? '/api/people' : `/api/people?q=${encodeURIComponent(q)}`, { signal }),
 
   /** Give a seat to a client: someone from outside the firm, by name (driver or admin). */
   addClient: (rideId: number, client: ClientSeat) => request<Ride>(`/api/rides/${rideId}/clients`, json('POST', client)),
