@@ -78,8 +78,7 @@
   color: #10141a;
 }
 /* The bright dark-theme green carries dark ink, like the primary button. */
-:root[data-resolved='dark'] .fab,
-:root[data-resolved='dark'] .list-filter-on .icon-btn {
+:root[data-resolved='dark'] .fab {
   color: #10141a;
 }
 /* An amber word on a dark cell. */

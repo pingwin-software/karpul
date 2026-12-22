@@ -206,10 +206,12 @@ list that say how they stand and open their answers as a menu (`ChoiceRow` in `S
   as a card in the tint (`components/NextRide.tsx`, picked by `nextRide()` in `lib/nextRide.ts`:
   the first ride you drive or sit in that is not over; today's counts until it is back): when,
   the way, one line on who drives and where you get in, and on the day, from half an hour before
-  it leaves, a passenger's one button, *I'm at the pickup point*. Under it a search field and one
-  filter button (a menu: *All*, *Free seats*, *My rides*, *I'm in*; state local to `Upcoming`),
-  then a sticky heading per day and a `.group` under it, one row per ride: the time, the way over
-  who drives, and one trailing word (*Driving*, *You're in*, *Full*, or the free seats). What
+  it leaves, a passenger's one button, *I'm at the pickup point*. Under it a search field with the
+  filter as its last glyph (a menu: *All*, *Free seats*, *My rides*, *I'm in*; state local to `Upcoming`),
+  then a small sticky heading per day and a `.group` under it, one row per ride: the time, the way over
+  who drives, and one trailing word (*Driving*, *You're in*, *Full*, or the free seats). On a phone
+  (600px and under) a row is two lines and no more: the way or the ride's name cut short with an
+  ellipsis, and under it who drives with that word at the line's end. What
   needs someone (a driver, an approval, an answer) is a single amber line under the driver. The
   return time, the car and the stops are on the ride's own screen. A row's `aria-label` still
   reads the driver and the car, which is what the end-to-end tests match.

@@ -196,20 +196,28 @@ button.group-row:active {
 
 /* --- Finding a ride in the list (components/Upcoming.tsx) ------------------ */
 .list-tools {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  position: relative;
 }
-.list-tools .sfield {
-  flex: 1;
-  min-width: 0;
+/* The filter is the field's own last glyph, not a second button beside it. */
+.list-tools .sfield > input {
+  padding-right: 2.9rem;
+}
+.list-tools .sfield:has(.sfield-clear) > input {
+  padding-right: 5rem;
+}
+.list-tools .sfield-clear {
+  right: 2.3rem;
+}
+.list-filter {
+  position: absolute;
+  top: 1px;
+  right: 3px;
 }
 .list-filter .icon-btn {
-  background: var(--fill);
+  color: var(--muted);
 }
 .list-filter-on .icon-btn {
-  background: var(--green);
-  color: #fff;
+  color: var(--green);
 }
 .chip-clear {
   display: inline-flex;
