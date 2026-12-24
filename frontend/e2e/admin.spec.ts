@@ -222,3 +222,42 @@ test('a shared car whose driver is not going is handed to a passenger', async ({
   await expect(taken).toBeVisible()
   await expect(row(teodor, saraName, car.name)).toBeVisible()
 })
+
+test('an admin changes how many passengers a shared car takes', async ({ browser }, info) => {
+  const tag = attempt(info)
+  const admin = await register(browser, { username: `pool.${tag.toLowerCase()}`, first: 'Pola', last: `Seats ${tag}` }, info.project.use)
+  await addCar(admin, `S${tag}`)
+
+  await drawer(admin, info, /Shared cars/)
+  const sheet = admin.getByRole('dialog', { name: 'Shared cars' })
+  await sheet.getByRole('button', { name: `Options for Pool S${tag}`, exact: true }).click()
+  await admin.getByRole('menuitem', { name: 'Edit' }).click()
+  await sheet.getByRole('button', { name: 'More seats' }).click()
+  await sheet.getByRole('button', { name: 'More seats' }).click()
+  await sheet.getByRole('button', { name: 'Save' }).click()
+
+  await expect(sheet.getByText(`NS-E2E-S${tag} · 6 seats`)).toBeVisible()
+  // And it is the car's, not only this screen's: the list says so after a reload.
+  const { request, headers } = await api(admin)
+  const cars = (await (await request.get('/api/cars/corporate', { headers })).json()) as { name: string; passenger_seats: number }[]
+  const car = cars.find((c) => c.name === `Pool S${tag}`) as { id: number; name: string; passenger_seats: number }
+  expect(car.passenger_seats).toBe(6)
+
+  // A coming ride that offers all six holds them: the refusal is said where it is seen.
+  await post(admin, '/api/rides', {
+    ride_date: isoDay(1),
+    car_type: 'corporate',
+    corporate_car_id: car.id,
+    origin: 'Novi Sad',
+    destination: 'Beograd',
+    departure_time: '07:00',
+    return_time: '16:00',
+    seats: 6,
+  })
+  await sheet.getByRole('button', { name: `Options for Pool S${tag}`, exact: true }).click()
+  await admin.getByRole('menuitem', { name: 'Edit' }).click()
+  await sheet.getByRole('button', { name: 'Fewer seats' }).click()
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(toast(admin, 'already offers 6 seats in this car')).toBeVisible()
+  await expect(sheet.getByText(`NS-E2E-S${tag} · 6 seats`)).toBeVisible()
+})

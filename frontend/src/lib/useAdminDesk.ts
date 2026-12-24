@@ -146,7 +146,10 @@ export function useAdminDesk({ isAdmin, rides, resetsTick, withBusy, upsertRide,
       // keeps the old name and plate until the next event.
       await load()
     } catch (e) {
+      // On the sheet and as a toast: the editor has closed by now, and the
+      // sheet's own line can be scrolled out of sight above a long list.
       setPoolError(errMsg(e))
+      notice(errMsg(e))
     } finally {
       setPoolBusyId(null)
     }
