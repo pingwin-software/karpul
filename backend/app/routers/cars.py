@@ -52,7 +52,10 @@ def _ensure_seats_fit_existing_rides(session: Session, car: CorporateCar, seats:
     """Rides are validated against the car's seat count at creation time.
 
     Shrinking a car afterwards would leave rides that offer more seats than the
-    car has, so refuse it and let the admin fix the ride first.
+    car has, so refuse it and let the admin fix the ride first. Only the rides
+    still to come count: one that has been driven is history (and the paper-log
+    backfill gave each of its rides the car's every seat), so it never holds
+    the car's seats up.
     """
     stmt = (
         select(Ride)
@@ -60,6 +63,7 @@ def _ensure_seats_fit_existing_rides(session: Session, car: CorporateCar, seats:
             Ride.corporate_car_id == car.id,
             Ride.car_type == CarType.corporate,
             Ride.seats > seats,
+            Ride.ride_date >= date.today(),
         )
         .order_by(col(Ride.seats).desc())
     )

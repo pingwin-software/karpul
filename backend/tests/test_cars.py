@@ -234,3 +234,48 @@ def test_raising_capacity_leaves_existing_offers_alone(client, admin):
     )
     assert r.status_code == 200, r.text
     assert r.json()["seats"] == 7
+
+
+def _ride_in(engine, car, day, seats):
+    """A ride straight into the table, the way the paper-log backfill writes one."""
+    from datetime import time
+
+    from sqlmodel import Session
+
+    from app.models import CarType, Ride
+
+    with Session(engine) as s:
+        s.add(
+            Ride(
+                ride_date=day,
+                car_type=CarType.corporate,
+                car_name=f"{car['name']} ({car['plate']})",
+                corporate_car_id=car["id"],
+                driver_name="Ana",
+                origin="Novi Sad",
+                destination="HQ",
+                departure_time=time(7, 30),
+                seats=seats,
+            )
+        )
+        s.commit()
+
+
+def test_a_car_can_shrink_whatever_its_past_rides_offered(client, admin, engine):
+    """A ride that has been driven is history, and does not hold the car's seats up."""
+    car = client.get("/api/cars/corporate").json()[0]
+    _ride_in(engine, car, date.today() - timedelta(days=1), car["passenger_seats"])
+
+    r = client.patch(f"/api/cars/corporate/{car['id']}", json={"passenger_seats": 2}, headers=admin)
+    assert r.status_code == 200, r.text
+    assert r.json()["passenger_seats"] == 2
+
+
+def test_a_car_cannot_shrink_under_a_coming_ride(client, admin, engine):
+    car = client.get("/api/cars/corporate").json()[0]
+    _ride_in(engine, car, date.today(), 3)
+
+    r = client.patch(f"/api/cars/corporate/{car['id']}", json={"passenger_seats": 2}, headers=admin)
+    assert r.status_code == 409
+    assert "lower that ride first" in r.json()["detail"]
+    assert client.patch(f"/api/cars/corporate/{car['id']}", json={"passenger_seats": 3}, headers=admin).status_code == 200
