@@ -565,13 +565,14 @@ function Board({ session }: { session: Session }) {
   )
   // The picked ride: one of the list's, or one kept aside because it is not in it (a past ride).
   const picked = carSel === null ? null : (rides.find((r) => r.id === carSel) ?? (away?.id === carSel ? away : null))
-  const openUpcomingId = upcomingSelection(picked?.id ?? null, rides, me, wide)
+  // A reload keeps which ride was open, not the ride: one outside the list is asked for again.
+  const missing = carSel !== null && !picked && board.fresh ? carSel : null
+  // With nothing picked a wide screen's pane shows a ride of the list; not while a picked one is on its way.
+  const openUpcomingId = picked?.id ?? (missing === null ? upcomingSelection(null, rides, me, wide) : null)
   const paneRide = picked ?? rides.find((r) => r.id === openUpcomingId) ?? null
   // On a phone a picked ride is a screen of its own (RidePage), whichever view
   // it was picked in; a wide screen shows it in the pane beside the list.
   const pageRide = wide ? null : picked
-  // A reload keeps which ride was open, not the ride: one outside the list is asked for again.
-  const missing = carSel !== null && !picked && board.fresh ? carSel : null
   useEffect(() => {
     if (missing === null) return
     let live = true
