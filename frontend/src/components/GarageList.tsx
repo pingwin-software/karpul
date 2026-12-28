@@ -13,7 +13,7 @@ interface Props {
   busyId: number | null
   /** `standing`: the garage lets the plate in for good, so its next rides are on the list already. */
   onMark: (ride: Ride, registered: boolean, standing?: boolean) => void
-  /** Open the ride on the day plan. */
+  /** Open the ride. */
   onOpen: (ride: Ride) => void
   onClose: () => void
 }

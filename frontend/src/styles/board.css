@@ -513,3 +513,12 @@
   white-space: nowrap;
 }
 
+/* Each person's colour is their avatar's: ink for the line, pastel to fill. */
+.tone-violet { --tone: #6d28d9; --tone-soft: #ede9fe; }
+.tone-rose { --tone: #be123c; --tone-soft: #ffe4e6; }
+.tone-amber { --tone: #b45309; --tone-soft: #fef3c7; }
+.tone-orange { --tone: #c2410c; --tone-soft: #ffedd5; }
+.tone-blue { --tone: #1d4ed8; --tone-soft: #dbeafe; }
+.tone-teal { --tone: #0f766e; --tone-soft: #ccfbf1; }
+.tone-green { --tone: var(--green); --tone-soft: var(--green-soft); }
+.tone-pink { --tone: #be185d; --tone-soft: #fce7f3; }

@@ -255,6 +255,17 @@ main,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.option-note {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.option-note-ok {
+  color: var(--green);
+}
 .popover-foot {
   display: flex;
   justify-content: flex-end;
@@ -464,7 +475,7 @@ main,
   gap: 0.4rem;
 }
 /* The admin's queue (components/Approvals.tsx): one card per ask, the ride
-   on top (a tap opens it on the day plan), the two answers under it. */
+   on top (a tap opens it), the two answers under it. */
 .approval-list {
   display: flex;
   flex-direction: column;

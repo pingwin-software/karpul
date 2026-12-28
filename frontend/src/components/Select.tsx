@@ -8,6 +8,9 @@ export interface SelectOption<T> {
   label: string
   /** Secondary text after the label (a plate, a seat count). */
   hint?: string
+  /** A second line in the list only: how it stands now, in the tint when `noteOk`. */
+  note?: string
+  noteOk?: boolean
 }
 
 interface Props<T> {
@@ -107,6 +110,7 @@ export function Select<T extends string | number>({
                 <span className="option-text">
                   {o.label}
                   {o.hint && <span className="control-hint">{o.hint}</span>}
+                  {o.note && <span className={o.noteOk ? 'option-note option-note-ok' : 'option-note'}>{o.note}</span>}
                 </span>
                 {on && <CheckIcon size={18} />}
               </button>

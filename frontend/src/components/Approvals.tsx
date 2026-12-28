@@ -17,7 +17,7 @@ interface Props {
   busyId: number | null
   onApprove: (ride: Ride) => void
   onDecline: (ride: Ride) => void
-  /** Open the ride on the day plan, among that day's cars. */
+  /** Open the ride. */
   onOpen: (ride: Ride) => void
   /** The "forgot password" asks waiting (lib/useAdminDesk.ts). */
   resetAsks: WaitingResetAsk[]
@@ -30,8 +30,8 @@ interface Props {
  * The admin's queue: every shared-car ride from today on that someone asked
  * for past their one a week, soonest first (backend: GET /api/admin/approvals).
  * Each is decided here without opening it; a tap on the ride itself opens it
- * on the day plan, to see what else has the car that day. Approving checks the
- * car is still free (a pending ride holds no slot), so it can be refused.
+ * on its own screen. Approving checks the car is still free (a pending ride
+ * holds no slot), so it can be refused.
  *
  * Then the shared cars whose driver cancelled and that no passenger took
  * over yet (GET /api/admin/driverless), soonest deadline first: a tap opens

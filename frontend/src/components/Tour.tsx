@@ -48,7 +48,7 @@ function cardPlace(hole: Box | null, card: { width: number; height: number }): {
 
 /**
  * The first-login tour: the screen dims, a ring opens round the control a step
- * is about (finding a ride, offering one, the shared cars) and the card with
+ * is about (finding your way, offering a ride) and the card with
  * its words sits beside it. The ring and the card glide from step to step.
  *
  * Every step's words share one grid cell, so the card has one size on every

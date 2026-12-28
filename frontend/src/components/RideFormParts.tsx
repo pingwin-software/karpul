@@ -13,8 +13,10 @@ import { TimePicker } from './TimePicker'
 
 type Busy = ((day: string) => string | null) | undefined
 
-export function CarField({ cars, carType, carId, carName, onPick, onCarName }: {
+export function CarField({ cars, standing, carType, carId, carName, onPick, onCarName }: {
   cars: CorporateCar[]
+  /** How a car stands on the ride's day (lib/carBusy.ts `carDay`); null while not known. */
+  standing: (id: number) => { text: string; free: boolean } | null
   carType: CarType
   carId: number | ''
   carName: string
@@ -52,7 +54,10 @@ export function CarField({ cars, carType, carId, carName, onPick, onCarName }: {
           label={t.form.whichCar}
           icon={<CarIcon size={16} />}
           value={carId === '' ? null : carId}
-          options={cars.map((c) => ({ value: c.id, label: c.name, hint: [t.form.carHint(c.plate, c.passenger_seats), c.home].filter(Boolean).join(' · ') }))}
+          options={cars.map((c) => {
+            const now = standing(c.id)
+            return { value: c.id, label: c.name, hint: [t.form.carHint(c.plate, c.passenger_seats), c.home].filter(Boolean).join(' · '), note: now?.text, noteOk: now?.free }
+          })}
           onChange={(id) => onPick('corporate', id)}
         />
       ) : (

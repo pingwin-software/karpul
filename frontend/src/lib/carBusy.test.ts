@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clashOn, clashText, firstFreeDay, monthGrid } from './carBusy'
+import { carDay, clashOn, clashText, firstFreeDay, monthGrid } from './carBusy'
 import type { CarBusy } from './types'
 
 const ride = (day: string, dep: string, ret: string | null, id = 1): CarBusy => ({
@@ -60,5 +60,25 @@ describe('firstFreeDay', () => {
   it('waits for a month that has not come back', () => {
     const known = (d: string) => d < '2026-11-11'
     expect(firstFreeDay(busy, known, '2026-11-10', '09:00', '11:00')).toEqual({ free: null, unknown: '2026-11-11' })
+  })
+})
+
+describe('carDay', () => {
+  const day = '2026-11-10'
+  it('says a car with nothing on it is free', () => {
+    expect(carDay([ride('2026-11-11', '08:00', '16:00')], day)).toEqual({ text: 'Free all day', free: true })
+  })
+
+  it('says when it is taken and by whom', () => {
+    const busy = [ride(day, '08:00', '12:00')]
+    expect(carDay(busy, day)).toEqual({ text: 'Taken 08:00–12:00 (Ana)', free: false })
+  })
+
+  it('names no one when there are several rides, and has a word for no return', () => {
+    expect(carDay([ride(day, '08:00', '12:00'), ride(day, '15:00', null, 2)], day)).toEqual({ text: 'Taken 08:00–12:00, from 15:00', free: false })
+  })
+
+  it('says a car is out of service rather than who has it', () => {
+    expect(carDay([{ ...ride(day, '00:00', null, 0), driver_name: 'Tyres', out_of_service: true }], day)).toEqual({ text: 'Out of service', free: false })
   })
 })

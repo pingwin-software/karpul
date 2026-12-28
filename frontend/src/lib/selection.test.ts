@@ -64,11 +64,7 @@ describe('the open row in the upcoming list', () => {
 })
 
 describe('the loaded range', () => {
-  it('is the day itself on the plan, or the days ahead', () => {
-    expect(boardRange('day', '2026-09-10')).toEqual({ from: '2026-09-10', to: '2026-09-10' })
-    const ahead = boardRange('upcoming', '2026-09-10')
-    expect(ahead.from <= ahead.to).toBe(true)
-    // *You* keeps the list's days loaded under it.
-    expect(boardRange('you', '2026-09-10')).toEqual(ahead)
+  it('is today and the 90 days ahead, which the API takes in one go', () => {
+    expect(boardRange('2026-09-10')).toEqual({ from: '2026-09-10', to: '2026-12-09' })
   })
 })

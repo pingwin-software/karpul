@@ -1,11 +1,11 @@
 /**
- * The first-login tour (components/Tour.tsx): three cards over a dimmed
+ * The first-login tour (components/Tour.tsx): two cards over a dimmed
  * screen, each opening a ringed hole round the control it is about, shown
  * once to a new account in a browser. *Take the tour* under *Help* (the *You*
  * tab, or the dock) shows it again.
  */
 
-export const TOUR_STEPS = ['find', 'offer', 'cars'] as const
+export const TOUR_STEPS = ['find', 'offer'] as const
 export type TourStep = (typeof TOUR_STEPS)[number]
 
 /** An account this new (in days) is offered the tour; older ones know the app. */
@@ -13,9 +13,8 @@ export const TOUR_NEW_DAYS = 14
 
 /** The element each step opens its hole round, on a phone and on a wide screen. */
 const TARGETS: Record<TourStep, [phone: string, wide: string]> = {
-  find: ['.tabbar', '.dock-views'],
+  find: ['.tabbar', '.dock .drawer-me'],
   offer: ['.fab', '.new-ride-btn'],
-  cars: ['[data-tour="tab-day"]', '[data-tour="tab-day"]'],
 }
 
 export function tourTarget(step: TourStep, wide: boolean): string {

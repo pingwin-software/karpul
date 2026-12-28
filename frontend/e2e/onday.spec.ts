@@ -33,7 +33,7 @@ async function register(browser: Browser, who: Who, options: object): Promise<Pa
   await page.getByLabel('Password', { exact: true }).fill('a-long-enough-password')
   await page.getByLabel('Repeat password').fill('a-long-enough-password')
   await page.getByRole('button', { name: 'Create account' }).click()
-  await expect(page.getByRole('radiogroup', { name: 'View' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New ride' })).toBeVisible()
   // A new account gets the first-login tour, an overlay over the board.
   await page.getByRole('button', { name: 'Skip the tour' }).click()
   return page
@@ -139,7 +139,7 @@ test('a passkey signs in with no password', async ({ browser }, info) => {
 
   // No username, no password: the authenticator knows whose passkey it holds.
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click()
-  await expect(page.getByRole('radiogroup', { name: 'View' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New ride' })).toBeVisible()
   if (await you.isVisible()) await you.click()
   await expect(page.locator('.drawer-me, .you-me').first()).toContainText('Kiki')
 })

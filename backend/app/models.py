@@ -649,7 +649,7 @@ class KnownPlace(SQLModel, table=True):
 
 class UsageCount(SQLModel, table=True):
     """How often a screen was opened on a day (`routers/usage.py`): a view, a
-    sheet, a shape of the day plan. Nothing about who: no account, no address,
+    sheet, a shape of the old day plan. Nothing about who: no account, no address,
     no time of day, only the day, the screen's name and a count, so what the
     office learns is which parts of Karpul are used, never by whom."""
 

@@ -270,15 +270,13 @@
    From 1024px (lib/useWide.ts) Karpul stops being a phone in the middle of a
    monitor and becomes a desktop app that fills the window. The page itself
    never scrolls: the menu is docked down the left edge (Dock in Sidebar.tsx),
-   a toolbar runs across the top with the view's name, the view switch and
-   the add button, and under it each view is two panes side by side that
+   a toolbar runs across the top, and under it are two panes side by side that
    scroll on their own, divided by a hairline the way a mail client divides
-   its list from the message. Upcoming and Week are the list on the left and
-   the open ride filling the rest; Day is the plan filling the width and the
-   ride in a column on the right. The open ride is the big piece: once its
+   its list from the message: the list on the left, the open ride filling the
+   rest. The open ride is the big piece: once its
    pane is wide enough it splits into the driver card and the passengers. */
 @media (min-width: 1024px) {
-  /* No tab bar here: the toolbar carries the view switch. */
+  /* No tab bar here: the dock has what the You tab holds. */
   :root {
     --tabbar: 0px;
   }
@@ -363,10 +361,6 @@
     display: grid;
     grid-template-columns: var(--list) minmax(0, 1fr);
   }
-  /* The day plan wants the width: the timeline on the left, the ride beside. */
-  .split-day {
-    grid-template-columns: minmax(0, 1fr) clamp(340px, 26vw, 460px);
-  }
   .split-side,
   .split-pane {
     min-width: 0;
@@ -383,18 +377,10 @@
     padding: 1.5rem 1.5rem 3rem;
     border-right: 1px solid var(--border);
   }
-  .split-day .split-side {
-    padding: 1.75rem 2rem 3rem;
-    border-right: none;
-  }
   .split-pane {
     padding: 2rem clamp(1.5rem, 3vw, 3rem) 4rem;
     container-type: inline-size;
     background: color-mix(in srgb, var(--surface) 35%, var(--bg));
-  }
-  .split-day .split-pane {
-    padding: 1.75rem 1.5rem 3rem;
-    border-left: 1px solid var(--border);
   }
   /* However wide the window, the ride stays a comfortable read. The width is
      spelled out: auto margins on a flex item stop it stretching, and the ride
@@ -404,16 +390,6 @@
     width: 100%;
     max-width: 1320px;
     margin-inline: auto;
-  }
-  .split-day .plan-board {
-    --plan-pad: 1.25rem;
-    --plan-hour: 3.75rem;
-  }
-  /* The dial takes the height the pane has (the toolbar, the day's head and
-     the card's padding come off the window), up to a size a glance takes in:
-     past that a big monitor only made it shout. */
-  .split-day .clock-dial {
-    --dial-max: clamp(420px, calc(100dvh - var(--toolbar) - 10rem), 640px);
   }
   /* The list and the pane read as one: the open row is lifted toward it. */
   .split .session-open {
@@ -445,9 +421,6 @@
   .app-wide {
     --dock: 288px;
     --toolbar: 64px;
-  }
-  .split-day .plan-board {
-    --plan-hour: 4.5rem;
   }
 }
 /* The ride splits in two once its pane has the room, and takes it. */

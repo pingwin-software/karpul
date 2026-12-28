@@ -21,7 +21,6 @@ import { owesOfficeMail, sharedCarRides } from './lib/carMail'
 import { HowTo } from './components/HowTo'
 import { CarDetail } from './components/CarDetail'
 import { ConfirmDialog } from './components/ConfirmDialog'
-import { DayPlan, type Slot } from './components/DayPlan'
 import { FeedbackSheet } from './components/FeedbackSheet'
 import { NavIcon, type NavName } from './components/NavIcon'
 import { ArrowRightIcon } from './components/icons'
@@ -82,15 +81,14 @@ import { clearGuests } from './lib/guests'
 import { boardBuses, clearBuses, nextBusDay, putTrip, tripsFrom, useBuses, useBusesReady } from './lib/buses'
 import { sameRide } from './lib/share'
 
-/** `kind` and `car` are what *New ride* or a car's *Book* already answered: whose car, and which shared one. */
-type FormState = { mode: 'create'; template?: Ride; request?: RideRequest; slot?: Slot; kind?: CarType; car?: number } | { mode: 'edit'; ride: Ride } | null
+/** `kind` is what *New ride* already answered: whose car. */
+type FormState = { mode: 'create'; template?: Ride; request?: RideRequest; kind?: CarType } | { mode: 'edit'; ride: Ride } | null
 
 /**
- * The three places: *Rides* (`upcoming`) lists every ride from today on, your
- * next one on top; *Cars* (`day`) is the shared cars and one day as a timeline
- * of who has which car when (components/DayPlan.tsx); *You* (`you`, a phone's
- * third tab; a wide screen has it docked down the left edge) is your account
- * and everything that is not about one ride. The choice is remembered per browser.
+ * The two places: *Rides* (`upcoming`) lists every ride from today on, your
+ * next one on top; *You* (`you`, a phone's second tab; a wide screen has it
+ * docked down the left edge) is your account and everything that is not about
+ * one ride. The choice is remembered per browser.
  */
 const VIEW_KEY = 'karpul.view'
 
@@ -124,7 +122,7 @@ type Overlay =
 function loadView(): View {
   try {
     const v = localStorage.getItem(VIEW_KEY)
-    return v === 'day' || v === 'you' ? v : 'upcoming'
+    return v === 'you' ? v : 'upcoming'
   } catch {
     return 'upcoming'
   }
@@ -163,6 +161,8 @@ function Board({ session }: { session: Session }) {
   const [carMailFor, setCarMailFor] = useKept<{ rides: Ride[]; repeatUntil?: string | null; locked?: boolean } | null>('board.carMail', null)
   // Which car tile is open. null = "whatever makes sense for this day" (see `selection`).
   const [carSel, setCarSel] = useKept<number | null>('board.ride', null)
+  // The day the list should scroll to, from a seat notice's *See that day*.
+  const [seekDay, setSeekDay] = useState<string | null>(null)
   // The Shared cars sheet's tab: a ride card opens it on the cars, the drawer where it was.
   const [carsTab, setCarsTab] = useKept<SharedCarsTab>('sharedCars.tab', 'cars')
   // The sheets and drawers: your account (AccountSheet), the app menu
@@ -252,7 +252,30 @@ function Board({ session }: { session: Session }) {
       .catch((e) => setToast({ kind: 'error', text: errMsg(e) }))
   }
 
-  // A shared link, /ride/{id}: open that ride on its day, then tidy the URL so
+  // What is loaded: the days ahead (lib/selection.ts).
+  const today = todayISO()
+  const range = useMemo(() => boardRange(today), [today])
+
+  // With no signal and a copy of your rides to show (OfflineCard), the card says it; otherwise the toast does.
+  const onLoadError = useCallback(
+    (e: unknown) => {
+      if (isNetworkError(e) && loadSnapshot(user.id)) return
+      setToast({ kind: 'error', text: messages().toasts.couldNotLoad(errMsg(e)) })
+    },
+    [setToast, user.id],
+  )
+  const board = useBoard(range, { isAdmin, onLoadError })
+  const { setAway } = board
+  /** Open a ride, on the board or not: a past one is not in the list, so the board keeps it aside. */
+  const openRide = useCallback(
+    (ride: Ride) => {
+      setAway(ride)
+      setCarSel(ride.id)
+    },
+    [setAway, setCarSel],
+  )
+
+  // A shared link, /ride/{id}: open that ride, then tidy the URL so
   // a reload does not replay it. The server sent the shell with a preview.
   // `?k=` says which ride the link was copied from (lib/share.ts).
   // `?mail=1` is the approval's notification: the mail to the office as well,
@@ -269,61 +292,35 @@ function Board({ session }: { session: Session }) {
       .then((ride) => {
         // The link was to a ride that had this id before (lib/share.ts): that one is gone.
         if (!sameRide(ride, key)) throw new Error('another ride')
-        // A ride still ahead opens in the list; one already gone, on its day's plan.
-        setViewState(ride.ride_date >= todayISO() ? 'upcoming' : 'day')
-        setSelectedDate(ride.ride_date)
-        setCarSel(ride.id)
+        setViewState('upcoming')
+        openRide(ride)
         if (wantsMail && owesOfficeMail(ride) && runs(ride, me)) setCarMailFor({ rides: [ride] })
       })
       .catch(() => setToast({ kind: 'error', text: messages().toasts.rideNotFound }))
-  }, [setToast, setSelectedDate, setCarSel, setCarMailFor, me])
+  }, [setToast, openRide, setCarMailFor, me])
 
-  /** A line of the admin's log opens its ride on the day plan, where it sits among that day's cars. */
+  /** A line of the admin's log, an ask or a plate opens its ride, a past one too. */
   const openLoggedRide = (rideId: number) => {
     hide('adminLog')
     hide('approvals')
     hide('garage')
     api
       .ride(rideId)
-      .then((ride) => {
-        setViewState('day')
-        setSelectedDate(ride.ride_date)
-        setCarSel(ride.id)
-      })
+      .then(openRide)
       .catch(() => setToast({ kind: 'error', text: messages().toasts.rideNotFound }))
   }
-
-  const setSelected = useCallback((iso: string) => {
-    setSelectedDate(iso)
-    setCarSel(null)
-  }, [setSelectedDate, setCarSel])
 
   const setView = useCallback((v: View) => {
     track(`view.${v}`)
     setViewState(v)
     setCarSel(null)
-    // The day plan is about today first; its arrows and calendar go elsewhere.
-    if (v === 'day') setSelectedDate(todayISO())
     try {
       localStorage.setItem(VIEW_KEY, v)
     } catch {
       /* private mode etc. */
     }
-  }, [setCarSel, setSelectedDate])
+  }, [setCarSel])
 
-  // What is loaded: the days ahead, the selected day for the day plan, or
-  // the Mon-Sun week around the selected day (lib/selection.ts).
-  const range = useMemo(() => boardRange(view, selected), [view, selected])
-
-  // With no signal and a copy of your rides to show (OfflineCard), the card says it; otherwise the toast does.
-  const onLoadError = useCallback(
-    (e: unknown) => {
-      if (isNetworkError(e) && loadSnapshot(user.id)) return
-      setToast({ kind: 'error', text: messages().toasts.couldNotLoad(errMsg(e)) })
-    },
-    [setToast, user.id],
-  )
-  const board = useBoard(range, { isAdmin, onLoadError })
   // Your coming rides, kept for when there is no signal (lib/offline.ts):
   // whatever the board shows, and once on start the next two weeks.
   const offlineSnapshot = useOfflineSnapshot(user.id)
@@ -401,7 +398,7 @@ function Board({ session }: { session: Session }) {
     setBusDate(day && /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= today ? day : today)
     show('bus')
   }, [setBusDate, show])
-  const { rides, requests, cars, adminCars, carStates, reloadCarStates, loading, liveStatus, load, upsertRide, removeRides, upsertRequest, removeRequest, reloadCars, resetsTick } = board
+  const { rides, away, requests, cars, adminCars, carStates, reloadCarStates, loading, liveStatus, load, upsertRide, removeRides, upsertRequest, removeRequest, reloadCars, resetsTick } = board
   // Back where the page was scrolled, once there is a board to scroll.
   useEffect(() => {
     if (!loading) restoreScroll()
@@ -504,8 +501,7 @@ function Board({ session }: { session: Session }) {
         setCarSel(created.id)
       }
       closeForm()
-      // The response is the ride as saved, so the board needs no reload; a
-      // date outside the loaded range changes `range` and loads on its own.
+      // The response is the ride as saved, so the board needs no reload.
       setSelectedDate(input.ride_date)
       // Added from *You*: land on the list, where the new ride is.
       if (view === 'you') setViewState('upcoming')
@@ -528,12 +524,6 @@ function Board({ session }: { session: Session }) {
     reloadCarStates().catch(() => undefined)
   }
 
-
-  // *You* keeps the list's days loaded under it, so coming back to *Rides* is instant.
-  const upcoming = view !== 'day'
-  const dayRides = upcoming ? [] : rides.filter((r) => r.ride_date === selected)
-  const isPast = !upcoming && selected < todayISO()
-  const canAdd = !isPast
 
   // Which row is open in the list (lib/selection.ts). *You* is a phone's tab:
   // on a wide screen the same menu is docked, so the list shows instead.
@@ -563,38 +553,53 @@ function Board({ session }: { session: Session }) {
     setTouring(false)
   }
   const tour = touring && !loading && <Tour wide={wide} onDone={finishTour} />
-  // "You lost a seat" (lib/notices.ts): *See that day* opens the day board there.
+  // "You lost a seat" (lib/notices.ts): *See that day* scrolls the list there.
   const seatNotices = (
     <SeatNotices
       floating={wide}
       onSeeDay={(iso) => {
-        setViewState('day')
-        setSelected(iso)
+        setView('upcoming')
+        setSeekDay(iso)
       }}
     />
   )
-  const openUpcomingId = upcoming ? upcomingSelection(carSel, rides, me, wide) : null
-  const openUpcomingRide = openUpcomingId !== null ? (rides.find((r) => r.id === openUpcomingId) ?? null) : null
+  // The picked ride: one of the list's, or one kept aside because it is not in it (a past ride).
+  const picked = carSel === null ? null : (rides.find((r) => r.id === carSel) ?? (away?.id === carSel ? away : null))
+  // A reload keeps which ride was open, not the ride: one outside the list is asked for again.
+  const missing = carSel !== null && !picked && board.fresh ? carSel : null
+  // With nothing picked a wide screen's pane shows a ride of the list; not while a picked one is on its way.
+  const openUpcomingId = picked?.id ?? (missing === null ? upcomingSelection(null, rides, me, wide) : null)
+  const paneRide = picked ?? rides.find((r) => r.id === openUpcomingId) ?? null
   // On a phone a picked ride is a screen of its own (RidePage), whichever view
   // it was picked in; a wide screen shows it in the pane beside the list.
-  const pageRide = !wide && carSel !== null ? (rides.find((r) => r.id === carSel) ?? null) : null
+  const pageRide = wide ? null : picked
+  useEffect(() => {
+    if (missing === null) return
+    let live = true
+    api
+      .ride(missing)
+      .then((ride) => live && setAway(ride))
+      .catch(() => live && setCarSel(null))
+    return () => {
+      live = false
+    }
+  }, [missing, setAway, setCarSel])
 
   // *New ride* asks who drives first (AddRideButton.tsx); a shared car needs a pool.
   const newKinds: NewRideKind[] = [...(cars.length > 0 ? (['corporate'] as const) : []), 'own', 'ask', ...(hasBus ? (['bus'] as const) : []), 'trip']
   const pickNewRide = (kind: NewRideKind) => {
     hide('newRide')
-    if (kind === 'bus') openBus(upcoming ? null : selected)
-    else if (kind === 'trip') openTripForm(null, upcoming ? todayISO() : selected)
-    else if (kind === 'ask') openAsk(upcoming ? todayISO() : selected)
+    if (kind === 'bus') openBus()
+    else if (kind === 'trip') openTripForm(null, today)
+    else if (kind === 'ask') openAsk(today)
     else setForm({ mode: 'create', kind })
   }
 
-  // Motion (lib/motion.ts): Rides sits left of Cars, Cars left of You, so
-  // switching slides the new place in from that side. A keyed wrapper, so the
-  // slide plays once, on mount.
+  // Motion (lib/motion.ts): Rides sits left of You, so switching slides the new
+  // place in from that side. A keyed wrapper, so the slide plays once, on mount.
   const viewDir = useSlideDir(page, (v) => VIEWS.indexOf(v as View))
 
-  /** Open a row of the list; the day plan follows it, should you switch. */
+  /** Open a row of the list; a new ride's form starts on its day. */
   const openUpcoming = (rideId: number | null) => {
     setCarSel(rideId)
     const ride = rideId !== null ? rides.find((r) => r.id === rideId) : undefined
@@ -654,10 +659,10 @@ function Board({ session }: { session: Session }) {
     />
   )
 
-  // A phone's three places: a capsule floating over the board, the picked tab
+  // A phone's two places: a capsule floating over the board, the picked tab
   // in the tint with its mark filled, on one grey pill that glides to it
   // (keyed, so the stretch replays). *New ride* floats beside it.
-  const tabMarks: Record<View, NavName> = { upcoming: 'calendar', day: 'car', you: 'person' }
+  const tabMarks: Record<View, NavName> = { upcoming: 'calendar', you: 'person' }
   const tabBar = (
     <nav className="tabbar" role="radiogroup" aria-label={t.view.label}>
       <div className="tabbar-track" style={{ '--tab': VIEWS.indexOf(view) } as CSSProperties}>
@@ -678,27 +683,6 @@ function Board({ session }: { session: Session }) {
     </nav>
   )
 
-  // The day plan: the timeline, and the ride a bar was tapped for beside it on
-  // a wide screen (on a screen of its own on a phone).
-  const dayPlan = (
-    <DayPlan
-      date={selected}
-      rides={dayRides}
-      cars={cars}
-      loading={loading}
-      isPast={isPast}
-      selectedId={carSel !== null && dayRides.some((r) => r.id === carSel) ? carSel : null}
-      onSelect={setCarSel}
-      onDate={setSelected}
-      onBook={(slot) => setForm({ mode: 'create', slot })}
-      onBookCar={canAdd ? (car) => setForm({ mode: 'create', kind: 'corporate', car }) : undefined}
-      onCar={() => openSharedCars('cars')}
-      onEdit={(ride) => setForm({ mode: 'edit', ride })}
-    />
-  )
-  const planPicked = carSel !== null ? (dayRides.find((r) => r.id === carSel) ?? null) : null
-  const planDetail = planPicked && <SlideSwitch id={String(planPicked.id)} dir="right">{detailFor(planPicked)}</SlideSwitch>
-
   // The app menu's items: a drawer under the ☰ on a phone, docked down the
   // left edge on a wide screen.
   // A phone has no wordmark on screen: there the page's title takes the five
@@ -706,8 +690,6 @@ function Board({ session }: { session: Session }) {
   const titleTaps = useSecretTaps(isAdmin ? () => show('activity') : undefined)
 
   const menu = {
-    view: page,
-    onView: setView,
     userName,
     handle: user.username,
     isAdmin,
@@ -781,7 +763,7 @@ function Board({ session }: { session: Session }) {
             {!wide && installCard}
             {!wide && pushCard}
 
-            {/* One switch for the three places, so the one leaving slides out as the next comes in. */}
+            {/* One switch for the two places, so the one leaving slides out as the next comes in. */}
             <SlideSwitch id={page} dir={viewDir}>
               {page === 'upcoming' &&
                 (loading ? (
@@ -796,10 +778,10 @@ function Board({ session }: { session: Session }) {
                       </span>
                     ))}
                   </div>
-                ) : rides.length === 0 && openRequests.length === 0 && busSeats.length === 0 && trips.length === 0 ? (
+                ) : rides.length === 0 && !(wide && picked) && openRequests.length === 0 && busSeats.length === 0 && trips.length === 0 ? (
                   <>
                     {wide && <NewRideButton onClick={() => show('newRide')} />}
-                    <AddCarCard isPast={false} emptyTitle={t.empty.noUpcoming} onAdd={!wide && canAdd ? () => show('newRide') : undefined} />
+                    <AddCarCard isPast={false} emptyTitle={t.empty.noUpcoming} onAdd={!wide ? () => show('newRide') : undefined} />
                   </>
                 ) : (
                   <div className={wide ? 'split' : undefined}>
@@ -821,30 +803,17 @@ function Board({ session }: { session: Session }) {
                           openId={openUpcomingId}
                           onOpen={wide ? (id) => id !== null && openUpcoming(id) : openUpcoming}
                           opensPage={!wide}
+                          seekDay={seekDay}
+                          onSought={() => setSeekDay(null)}
                         />
                       </>,
                     )}
-                    {wide && openUpcomingRide && (
-                      <aside className="split-pane" data-scroll-pane="" aria-label={openUpcomingRide.car_name}>
-                        <SlideSwitch id={String(openUpcomingRide.id)} dir="right">{detailFor(openUpcomingRide)}</SlideSwitch>
+                    {wide && paneRide && (
+                      <aside className="split-pane" data-scroll-pane="" aria-label={paneRide.car_name}>
+                        <SlideSwitch id={String(paneRide.id)} dir="right">{detailFor(paneRide)}</SlideSwitch>
                       </aside>
                     )}
                   </div>
-                ))}
-
-              {page === 'day' &&
-                (wide ? (
-                  <div className="split split-day">
-                    <div className="split-side" data-scroll-pane="">
-                      {canAdd && <NewRideButton onClick={() => show('newRide')} />}
-                      {dayPlan}
-                    </div>
-                    <aside className="split-pane" data-scroll-pane="" aria-label={planPicked?.car_name ?? t.plan.label}>
-                      {planDetail ?? <div className="card empty-card empty-card-short plan-pick">{t.plan.pick}</div>}
-                    </aside>
-                  </div>
-                ) : (
-                  dayPlan
                 ))}
 
               {page === 'you' && <YouPage {...menu} />}
@@ -855,7 +824,7 @@ function Board({ session }: { session: Session }) {
         {!wide && (
           <div className="bottom-bar">
             {tabBar}
-            {canAdd && <NewRideFab onClick={() => show('newRide')} />}
+            <NewRideFab onClick={() => show('newRide')} />
           </div>
         )}
 
@@ -911,15 +880,13 @@ function Board({ session }: { session: Session }) {
         {form && (
           <RideForm
             key={form.mode === 'edit' ? `edit-${form.ride.id}` : form.request ? `request-${form.request.id}` : 'ride-new'}
-            date={form.mode === 'create' && form.slot ? form.slot.date : selected}
+            date={selected < today ? today : selected}
             userName={userName}
             cars={cars}
             existing={form.mode === 'edit' ? form.ride : null}
             template={form.mode === 'create' ? form.template : null}
             request={form.mode === 'create' ? form.request : null}
-            slot={form.mode === 'create' ? form.slot : null}
             kind={form.mode === 'create' ? form.kind : undefined}
-            car={form.mode === 'create' ? form.car : undefined}
             previous={lastRide}
             prefill={prefill}
             onPrefillChange={onPrefillChange}

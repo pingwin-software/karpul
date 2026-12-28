@@ -1,4 +1,4 @@
-import { addDays, parseISODate, toISODate, todayISO } from './dates'
+import { addDays, parseISODate, toISODate } from './dates'
 import { inRide, type Me } from './me'
 import type { Ride } from './types'
 
@@ -7,17 +7,15 @@ import type { Ride } from './types'
  * of the board, so the rules can be read in one place and tested.
  */
 
-/** The three places, in tab order: the rides ahead, the shared cars' day, and your own corner. */
-export type View = 'upcoming' | 'day' | 'you'
-export const VIEWS: View[] = ['upcoming', 'day', 'you']
+/** The two places, in tab order: the rides ahead and your own corner. */
+export type View = 'upcoming' | 'you'
+export const VIEWS: View[] = ['upcoming', 'you']
 /** How far ahead the upcoming list looks. The API caps a range at 92 days. */
 export const UPCOMING_DAYS = 90
 
-/** The days a view needs: the one day of the plan, else the next UPCOMING_DAYS (*You* keeps the list loaded). */
-export function boardRange(view: View, selected: string): { from: string; to: string } {
-  if (view === 'day') return { from: selected, to: selected }
-  const today = parseISODate(todayISO())
-  return { from: toISODate(today), to: toISODate(addDays(today, UPCOMING_DAYS)) }
+/** The days the board loads: `today` and the next UPCOMING_DAYS (*You* keeps the list loaded under it). */
+export function boardRange(today: string): { from: string; to: string } {
+  return { from: today, to: toISODate(addDays(parseISODate(today), UPCOMING_DAYS)) }
 }
 
 /**

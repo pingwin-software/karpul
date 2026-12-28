@@ -1022,9 +1022,6 @@
 .places-map .map-canvas {
   height: min(56vh, 420px);
 }
-.day-map .map-canvas {
-  height: min(64vh, 560px);
-}
 .car-state-map .map-canvas {
   height: 120px;
 }
@@ -1583,11 +1580,6 @@
   color: var(--green);
   vertical-align: -1px;
 }
-.plan-board-map {
-  padding: 0;
-  overflow: hidden;
-}
-
 /* --- What's new (components/WhatsNew.tsx, WhatsNewArt.tsx) ---------------
    Each demo's still frame (its base styles) is the end of the story, so with
    reduced motion, where the loops stop, it still says what changed. */

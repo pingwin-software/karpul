@@ -49,8 +49,8 @@ in; your name and surname are what colleagues see in a car.
 - **Company car guide** on the *You* tab (and on the driver card of every company-car ride): how
   to charge with the company card at the charger, and where the Mazda 6e keeps the controls a
   first-time EV driver looks for in the wrong place (the gear stalk, the frunk, the 80% rule).
-- **Three places**: *Rides* (every ride ahead, your next one on top), *Cars* (the shared cars' day as a
-  timetable, a tap on a free stretch books it) and *You* (your rides, settings and help).
+- **Two places**: *Rides* (every ride ahead, your next one on top) and *You* (your rides, settings and
+  help). *New ride* says which shared car is free on the day picked.
 - **Manage the company car pool** from the *You* tab (*Company cars*): add a car, fix a
   name/plate/seat count, retire one that's been sold, or delete one that was never used.
   This is the one screen behind a password (see *Company-car admin* below). Its *Usage* tab
