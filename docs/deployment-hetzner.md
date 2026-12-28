@@ -129,7 +129,7 @@ loopback, reachable from Caddy alone.
 
 The `.env` file is gitignored and stays only on the server. The seed applies
 only while the car table is empty; after that the pool is managed from the
-*Cars* screen.
+*Shared cars* screen.
 
 ---
 

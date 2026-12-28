@@ -22,7 +22,7 @@ async function register(browser: Browser, who: { username: string; first: string
   await page.getByLabel('Password', { exact: true }).fill('a-long-enough-password')
   await page.getByLabel('Repeat password').fill('a-long-enough-password')
   await page.getByRole('button', { name: 'Create account' }).click()
-  await expect(page.getByRole('radiogroup', { name: 'View' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New ride' })).toBeVisible()
   await page.getByRole('button', { name: 'Skip the tour' }).click()
   return page
 }

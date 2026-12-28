@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { fmtDayDate, fmtDayLabel, fmtTime, shortCarName } from '../lib/dates'
 import { crewDiscs, fitRow, useGlide } from '../lib/hover'
 import { useKept } from '../lib/keep'
@@ -54,6 +54,9 @@ interface Props {
   onOpen: (rideId: number | null) => void
   /** A row opens its ride on a screen of its own (RidePage, on a phone). */
   opensPage?: boolean
+  /** Scroll to this day (or the next one with anything on it), then call `onSought`. */
+  seekDay?: string | null
+  onSought?: () => void
 }
 
 /**
@@ -78,7 +81,7 @@ function RideRows({ children }: { children: ReactNode }) {
  * else about a ride is on its own screen: tapping a row opens it, on a screen
  * of its own on a phone and beside the list on a wide screen.
  */
-export function Upcoming({ rides, requests, bus = [], onBus, trips = [], onTrip, busy, onOffer, onWithdraw, onHere, openId, onOpen, opensPage = false }: Props) {
+export function Upcoming({ rides, requests, bus = [], onBus, trips = [], onTrip, busy, onOffer, onWithdraw, onHere, openId, onOpen, opensPage = false, seekDay = null, onSought }: Props) {
   const t = useT()
   const me = useMe()
   // Who is in each car, for the row under a mouse; a finger never asks.
@@ -87,6 +90,20 @@ export function Upcoming({ rides, requests, bus = [], onBus, trips = [], onTrip,
   const [filter, setFilter] = useKept<Filter>('upcoming.filter', 'all')
   const [query, setQuery] = useKept('upcoming.query', '')
   const q = fold(query.trim())
+  const list = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (seekDay === null) return
+    // The whole day is wanted, so a filter left on gives way first.
+    if (filter !== 'all' || query !== '') {
+      setFilter('all')
+      setQuery('')
+      return
+    }
+    const days = Array.from(list.current?.querySelectorAll<HTMLElement>('[data-day]') ?? [])
+    const at = days.find((d) => d.dataset.day! >= seekDay) ?? days.at(-1)
+    at?.scrollIntoView({ block: 'start' })
+    onSought?.()
+  }, [seekDay, filter, query, setFilter, setQuery, onSought])
   const matches = (r: Ride) => {
     if (filter === 'free' && !hasSeatFor(r, me)) return false
     if (filter === 'mine' && !drives(r, me)) return false
@@ -201,7 +218,7 @@ export function Upcoming({ rides, requests, bus = [], onBus, trips = [], onTrip,
   }
 
   return (
-    <section className="upcoming" aria-label={t.upcoming.label}>
+    <section ref={list} className="upcoming" aria-label={t.upcoming.label}>
       {next && <NextRide ride={next} busy={busy} onOpen={() => onOpen(next.id)} onHere={onHere} />}
 
       <div className="list-tools">
@@ -241,7 +258,7 @@ export function Upcoming({ rides, requests, bus = [], onBus, trips = [], onTrip,
       )}
 
       {days.map((day) => (
-        <div key={day.date} className="upcoming-day">
+        <div key={day.date} className="upcoming-day" data-day={day.date}>
           <h3 className="section-title upcoming-head">
             <span className="upcoming-day-name">{fmtDayLabel(day.date)}</span>
             <span className="section-count">{fmtDayDate(day.date)}</span>

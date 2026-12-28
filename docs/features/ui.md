@@ -180,9 +180,6 @@ moves does so by transform and opacity on one curve with a soft start and no ove
   stretches by what is left, 16 to 34px (`data-way`, `--way`), or not at all, in which case the
   arrow nudges as it used to. A wrapped route and a named ride do not stretch. On a 1280px window
   a long place name leaves no room, and that row only gets the highlight and the faces.
-- **A ride on the timetable** (`.plan-ride`): the driver's face lifts as before, the bar swells, a
-  light runs it once from the driver to the return (`plan-run`) and the return's dot rings as the
-  light lands (`plan-ring`).
 - **Your next ride leans** (`tilt()` on `.next-ride`): up to 3 and 4 degrees toward the pointer,
   a soft light under it and the time a few pixels above the rest. The card is moved a part of the
   way to the pointer every frame (`--tx`, `--ty`, `--gx`, `--gy`, `--lit`), so it never snaps, and
@@ -198,7 +195,7 @@ the bright dark-theme green) key off `data-resolved`. The switch (`ThemeSwitch`)
 language switch in the dock's *Settings* card; on the *You* tab both are rows of the *Settings*
 list that say how they stand and open their answers as a menu (`ChoiceRow` in `Sidebar.tsx`).
 
-**Screen structure: three places.** The views are `View` in `lib/selection.ts`, remembered in
+**Screen structure: two places.** The views are `View` in `lib/selection.ts`, remembered in
 `localStorage` (`karpul.view`):
 
 - **Rides** (`upcoming`, the default). `Upcoming` (`components/Upcoming.tsx`): every ride from
@@ -213,17 +210,15 @@ list that say how they stand and open their answers as a menu (`ChoiceRow` in `S
   needs someone (a driver, an approval, an answer) is a single amber line under the driver. The
   return time, the car and the stops are on the ride's own screen. A row's `aria-label` still
   reads the driver and the car, which is what the end-to-end tests match.
-- **Cars** (`day`). The shared cars' day as a timetable (below).
-- **You** (`you`, a phone's third tab). `YouPage` in `components/Sidebar.tsx`: your account on
+- **You** (`you`, a phone's second tab). `YouPage` in `components/Sidebar.tsx`: your account on
   top, then grouped lists of everything that is not about one ride: *Your rides* (`MyRides`),
-  *Car status* (`SharedCars`: how they stand; the timetable is the *Cars* place, so the row is
-  named for what it adds; an admin has it as *Shared cars* under *Manage*, the pool on the same
+  *Car status* (`SharedCars`: how they stand; an admin has it as *Shared cars* under *Manage*, the pool on the same
   cards and the *Usage* tab), every row's mark on a coloured tile (`Item.tile`), the *Shared car guide* (`CarGuide`), *Manage* for admins (approvals, the
   garage list, people, places, every ride, the log), *Settings* (*Notifications*, whose row says *On* or, in amber, *Off* for this browser (`Item.value`, the `usePush` state; every `usePush` looks again when one of them switches, `karpul:push-changed`), and an amber dot on the folded *Settings* card of the `Dock` while they are off, *Install the
   app* while the browser can, the theme and the language) and *Help* (*How to use Karpul*,
   *What's new*, *Take the tour*, *Contact support*, *Report a bug or send feedback*). It used to
   be a drawer behind a ☰, where half of it went unfound. On a wide screen the same menu is the
-  `Dock`, with the two views (*Rides*, *Cars*) as a radio group on top; `View` `you` then shows
+  `Dock`, with the list beside it; `View` `you` then shows
   the list (`page` in `App.tsx`). Something waiting for an admin is a dot on the *You* tab and a
   count on its item.
 
@@ -238,35 +233,14 @@ The answer opens `RideForm` on that kind (`kind`), or the request form. It is de
 only add control. The title at the top of a phone is a large title that scrolls away with the page
 (`.topbar-title`); the live lamp sits beside it, shown only while the socket is connecting or down.
 
-*Cars* is the day plan (`components/DayPlan.tsx`, the arithmetic in `lib/dayPlan.ts`, tested in `dayPlan.test.ts`) is
-one day for scheduling the company cars, drawn as one *road* per car: every active pool car (free
-ones too) and then each own car going, hours across: the whole day, 00:00 to 24:00 (`DAY_AXIS`), at a
-fixed width per hour (`--plan-hour`), so the board scrolls sideways (`.plan-scroll`, the car's name
-sticky on the left) and opens on now today, else an hour before the first ride, else 07:00. A ride is a
-stretch of its road in the driver's colour (`avatarTone` in `lib/tone.ts`, the avatar's pastel and ink
-as `.tone-*`; solid green when it is yours), from the driver's avatar at departure to a dot at the
-return, the way `CarDetail` draws a route; no return runs off the right edge, as the server holds the
-car to end of day. Now is an ink rule behind the roads (not red, which is for removal); each pool car
-says when it is next free (`rowStatus`), and one that is out part of the day says that first (`partly`: *Taken 08:00–18:00 (Milan) · free until 08:00, from 18:00*), so a row never reads *Free* beside a dial or a road that shows the car taken. Each pool car's row is headed by its picture (`CarGlyph`), its name (a button: how the car stands, `SharedCars`), when it is next free and *Book* (the ride form on that car, `onBookCar`; left out on a past day). Switching to it jumps to today; `range` is that one day. A tapped bar
-opens the ride (on its own screen on a phone, beside the plan on a wide screen, `.split-day`); a free stretch of a pool car
-(`.plan-free`, never in the past; under a mouse a ring follows the pointer to the half hour, popping in on a spring and shrinking away where it was when the pointer leaves, per road in `pins`, and the clock's ring the same through `useLinger` in `lib/motion.ts`; a company car's hour ticks are elements, `.plan-tick`, and the ones on a free stretch are green-tinted and stand up in a wave from the pointer, `--d` delaying each by its distance) opens `RideForm` with `slot`: that car, departure at the tapped
-half hour, back by the next booking or 17:00. While the board scrolls (a phone, a narrow pane), an
-overview strip sits on top of it (`components/PlanOverview.tsx`): the whole day across the card's width,
-one thin lane per car with its rides in the drivers' tones, and a green frame over the hours on screen;
-a tap centres the board there and a drag pans it (`visibleSpan` / `scrollToCentre` in `lib/dayPlan.ts`),
-and it is a keyboard slider too. It hides itself when the day fits. A picked ride that you run (`runs()`, so any ride for an
-admin) grows a pencil at its end (`.plan-edit`), and a double click on it opens the edit form too. The same
-day can be drawn as a **clock** instead (`components/DayClock.tsx`, geometry in `lib/dayClock.ts`, tested in
-`dayClock.test.ts`): a 24-hour dial, midnight at the top, one ring per car (pool cars outermost, then own cars),
-rides as arcs in the driver's tone from their initials to a dot, the hours gone today as a faint wedge and now as
-a hand. A free arc of a pool car books like `.plan-free` (pin at the half hour under the pointer), the middle of
-the dial reads out the hovered slot, the hovered or picked ride (with *Edit* when you run it) or the time, and a
-legend under it (beside it when wide) names the rings: a `.group` with a row per car, its ring's mark, its status and
-*Book* (`onBookCar`). The dial is drawn like activity rings: a grey track per car (`.clock-ring-band`), a ride a solid
-round-capped arc on it, hour ticks outside with numerals at 00, 06, 12 and 18 only. The shape is a labelled segmented
-control under the date (*Timetable*, *Clock*, *Map*; `.plan-shape`), so the date keeps the whole line on a phone,
-remembered as `karpul.planShape`; with nothing remembered every screen opens on the timeline, because the timetable
-is what people book from. **A ride.** On a phone a picked ride is a screen of its own in every view: `RidePage`
+There was a third place, *Cars*, the shared cars' day as a timetable, a clock or a map. The owner
+found it redundant beside the list, so it went (2026-12); when a car is free is said where it is
+picked, in the ride form's list of cars ([shared-cars.md](shared-cars.md)). A ride outside the
+list's days (a past one, from a shared link, the admin log or the garage list) opens all the same: `Board.away` in
+`lib/useBoard.ts` keeps that one ride beside the loaded range, as live as the rest. *See that day* on a
+seat notice scrolls the list to the day (`seekDay` in `Upcoming`).
+
+**A ride.** On a phone a picked ride is a screen of its own in every view: `RidePage`
 (`components/RidePage.tsx`), a fixed full-screen layer over the board (z-index 9: above the tab
 bar, under every sheet's backdrop, so the card's own sheets and App's forms stack over it) with a
 back chevron, the day and the time, and at its end the ride's own tools (*Edit* for whoever runs it

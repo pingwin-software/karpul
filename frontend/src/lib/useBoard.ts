@@ -43,6 +43,9 @@ interface Options {
 
 export interface Board {
   rides: Ride[]
+  /** One ride opened from outside the range (a past one, from a link or the admin's log), kept as current as the rest. */
+  away: Ride | null
+  setAway: (ride: Ride | null) => void
   requests: RideRequest[]
   /** The active pool, for the ride form. */
   cars: CorporateCar[]
@@ -105,6 +108,7 @@ async function loadOnce(from: string, to: string, current: () => boolean): Promi
  */
 export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board {
   const [rides, setRides] = useState<Ride[]>([])
+  const [away, setAway] = useState<Ride | null>(null)
   const [requests, setRequests] = useState<RideRequest[]>([])
   const [cars, setCars] = useState<CorporateCar[]>([])
   const [adminCars, setAdminCars] = useState<CorporateCar[]>([])
@@ -119,8 +123,10 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
   const loadSeq = useRef(0)
   const eventDuringLoad = useRef(false)
   const failed = useRef(onLoadError)
+  const awayId = useRef<number | null>(null)
   useEffect(() => {
     failed.current = onLoadError
+    awayId.current = away?.id ?? null
   })
 
   const load = useCallback(async (): Promise<void> => {
@@ -146,6 +152,14 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
       setRequests(next[1])
       setOffline(false)
       setFreshRange(rangeKey)
+      // The ride kept aside is not in that answer, so it is asked for again too.
+      const id = awayId.current
+      if (id !== null && !next[0].some((r) => r.id === id)) {
+        api
+          .ride(id)
+          .then((ride) => setAway((a) => (a?.id === id ? ride : a)))
+          .catch((e) => !isNetworkError(e) && setAway((a) => (a?.id === id ? null : a)))
+      }
     }
     setLoadedRange(rangeKey)
   }, [range, rangeKey])
@@ -177,10 +191,16 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
 
   /** An edit can move a ride into or out of the loaded range. */
   const upsertRide = useCallback(
-    (ride: Ride) => setRides((rs) => upsertInRange(rs, ride, inRange(ride.ride_date, range), sortRides)),
+    (ride: Ride) => {
+      setRides((rs) => upsertInRange(rs, ride, inRange(ride.ride_date, range), sortRides))
+      setAway((a) => (a?.id === ride.id ? ride : a))
+    },
     [range],
   )
-  const removeRides = useCallback((gone: (ride: Ride) => boolean) => setRides((rs) => rs.filter((r) => !gone(r))), [])
+  const removeRides = useCallback((gone: (ride: Ride) => boolean) => {
+    setRides((rs) => rs.filter((r) => !gone(r)))
+    setAway((a) => (a && gone(a) ? null : a))
+  }, [])
   const upsertRequest = useCallback(
     (request: RideRequest) =>
       setRequests((qs) => upsertInRange(qs, request, inRange(request.request_date, range), sortRequests)),
@@ -294,6 +314,8 @@ export function useBoard(range: Range, { isAdmin, onLoadError }: Options): Board
 
   return {
     rides,
+    away,
+    setAway,
     requests,
     cars,
     adminCars,

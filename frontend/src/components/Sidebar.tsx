@@ -1,7 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useT } from '../lib/i18n'
 import { usePush } from '../lib/push'
-import type { View } from '../lib/selection'
 import { useSecretTaps } from '../lib/secretTaps'
 import { Avatar } from './Avatar'
 import { NavIcon, type NavName } from './NavIcon'
@@ -14,9 +13,6 @@ import { LOCALES, setLocale, useLocale } from '../lib/locale'
 import { setTheme, THEMES, useTheme } from '../lib/theme'
 
 interface Content {
-  /** The place on screen, and going to another (a wide screen's dock carries the switch). */
-  view: View
-  onView: (view: View) => void
   userName: string
   /** The account's username, shown under the name in the identity block. */
   handle: string
@@ -154,7 +150,7 @@ function loadOpen(): Record<GroupKey, boolean> {
  * groups fold and the settings sit in a card at the foot; `flat` (the *You*
  * tab) lays everything out as iOS's grouped lists, each row with its chevron.
  */
-function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces, onRideLog, onAdminLog, onApprovals, approvals, onGarage, garage, onGuide, onHowTo, onSupport, onFeedback, onWhatsNew, onTour, onMyRides, onGuests, onBus, onBusAdmin, onDonate, onNotifications, onInstall, onSharedCars, flat = false }: Omit<Content, 'view' | 'onView'> & { flat?: boolean }) {
+function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces, onRideLog, onAdminLog, onApprovals, approvals, onGarage, garage, onGuide, onHowTo, onSupport, onFeedback, onWhatsNew, onTour, onMyRides, onGuests, onBus, onBusAdmin, onDonate, onNotifications, onInstall, onSharedCars, flat = false }: Content & { flat?: boolean }) {
   const pick = (fn: () => void) => fn
   const t = useT()
   // Whether this browser takes notifications, said on the row itself, so
@@ -185,8 +181,7 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
       tile: 'tile-green',
       onSelect: pick(onMyRides),
     },
-    // The timetable is the *Cars* place; this row is how the cars stand
-    // (kilometres, battery, anything wrong), and says so. An admin's row, the
+    // How the cars stand (kilometres, battery, anything wrong). An admin's row, the
     // pool with the same status on it, is under *Manage*.
     ...(isAdmin ? [] : [{ label: t.sidebar.carStatus, icon: 'gauge' as const, tile: 'tile-blue', onSelect: pick(onSharedCars), tour: 'sharedCars' }]),
     ...(onBus ? [{ label: t.bus.title, icon: 'bus' as const, tile: 'tile-purple', onSelect: pick(onBus) }] : []),
@@ -453,17 +448,11 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
 
 /**
  * The menu on a wide screen: always there down the left edge, the way a desktop
- * app keeps its sidebar. The two places (*Rides*, *Cars*) are on top as the
- * view switch; under them, everything a phone keeps on its *You* tab. Nothing
- * to close, no backdrop, no history entry; an item opens its sheet directly.
+ * app keeps its sidebar, with everything a phone keeps on its *You* tab. The
+ * rides fill the rest of the window, so there is no view to switch. Nothing to
+ * close, no backdrop, no history entry; an item opens its sheet directly.
  */
-const DOCK_VIEWS: [View, NavName][] = [
-  ['upcoming', 'calendar'],
-  ['day', 'car'],
-]
-
-export function Dock({ view, onView, onActivity, ...props }: Content) {
-  const t = useT()
+export function Dock({ onActivity, ...props }: Content) {
   const tap = useSecretTaps(onActivity)
   return (
     <aside id="app-sidebar" className="drawer dock" aria-label="Karpul">
@@ -472,27 +461,17 @@ export function Dock({ view, onView, onActivity, ...props }: Content) {
           <Logo /> Karpul
         </span>
       </header>
-      <div className="dock-views" role="radiogroup" aria-label={t.view.label}>
-        {DOCK_VIEWS.map(([v, mark]) => (
-          <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'drawer-item dock-view dock-view-on' : 'drawer-item dock-view'} data-tour={`tab-${v}`} onClick={() => onView(v)}>
-            <span className="drawer-item-icon">
-              <NavIcon name={mark} variant={view === v ? 'filled' : 'regular'} size={20} />
-            </span>
-            <span className="drawer-item-label">{t.view[v]}</span>
-          </button>
-        ))}
-      </div>
       <SidebarBody {...props} />
     </aside>
   )
 }
 
 /**
- * A phone's third tab: you, and everything that is not about one ride. The
+ * A phone's second tab: you, and everything that is not about one ride. The
  * same menu as the dock, laid out as grouped lists on a page of its own (it
  * used to be a drawer behind a ☰, where half of it went unfound). Your account
  * is the block on top.
  */
-export function YouPage({ view: _view, onView: _onView, ...props }: Content) {
+export function YouPage(props: Content) {
   return <SidebarBody {...props} flat />
 }

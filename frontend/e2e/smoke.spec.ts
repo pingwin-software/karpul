@@ -36,7 +36,7 @@ async function register(browser: Browser, who: ReturnType<typeof person>, option
   await page.getByLabel('Repeat password').fill('a-long-enough-password')
   await page.getByRole('button', { name: 'Create account' }).click()
   // The board replaces the door.
-  await expect(page.getByRole('radiogroup', { name: 'View' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New ride' })).toBeVisible()
   // A new account gets the first-login tour, an overlay over the board.
   await page.getByRole('button', { name: 'Skip the tour' }).click()
   return page
@@ -142,8 +142,8 @@ test('editing your ride leaves one screen of it, and back goes to the list', asy
   await back.click()
   await expect(back).toHaveCount(0)
   // The list is there to be used again.
-  await iva.getByRole('radio', { name: 'Cars' }).click()
-  await expect(iva.getByRole('radio', { name: 'Cars' })).toBeChecked()
+  await iva.getByRole('radio', { name: 'You' }).click()
+  await expect(iva.getByRole('radio', { name: 'You' })).toBeChecked()
 })
 
 test('signed out, the API shows nothing', async ({ request }) => {
@@ -224,7 +224,9 @@ test('a profile photo replaces the initials, for everyone', async ({ browser }, 
 test('a reload keeps the view, the open form and what was typed in it', async ({ browser }, info) => {
   const tag = info.project.name === 'phone' ? 'p' : 'd'
   const page = await register(browser, { username: `rita.${tag}`, first: 'Rita', last: `Reload ${tag.toUpperCase()}` }, info.project.use)
-  await page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: 'Cars' }).click()
+  // The two places are a phone's; a wide screen shows both at once.
+  const you = page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: 'You' })
+  if (tag === 'p') await you.click()
   await page.getByRole('button', { name: 'New ride' }).click()
   await page.getByRole('button', { name: /^My car/ }).click()
   const form = page.getByRole('dialog', { name: 'Add ride' })
@@ -234,7 +236,7 @@ test('a reload keeps the view, the open form and what was typed in it', async ({
 
   await page.reload()
 
-  await expect(page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: 'Cars' })).toBeChecked()
+  if (tag === 'p') await expect(you).toBeChecked()
   const back = page.getByRole('dialog', { name: 'Add ride' })
   await expect(back.getByPlaceholder('e.g. grey Octavia')).toHaveValue('Red Clio')
   await expect(back.getByLabel('Pickup location')).toHaveValue('Petrovaradin')
@@ -243,6 +245,6 @@ test('a reload keeps the view, the open form and what was typed in it', async ({
   await back.getByRole('button', { name: 'Close' }).click()
   await expect(back).toBeHidden()
   await page.reload()
-  await expect(page.getByRole('radiogroup', { name: 'View' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New ride' })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Add ride' })).toBeHidden()
 })

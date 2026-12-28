@@ -70,14 +70,12 @@ home screen, starts instantly and can send you notifications.
 means the board is live: what colleagues do shows up on your screen as it happens, with no
 need to refresh.
 
-**The three places.** On a phone they are the tabs at the bottom; on a computer, the first two
-are at the top of the sidebar and the third is the sidebar itself. Karpul remembers the one you
-used last.
+**The two places.** On a phone they are the tabs at the bottom; on a computer, the rides fill the
+window and **You** is the sidebar. Karpul remembers the one you used last.
 
 | Place | What it is for |
 | --- | --- |
 | **Rides** | Every ride from today for the next 90 days: your next one as a card on top, then one heading per day and one row per ride. The quickest way to find a seat. |
-| **Cars** | One day as a timetable of the shared cars (and own cars on the road), each car on its own row. The place to see when a shared car is free and book it. The same day can be read as a clock or on a map. |
 | **You** | Everything that is not about one ride: your account, **Your rides**, the **Shared cars** and their guide, settings and help. |
 
 **New ride**, the green button beside the tabs (on a computer, at the head of the list), adds
@@ -90,7 +88,7 @@ someone else drives. It is the only add button in the app.
 - **Your rides**, **Shared cars** and the **Shared car guide**,
 - **Manage** (admins only): approvals, people, places, all rides, the admin log,
 - **Settings**: **Notifications**, **Install the app**, theme and language,
-- **Help**: the guide, **What's new**, **Take the tour** (the three cards a new account sees
+- **Help**: the guide, **What's new**, **Take the tour** (the two cards a new account sees
   on its first visit), **Contact support**, **Report a bug or send feedback**.
 
 On a computer all of this is always open down the left side.
@@ -228,11 +226,8 @@ that was brought into the app) have a driver who is just a name with no account;
 *No account* tag. If that name is yours, you see **This is me**: tap it and all such rides under
 that name become yours.
 
-**Day view tips.** Tap a ride's bar to open it beside or below the plan. Tap a free stretch of
-a shared car to start a new ride in that car at that time (it fills in the car, the start
-and the time it is free until). The switch under the date shows the day as a **Timetable**,
-a **Clock** (a ring per car, with **Book** beside each car under it) or a **Map**: the day's pickup points in each driver's colour, a tap on one opens
-that ride. On a phone the strip on top (**The whole day**) lets you jump around the day.
+**Which car is free.** In **New ride** → **Shared car**, the list of cars says how each one stands
+on the day you picked: free all day, or when it is taken and by whom.
 
 ### Places on the map
 
@@ -467,7 +462,7 @@ ride, the driver is notified.
 ## 11. Questions and troubleshooting
 
 **I can't book the shared car: it says it is taken.** Someone has it at that time. Open the
-**Cars** tab to see when it is free, or pick another car.
+list of cars in the form to see which one is free that day, or pick another day.
 
 **It says I am over my share of the shared car.** Use **Ask an admin to approve it**, or use your
 own car. See [The fair share](#the-fair-share).

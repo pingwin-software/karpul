@@ -96,38 +96,22 @@ const en = {
     } as Record<LiveStatus, string>,
   },
 
-  /** The three places. `week` is a view that is gone: its name stays for the usage counts it left behind. */
+  /** The two places. `day` and `week` are views that are gone: their names stay for the usage counts they left behind. */
   view: { label: 'View', upcoming: 'Rides', day: 'Cars', you: 'You', week: 'Week' },
 
+  /** A day's arrows (the bus), how a shared car stands on a day, and the shapes of the day plan that is gone, for its usage counts. */
   plan: {
     label: 'Day plan',
     prevDay: 'Previous day',
     nextDay: 'Next day',
-    ownCars: 'Own cars on the road',
     freeAllDay: 'Free all day',
     booked: 'Taken all day',
-    freeFrom: (time: string) => `Free from ${time}`,
-    freeBetween: (from: string, to: string) => `Free ${from}–${to}`,
     from: (time: string) => `from ${time}`,
-    /** A shared car that is out part of the day: when (and with whom, when it is one ride), then when it is free. */
     taken: (when: string) => `Taken ${when}`,
     takenBy: (when: string, who: string) => `Taken ${when} (${who})`,
-    until: (time: string) => `until ${time}`,
-    freeToo: (when: string) => `free ${when}`,
-    you: 'You',
-    pin: (time: string) => `Take it at ${time}`,
-    /** On a shared car's row: the ride form on that car. */
-    bookCar: 'Book',
-    edit: (driver: string) => `Edit the ride of ${driver}`,
-    barLabel: (driver: string, when: string, origin: string, destination: string, pax: number) =>
-      `${driver}, ${when}, ${origin} to ${destination}, ${enPlural(pax, 'passenger', 'passengers')}`,
-    book: (car: string, from: string, to: string) => `Book ${car}, free ${from} to ${to}`,
-    pick: 'Tap a ride on the plan to open it here.',
-    shape: 'Show the day as',
     clock: 'Clock',
     timeline: 'Timetable',
     map: 'Map',
-    overview: 'The whole day',
   },
 
   /** The one way to add anything: a button, then who drives. */
@@ -1769,7 +1753,7 @@ const en = {
       {
         title: 'Find your way around',
         steps: [
-          '**Rides** lists every ride for the next 90 days, a heading per day, with your next one on top. **Cars** shows who has which shared car when. **You** holds your account, **Your rides**, help and settings.',
+          '**Rides** lists every ride for the next 90 days, a heading per day, with your next one on top. **You** holds your account, **Your rides**, help and settings.',
           '**New ride** adds one. It asks who drives first: a **Shared car**, **My car**, or **I need a seat** when someone else drives.',
           'The lamp beside the title is lit while the board is live: what colleagues do shows up as it happens.',
         ],
@@ -1814,7 +1798,7 @@ const en = {
       {
         title: 'Shared cars',
         steps: [
-          'A shared car cannot be double-booked. **Cars** shows when each one is free: tap a free stretch, or **Book**, to take it.',
+          'A shared car cannot be double-booked. Tap **New ride**, then **Shared car**: the list of cars says when each one is taken on the day you picked.',
           'Each person gets one shared-car ride a day and one a week, and no more than 24 hours in a row, unless the admins set it otherwise. Past that, **Ask an admin to approve it**. A ride awaiting approval does not hold the car. A car out of service cannot be booked on those days.',
           'Before your first drive, read the **Shared car guide**: charging with the company card and the Mazda 6e.',
           'In the car, note the odometer: **Note the start**, **Hand over** when someone else drives, **Car is back** with the battery and anything wrong.',
@@ -1924,8 +1908,6 @@ const en = {
     placeName: 'Name',
     homePin: 'On the map',
     noPin: 'Not on the map',
-    dayEmpty: 'No pinned places this day.',
-    dayLabel: (day: string) => `Pickup points on ${day}`,
     saved: (place: string) => `${place} saved.`,
     searchPlaces: 'Search places and addresses',
     searchPlacesPlaceholder: 'A saved place, a street and number',
@@ -2109,12 +2091,12 @@ const en = {
     skip: 'Skip the tour',
     menu: 'Take the tour',
     steps: {
-      find: ['Three places', 'Rides lists every ride from today on, your next one on top. Cars is the shared cars by the hour. You is your account, your rides and the settings.'],
+      find: ['Find your way', 'Rides lists every ride from today on, your next one on top. You is your account, your rides and the settings.'],
       offer: ['Driving somewhere?', 'New ride asks who drives first: a shared car, your own, or you need a seat. Then the day and the route. Colleagues going your way get in, and you are told when they do.'],
-      cars: ['The shared cars', 'Each car has its day as a timetable here: tap a free stretch, or Book, to take it. Tap a car to see how it stands (kilometres, battery, anything wrong).'],
     } as Record<TourStep, [string, string]>,
     /** Where a step reads differently beside the dock on a wide screen. */
     wide: {
+      find: 'The list has every ride from today on, your next one on top. Down this side are your account, your rides and the settings.',
     } as Partial<Record<TourStep, string>>,
   },
 
@@ -2654,28 +2636,14 @@ const sr: Messages = {
     label: 'Plan dana',
     prevDay: 'Prethodni dan',
     nextDay: 'Sledeći dan',
-    ownCars: 'Sopstveni automobili na putu',
     freeAllDay: 'Slobodan ceo dan',
     booked: 'Zauzet ceo dan',
-    freeFrom: (time) => `Slobodan od ${time}`,
-    freeBetween: (from, to) => `Slobodan ${from}–${to}`,
     from: (time) => `od ${time}`,
     taken: (when) => `Zauzet ${when}`,
     takenBy: (when, who) => `Zauzet ${when} (${who})`,
-    until: (time) => `do ${time}`,
-    freeToo: (when) => `slobodan ${when}`,
-    you: 'Ti',
-    pin: (time) => `Uzmi ga u ${time}`,
-    bookCar: 'Rezerviši',
-    edit: (driver) => `Izmeni vožnju (vozi ${driver})`,
-    barLabel: (driver, when, origin, destination, pax) => `${driver}, ${when}, ${origin} do ${destination}, ${srPassengers(pax)}`,
-    book: (car, from, to) => `Rezerviši ${car}, slobodno od ${from} do ${to}`,
-    pick: 'Dodirni vožnju na planu da je otvoriš ovde.',
-    shape: 'Prikaz dana',
     clock: 'Časovnik',
     timeline: 'Raspored',
     map: 'Mapa',
-    overview: 'Ceo dan',
   },
 
   newRide: {
@@ -4278,7 +4246,7 @@ const sr: Messages = {
       {
         title: 'Snalaženje',
         steps: [
-          '**Vožnje** prikazuju sve vožnje u narednih 90 dana, po danima, a tvoja sledeća je na vrhu. **Automobili** pokazuju ko ima koji zajednički auto i kada. Pod **Ti** su tvoj nalog, **Tvoje vožnje**, pomoć i podešavanja.',
+          '**Vožnje** prikazuju sve vožnje u narednih 90 dana, po danima, a tvoja sledeća je na vrhu. Pod **Ti** su tvoj nalog, **Tvoje vožnje**, pomoć i podešavanja.',
           '**Nova vožnja** dodaje vožnju. Prvo pita ko vozi: **Zajednički auto**, **Moj auto**, ili **Treba mi mesto** kad vozi neko drugi.',
           'Lampica pored naslova svetli dok je tabla uživo: šta kolege urade, vidiš odmah.',
         ],
@@ -4323,7 +4291,7 @@ const sr: Messages = {
       {
         title: 'Zajednički automobili',
         steps: [
-          'Zajednički auto ne može dvaput da se rezerviše za isto vreme. **Automobili** pokazuju kada je koji slobodan: dodirni slobodan deo, ili **Rezerviši**, da ga uzmeš.',
+          'Zajednički auto ne može dvaput da se rezerviše za isto vreme. Dodirni **Nova vožnja**, pa **Zajednički auto**: u spisku automobila piše kada je koji zauzet na dan koji izabereš.',
           'Svako ima jednu vožnju zajedničkim autom dnevno i jednu sedmično, i ne duže od 24 sata zaredom, osim ako administratori ne podese drugačije. Preko toga, **Zatraži odobrenje administratora**. Vožnja koja čeka odobrenje ne drži auto. Auto van upotrebe ne može da se rezerviše tih dana.',
           'Pre prve vožnje pročitaj **Vodič za zajednički auto**: punjenje službenom karticom i Mazda 6e.',
           'U autu upisuj kilometražu: **Upiši početnu**, **Predaj volan** kad vozi neko drugi, **Auto je vraćen** sa stanjem baterije i eventualnim problemima.',
@@ -4431,8 +4399,6 @@ const sr: Messages = {
     placeName: 'Naziv',
     homePin: 'Na mapi',
     noPin: 'Nije na mapi',
-    dayEmpty: 'Ovog dana nema označenih mesta.',
-    dayLabel: (day) => `Mesta ulaska, ${day}`,
     saved: (place) => `Sačuvano: ${place}`,
     searchPlaces: 'Pretraži mesta i adrese',
     searchPlacesPlaceholder: 'Sačuvano mesto, ulica i broj',
@@ -4605,11 +4571,11 @@ const sr: Messages = {
     skip: 'Preskoči obilazak',
     menu: 'Obilazak aplikacije',
     steps: {
-      find: ['Tri mesta', 'Vožnje su sve vožnje od danas, a tvoja sledeća je na vrhu. Automobili su zajednički automobili po satima. Ti su tvoj nalog, tvoje vožnje i podešavanja.'],
+      find: ['Snađi se', 'Vožnje su sve vožnje od danas, a tvoja sledeća je na vrhu. Ti su tvoj nalog, tvoje vožnje i podešavanja.'],
       offer: ['Ideš negde kolima?', 'Nova vožnja prvo pita ko vozi: zajednički auto, tvoj auto, ili ti treba mesto. Zatim dan i putanju. Kolege koje idu tvojim putem ulaze, a ti dobijaš obaveštenje.'],
-      cars: ['Zajednički automobili', 'Ovde svaki auto ima svoj dan kao red vožnje: dodirni slobodan deo, ili Rezerviši, da ga uzmeš. Dodirni auto da vidiš kako stoji (kilometraža, baterija, kvarovi).'],
     },
     wide: {
+      find: 'U spisku su sve vožnje od danas, a tvoja sledeća je na vrhu. Sa ove strane su tvoj nalog, tvoje vožnje i podešavanja.',
     },
   },
 

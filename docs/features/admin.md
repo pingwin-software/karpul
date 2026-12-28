@@ -20,8 +20,7 @@ and after in words) or removed, a seat added or taken out in someone's car (`_on
 acting on a ride they do not drive; their own rides are never logged), and every pool-car and account
 change in `routers/cars.py` / `routers/admin.py`. Lines are snapshots in words, no foreign keys, so they
 outlive the ride, car or person. On screen: *Admin log* in the menu (the *You* tab, or the dock; `AdminLog`), a heading per day,
-the changes as chips with the old value struck through; a line about a ride that still exists opens it
-on the day plan. A new action needs its sentence in `adminLog.line` (both languages) and a new field
+the changes as chips with the old value struck through; a line about a ride that still exists opens it. A new action needs its sentence in `adminLog.line` (both languages) and a new field
 its label in `adminLog.fields`. Tests: `tests/test_admin_rides.py`.
 
 

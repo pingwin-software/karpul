@@ -778,14 +778,14 @@ button.switch-row {
 .tabbar-track {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   height: 100%;
 }
 .tab-glider {
   position: absolute;
   top: 0;
   left: 0;
-  width: calc(100% / 3);
+  width: calc(100% / 2);
   height: 100%;
   transform: translateX(calc(var(--tab, 0) * 100%));
   transition: transform 0.38s var(--ease-glide);

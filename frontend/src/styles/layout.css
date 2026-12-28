@@ -464,7 +464,7 @@ main,
   gap: 0.4rem;
 }
 /* The admin's queue (components/Approvals.tsx): one card per ask, the ride
-   on top (a tap opens it on the day plan), the two answers under it. */
+   on top (a tap opens it), the two answers under it. */
 .approval-list {
   display: flex;
   flex-direction: column;

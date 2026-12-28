@@ -322,21 +322,3 @@ button.group-row:active {
   color: var(--green);
 }
 
-/* --- The dock's view switch (components/Sidebar.tsx, `Dock`) -------------- */
-.dock-views {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 0.5rem 0.6rem;
-}
-.dock-view-on,
-.dock-view-on:hover:not(:disabled) {
-  background: var(--fill-strong);
-}
-.dock-view-on .drawer-item-label {
-  font-weight: 600;
-}
-.dock-view .drawer-item-icon {
-  color: var(--green);
-}
-

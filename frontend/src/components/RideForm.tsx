@@ -31,13 +31,9 @@ interface Props {
   template?: Ride | null
   /** A new ride in answer to this request: its day, time and way, and a seat for whoever asked. */
   request?: RideRequest | null
-  /** A new ride in a company car's free stretch, picked on the day plan (components/DayPlan.tsx). */
-  slot?: { carId: number; departure: string; ret: string } | null
   /** Whose car, when *New ride* already asked (components/AddRideButton.tsx): the form opens on it. */
   kind?: CarType
-  /** Which shared car, when its *Book* was tapped on the day plan. */
-  car?: number
-  /** The last ride you drove (backend: GET /api/rides/last): a new ride starts as a copy of it while `prefill` is on. */
+  /** The ride this person drove that was added last: a new one starts as a copy of it. */
   previous?: Ride | null
   /** The account's choice (`User.prefill_rides`), switched in the form itself. */
   prefill?: boolean
@@ -60,7 +56,7 @@ interface Picking {
 
 
 /** The "Add ride" / "Edit ride" bottom sheet. */
-export function RideForm({ date, userName, cars, existing, template, request = null, slot = null, kind, car, previous = null, prefill = true, onPrefillChange, submitting, error, canAskApproval = false, onSubmit, onClose }: Props) {
+export function RideForm({ date, userName, cars, existing, template, request = null, kind, previous = null, prefill = true, onPrefillChange, submitting, error, canAskApproval = false, onSubmit, onClose }: Props) {
   const t = useT()
   const seed = existing ?? template ?? null
   const me = useMe()
@@ -83,16 +79,16 @@ export function RideForm({ date, userName, cars, existing, template, request = n
   const [last] = useState(() => (fresh && !prefill ? BLANK_ROUTE() : loadLastRoute()))
   const [mode, setModeState] = useKept<Mode>('rideForm.mode', () => (isAdvancedRide(fill) ? 'advanced' : loadMode()))
   const [rideDate, setRideDate] = useKept('rideForm.rideDate', existing?.ride_date ?? request?.request_date ?? date)
-  const [carType, setCarType] = useKept<CarType>('rideForm.carType', slot ? 'corporate' : (kind ?? fillCarType(fill) ?? (cars.length ? 'corporate' : 'own')))
-  const [carId, setCarId] = useKept<number | ''>('rideForm.carId', slot?.carId ?? car ?? fillCarId(fill) ?? cars[0]?.id ?? '')
+  const [carType, setCarType] = useKept<CarType>('rideForm.carType', kind ?? fillCarType(fill) ?? (cars.length ? 'corporate' : 'own'))
+  const [carId, setCarId] = useKept<number | ''>('rideForm.carId', fillCarId(fill) ?? cars[0]?.id ?? '')
   const [carName, setCarName] = useKept('rideForm.carName', fill?.car_type === 'own' ? fill.car_name : last.car_name)
   // A shared car kept somewhere (CorporateCar.home) starts a new ride there.
   const homeOf = (type: CarType, id: number | '') => (type === 'corporate' ? (cars.find((c) => c.id === id)?.home ?? '') : '')
   const [origin, setOrigin] = useKept('rideForm.origin', seed?.origin ?? request?.origin ?? prev?.origin ?? (homeOf(carType, carId) || last.origin))
   const [destination, setDestination] = useKept('rideForm.destination', seed?.destination ?? request?.destination ?? prev?.destination ?? last.destination)
-  const [departure, setDeparture] = useKept('rideForm.departure', slot?.departure ?? seed?.departure_time.slice(0, 5) ?? request?.departure_time.slice(0, 5) ?? prev?.departure_time.slice(0, 5) ?? '08:00')
-  const [ret, setRet] = useKept('rideForm.ret', slot?.ret ?? fill?.return_time?.slice(0, 5) ?? '17:00')
-  const [oneWay, setOneWay] = useKept('rideForm.oneWay', fill && !slot ? fill.return_time === null : false)
+  const [departure, setDeparture] = useKept('rideForm.departure', seed?.departure_time.slice(0, 5) ?? request?.departure_time.slice(0, 5) ?? prev?.departure_time.slice(0, 5) ?? '08:00')
+  const [ret, setRet] = useKept('rideForm.ret', fill?.return_time?.slice(0, 5) ?? '17:00')
+  const [oneWay, setOneWay] = useKept('rideForm.oneWay', fill ? fill.return_time === null : false)
   // A one-way ride's mirror image, offered with it: the route reversed, on its own day and time.
   const [wayBack, setWayBack] = useKept('rideForm.wayBack', false)
   const [backDate, setBackDate] = useKept('rideForm.backDate', existing?.ride_date ?? request?.request_date ?? date)
@@ -162,28 +158,24 @@ export function RideForm({ date, userName, cars, existing, template, request = n
   }
 
   /** The switch: fill the form in from the last ride, or empty it back to a new one.
-   *  The day stays, and so does whatever a request or a picked slot put there. */
+   *  The day stays, and so does whatever a request put there. */
   function startFromPrevious(on: boolean) {
     setFromPrevious(on)
     onPrefillChange?.(on)
     const r = on ? previous : null
     const base = on ? last : BLANK_ROUTE()
-    const type: CarType = slot ? 'corporate' : (fillCarType(r) ?? (cars.length ? 'corporate' : 'own'))
-    const id = slot?.carId ?? fillCarId(r) ?? cars[0]?.id ?? ''
-    if (!slot) {
-      setCarType(type)
-      setCarId(id)
-    }
+    const type: CarType = fillCarType(r) ?? (cars.length ? 'corporate' : 'own')
+    const id = fillCarId(r) ?? cars[0]?.id ?? ''
+    setCarType(type)
+    setCarId(id)
     setCarName(r?.car_type === 'own' ? r.car_name : base.car_name)
     if (!request) {
       setOrigin(r?.origin ?? (homeOf(type, id) || base.origin))
       setDestination(r?.destination ?? base.destination)
       setDeparture(r?.departure_time.slice(0, 5) ?? '08:00')
     }
-    if (!slot) {
-      setRet(r?.return_time?.slice(0, 5) ?? '17:00')
-      setOneWay(r ? r.return_time === null : false)
-    }
+    setRet(r?.return_time?.slice(0, 5) ?? '17:00')
+    setOneWay(r ? r.return_time === null : false)
     setSeats(r?.seats ?? base.seats ?? 3)
     setNotes(r?.notes ?? '')
     setPassengersManage(r?.passengers_manage ?? false)
@@ -248,7 +240,7 @@ export function RideForm({ date, userName, cars, existing, template, request = n
   // A new ride in a shared car starts on a day the car is free in those hours:
   // the day asked for, else the next free one. Once per car, so a day the
   // driver picks (or times they move later) are never overruled.
-  const autoDay = !existing && !request && !slot
+  const autoDay = !existing && !request
   const [settledFor, setSettledFor] = useKept<number | null>('rideForm.settledFor', null)
   const settling = busyCar !== null && autoDay && settledFor !== busyCar
   // While it looks, the next three months come too: the free day may be in one of them.
@@ -271,7 +263,7 @@ export function RideForm({ date, userName, cars, existing, template, request = n
     return null
   })()
   const clash = rideBusy(rideDate) ?? repeatClash ?? (offersWayBack && wayBack ? backBusy(backDate) : null)
-  // Until the car's days have come back the save waits, so a taken slot is never sent.
+  // Until the car's days have come back the save waits, so taken hours are never sent.
   const checkingCar = busyCar !== null && [rideDate, ...repeatDates, ...(offersWayBack && wayBack ? [backDate] : [])].some((d) => !known(d))
 
   const first = settling ? firstFreeDay(busy, known, rideDate, departure, oneWay ? null : ret, 60) : null
