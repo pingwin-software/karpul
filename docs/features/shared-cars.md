@@ -68,12 +68,11 @@ in `styles/controls.css`): on, the row warms to a coffee tint, the mug fills and
 passengers will get the hint; the mug wobbles only on a tap, never when the form opens with the hint on. On screen: the share's refusal in
 `RideForm` grows an *Ask an admin to approve it* button (`canAskApproval`, matched on the text's
 tail in `App.tsx`), a pending ride wears an amber *Awaiting approval* tag on the card, the Upcoming
-row and as a hollow stretch on the day plan (`.plan-ride-pending`, drawn *under* `.plan-free`, and
-`freeGaps` ignores it, so the stretch beneath stays bookable). The admins' own place is *Approvals*
+row. The admins' own place is *Approvals*
 in the menu (`components/Approvals.tsx`, `GET /api/admin/approvals`: pending rides from today on,
 soonest first), with an amber count on the item and a dot on the *You* tab (`waiting` in `App.tsx`, asked
 again whenever the board's rides change or a decision is made); each ask is decided there, and a tap
-on it opens the ride on the day plan. The card keeps its *Approve* / *Decline* row (`.approval-row`)
+on it opens the ride. The card keeps its *Approve* / *Decline* row (`.approval-row`)
 too. `approval` is an `ADDED_COLUMNS` column. Tests: `tests/test_shared_car_share.py`.
 
 **The mail to the office** (`lib/carMail.ts`, `components/CarMailSheet.tsx`, tested in `carMail.test.ts`
@@ -185,8 +184,10 @@ way), `home` before any (`CorporateCar.home`), pending rides not counted; `openS
 `DatePicker`'s `busy` paint a clashing day red and unpickable; a picked day that clashes after the
 times move blocks the save with the server's own 409 wording, as does a later week of a repeat (the
 `(date)` suffix), and the save waits until the car's days are known (`known`). A new ride (not an
-edit, request or day-plan slot) starts on `firstFreeDay` from the day asked for, once per car
-(`settledFor`). **Usage** is `UsageDashboard.tsx`:
+edit or a request) starts on `firstFreeDay` from the day asked for, once per car
+(`settledFor`). Each car in the form's list of cars says how it stands on the day picked, *Free all day* or
+*Taken 08:00–16:00 (Milan)*, in the tint when nothing is on it (`useCarsOnDay` and
+`carDay` in `lib/carBusy.ts`, `SelectOption.note`), so nobody tries them one by one. **Usage** is `UsageDashboard.tsx`:
 per car `hours`, `per_day` and `by_hour` from `services.usage_heat` drawn as a calendar or a
 weekday-by-hour heatmap (`lib/usageHeat.ts`); the rides are in the CSV, not listed. Tests:
 `tests/test_car_state.py`.

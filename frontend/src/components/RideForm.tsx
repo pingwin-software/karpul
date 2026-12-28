@@ -8,7 +8,7 @@ import { useRoad } from '../lib/places'
 import type { CarType, CorporateCar, Point, Ride, RideInput, RideRequest } from '../lib/types'
 import { drives, useMe } from '../lib/me'
 import { MAX_STOPS } from '../lib/stops'
-import { clashOn, clashText, firstFreeDay, useCarBusy } from '../lib/carBusy'
+import { carDay, clashOn, clashText, firstFreeDay, useCarBusy, useCarsOnDay } from '../lib/carBusy'
 import { PlaceDialog } from './PlaceDialog'
 import { PlaceInput } from './PlaceInput'
 import { Avatar } from './Avatar'
@@ -246,6 +246,9 @@ export function RideForm({ date, userName, cars, existing, template, request = n
   // While it looks, the next three months come too: the free day may be in one of them.
   const probe = settling ? [1, 2, 3].map((n) => toISODate(new Date(parseISODate(rideDate).getFullYear(), parseISODate(rideDate).getMonth() + n, 1))) : []
   const { busy, known } = useCarBusy(busyCar, existing?.id ?? null, [rideDate, ...repeatDates, ...(offersWayBack && wayBack ? [backDate] : []), ...probe, ...months])
+  // Every shared car on that day, for the list of cars: which one is free is seen without trying each.
+  const onDay = useCarsOnDay(carType === 'corporate' ? cars.map((c) => c.id) : [], rideDate, existing?.id ?? null)
+  const standing = (id: number) => (onDay[id] ? carDay(onDay[id], rideDate) : null)
   const addMonth = (iso: string) => setMonths((ms) => (ms.includes(iso) ? ms : [...ms, iso]))
   const rideBusy = (iso: string) => {
     const b = clashOn(busy, iso, departure, oneWay ? null : ret)
@@ -471,7 +474,7 @@ export function RideForm({ date, userName, cars, existing, template, request = n
         </label>
       )}
 
-      <CarField cars={cars} carType={carType} carId={carId} carName={carName} onPick={pickCar} onCarName={setCarName} />
+      <CarField cars={cars} standing={standing} carType={carType} carId={carId} carName={carName} onPick={pickCar} onCarName={setCarName} />
 
       <SeatsField seats={seats} minSeats={minSeats} maxSeats={maxSeats} onSeats={setSeats} />
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { addDays, parseISODate, startOfWeek, toISODate } from './dates'
+import { addDays, firstName, parseISODate, startOfWeek, toISODate } from './dates'
+import { messages } from './i18n'
 import type { CarBusy } from './types'
 
 /** The six weeks a month calendar shows (components/DatePicker.tsx), as ISO days. */
@@ -89,4 +90,47 @@ export function useCarBusy(carId: number | null, exclude: number | null, months:
   const seen = new Set<number>()
   const busy = grids.flatMap((g) => got[`${key}:${g}`] ?? []).filter((b) => (seen.has(b.ride_id) ? false : (seen.add(b.ride_id), true)))
   return { busy, known: (day) => got[`${key}:${monthGrid(day).from}`] !== undefined }
+}
+
+/**
+ * How a shared car stands on a day, in a line for the form's list of cars:
+ * free, out of service, or when it is taken (and by whom, when it is one
+ * ride). `free` is nothing on it all day.
+ */
+export function carDay(busy: CarBusy[], day: string): { text: string; free: boolean } {
+  const t = messages()
+  const rows = busy.filter((b) => b.ride_date === day)
+  if (rows.length === 0) return { text: t.plan.freeAllDay, free: true }
+  if (rows.some((b) => b.out_of_service)) return { text: t.fleet.outOfService, free: false }
+  const span = (b: CarBusy) => {
+    const from = b.departure_time.slice(0, 5)
+    return b.return_time ? `${from}–${b.return_time.slice(0, 5)}` : t.plan.from(from)
+  }
+  const when = rows.map(span).join(', ')
+  return { text: rows.length === 1 ? t.plan.takenBy(when, firstName(rows[0].driver_name)) : t.plan.taken(when), free: false }
+}
+
+/**
+ * When each of the shared cars is taken on one day, by car id, for the form's
+ * list of cars. A car whose answer has not come (or failed) is not in it: the
+ * list then says nothing about it, and the server still refuses a clash.
+ */
+export function useCarsOnDay(carIds: number[], day: string, exclude: number | null): Record<number, CarBusy[]> {
+  const [got, setGot] = useState<{ key: string; busy: Record<number, CarBusy[]> }>({ key: '', busy: {} })
+  const ids = carIds.join(',')
+  const key = `${day}:${exclude}:${ids}`
+  useEffect(() => {
+    if (ids === '') return
+    const ctl = new AbortController()
+    for (const id of ids.split(',').map(Number)) {
+      api
+        .carBusy(id, day, day, exclude, ctl.signal)
+        .then((rows) => {
+          if (!ctl.signal.aborted) setGot((g) => ({ key, busy: { ...(g.key === key ? g.busy : {}), [id]: rows } }))
+        })
+        .catch(() => undefined)
+    }
+    return () => ctl.abort()
+  }, [ids, day, exclude, key])
+  return got.key === key ? got.busy : {}
 }

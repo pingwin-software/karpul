@@ -255,6 +255,17 @@ main,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.option-note {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.option-note-ok {
+  color: var(--green);
+}
 .popover-foot {
   display: flex;
   justify-content: flex-end;
