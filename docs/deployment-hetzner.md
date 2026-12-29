@@ -395,6 +395,16 @@ http://127.0.0.1:3008 {
 }
 ```
 
+**Where the server stands** (2026-12-10): the global block, the check router
+and the `*.staging.karpul.dev` block are in, and staging runs with
+`KARPUL_BASE_DOMAIN=staging.karpul.dev` (`se.staging.karpul.dev` has its
+certificate). The `*.karpul.dev` block is not in yet, and until production runs
+firm subdomains the router's last `handle` is `respond 404` instead of the
+proxy to 3004: production's code before phase 2 has no `tls-ask` route, and
+its catch-all page would answer 200 for any name. When production goes live,
+swap that `handle` for the one above in the same edit that adds the
+`*.karpul.dev` block. The backups are `/etc/caddy/Caddyfile.bak-<date>`.
+
 A site name with a wildcard matches one label only, so `*.karpul.dev` never
 catches `x.staging.karpul.dev`, and the existing `www.karpul.dev` and
 `staging.karpul.dev` blocks, being exact names, win over it. Caddy passes the
