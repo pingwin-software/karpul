@@ -1,0 +1,164 @@
+/* --- Holiday decorations (components/holiday, lib/holiday.ts) ------------- */
+/* A string of bulbs along the top edge: the wire with every bulb dim, and two
+   layers of lit ones that take turns, so any width costs two animations. It
+   goes with the page on a phone, as the large title does. */
+.holiday-lights {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  z-index: 9;
+  height: 16px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='16'%3E%3Cpath d='M0 1Q30 9 60 1Q90 9 120 1' fill='none' stroke='%235f7a6d'/%3E%3Cg fill='%235f7a6d'%3E%3Cpath d='M13.5 3.5h3v3h-3zM43.5 3.5h3v3h-3zM73.5 3.5h3v3h-3zM103.5 3.5h3v3h-3z'/%3E%3C/g%3E%3Cg opacity='.45'%3E%3Cellipse cx='15' cy='10' rx='2.8' ry='4' fill='%23e5484d'/%3E%3Cellipse cx='45' cy='10' rx='2.8' ry='4' fill='%23f5b83d'/%3E%3Cellipse cx='75' cy='10' rx='2.8' ry='4' fill='%2330a46c'/%3E%3Cellipse cx='105' cy='10' rx='2.8' ry='4' fill='%234c8df6'/%3E%3C/g%3E%3C/svg%3E")
+    repeat-x;
+}
+.holiday-lights::before,
+.holiday-lights::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  animation: holiday-twinkle 3.2s ease-in-out infinite alternate;
+}
+.holiday-lights::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='16'%3E%3Cellipse cx='15' cy='10' rx='2.8' ry='4' fill='%23e5484d'/%3E%3Cellipse cx='75' cy='10' rx='2.8' ry='4' fill='%2330a46c'/%3E%3C/svg%3E")
+    repeat-x;
+}
+.holiday-lights::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='16'%3E%3Cellipse cx='45' cy='10' rx='2.8' ry='4' fill='%23f5b83d'/%3E%3Cellipse cx='105' cy='10' rx='2.8' ry='4' fill='%234c8df6'/%3E%3C/svg%3E")
+    repeat-x;
+  animation-delay: -3.2s;
+}
+@keyframes holiday-twinkle {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.1;
+  }
+}
+
+/* The hat on the dock's mark needs the room the bulbs hang into. */
+.holiday-lights ~ .app-wide .dock-head {
+  margin-top: 0.6rem;
+}
+
+/* Snow: behind the sign-in card, or one flurry over the app. White on the dark
+   ground, an icy blue on the light one, where white would not show. */
+.snow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --snow: #a9c3da;
+}
+:root[data-resolved='dark'] .snow {
+  --snow: #ffffff;
+}
+.snow-once {
+  z-index: 9;
+}
+.snow-flake {
+  position: absolute;
+  top: -12px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: var(--snow);
+  opacity: 0.75;
+  animation: snow-fall linear infinite;
+}
+.snow-once .snow-flake {
+  animation-iteration-count: 1;
+  animation-fill-mode: both;
+}
+@keyframes snow-fall {
+  to {
+    transform: translate3d(var(--drift), calc(100vh + 24px), 0);
+  }
+}
+.auth {
+  position: relative;
+  z-index: 1;
+}
+
+.santa-hat {
+  pointer-events: none;
+}
+.holiday-switch {
+  min-height: 0;
+  padding: 0;
+  background: none;
+}
+.holiday-switch .switch-row-title {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none;
+  }
+  .holiday-lights::before,
+  .holiday-lights::after {
+    animation: none;
+  }
+}
+
+/* Its What's new demo: the finished picture is the base, so it also stands still. */
+.wn-holiday {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 9rem;
+  overflow: hidden;
+}
+.wn-holiday .holiday-lights {
+  top: 0;
+}
+.wn-holiday-mark {
+  position: relative;
+  margin-top: 1.4rem;
+  line-height: 0;
+}
+.wn-holiday-hat {
+  position: absolute;
+  inset: 0;
+  animation: wn-hat-drop 5s var(--ease-out) infinite;
+}
+@keyframes wn-hat-drop {
+  0%,
+  12% {
+    transform: translateY(-90px) rotate(-14deg);
+  }
+  26%,
+  100% {
+    transform: none;
+  }
+}
+.wn-holiday-flake {
+  position: absolute;
+  top: calc(1.6rem + var(--i) * 0.95rem);
+  left: calc(6% + var(--i) * 14%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a9c3da;
+  animation: wn-flake 2.5s linear infinite;
+  animation-delay: calc(var(--i) * -0.9s);
+}
+@keyframes wn-flake {
+  from {
+    transform: translateY(-9rem);
+  }
+  to {
+    transform: translateY(9rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wn-holiday-hat,
+  .wn-holiday-flake {
+    animation: none;
+  }
+}

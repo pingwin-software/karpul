@@ -1,4 +1,5 @@
 import { BellIcon, BriefcaseIcon } from './icons'
+import { SantaHat } from './holiday/SantaHat'
 import { Logo } from './Logo'
 import type { DemoKey } from '../lib/whatsNew'
 
@@ -11,7 +12,7 @@ import type { DemoKey } from '../lib/whatsNew'
 export function WhatsNewArt({ demo }: { demo: DemoKey }) {
   return (
     <div className={`wn-art wn-${demo}`} aria-hidden="true">
-      {demo === 'guestGroups' ? <GuestGroupsDemo /> : demo === 'activity' ? <ActivityDemo /> : demo === 'clientSeat' ? <ClientSeatDemo /> : demo === 'handOver' ? <HandOverDemo /> : demo === 'joinLink' ? <JoinLinkDemo /> : demo === 'donate' ? <DonateDemo /> : demo === 'train' ? <TrainDemo /> : demo === 'bus' ? <BusDemo /> : demo === 'busAdmin' ? <BusAdminDemo /> : demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
+      {demo === 'holiday' ? <HolidayDemo /> : demo === 'guestGroups' ? <GuestGroupsDemo /> : demo === 'activity' ? <ActivityDemo /> : demo === 'clientSeat' ? <ClientSeatDemo /> : demo === 'handOver' ? <HandOverDemo /> : demo === 'joinLink' ? <JoinLinkDemo /> : demo === 'donate' ? <DonateDemo /> : demo === 'train' ? <TrainDemo /> : demo === 'bus' ? <BusDemo /> : demo === 'busAdmin' ? <BusAdminDemo /> : demo === 'privateRide' ? <PrivateRideDemo /> : demo === 'rideName' ? <RideNameDemo /> : demo === 'newLook' ? <NewLookDemo /> : demo === 'giveCar' ? <GiveCarDemo /> : demo === 'noDriver' ? <NoDriverDemo /> : demo === 'passkey' ? <PasskeyDemo /> : demo === 'imHere' ? <ImHereDemo /> : demo === 'offlineRides' ? <OfflineRidesDemo /> : demo === 'forgotPassword' ? <ForgotPasswordDemo /> : demo === 'officeMail' ? <OfficeMailDemo /> : demo === 'carMail' ? <CarMailDemo /> : demo === 'tourSpotlight' ? <TourSpotlightDemo /> : demo === 'noYou' ? <NoYouDemo /> : demo === 'pickAfter' ? <PickAfterDemo /> : demo === 'whoWhere' ? <WhoWhereDemo /> : demo === 'outOfService' ? <OutOfServiceDemo /> : demo === 'fleetUpkeep' ? <FleetUpkeepDemo /> : demo === 'monthSummary' ? <MonthSummaryDemo /> : demo === 'pickColleague' ? <PickColleagueDemo /> : demo === 'impact' ? <ImpactDemo /> : demo === 'addedBy' ? <AddedByDemo /> : demo === 'seatNotice' ? <SeatNoticeDemo /> : demo === 'carWhere' ? <CarWhereDemo /> : demo === 'carBusy' ? <CarBusyDemo /> : demo === 'prefill' ? <PrefillDemo /> : <ConsentDemo />}
     </div>
   )
 }
@@ -21,6 +22,24 @@ const Tick = () => (
     <path d="M4 8.5 7 11l5-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )
+
+/** Holiday decorations: the lights are up, it snows, and the hat drops onto the mark. */
+function HolidayDemo() {
+  return (
+    <div className="wn-card wn-holiday">
+      <span className="holiday-lights" />
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+        <span key={i} className="wn-holiday-flake" style={{ ['--i' as string]: i }} />
+      ))}
+      <span className="wn-holiday-mark">
+        <Logo size={64} plain />
+        <svg className="wn-holiday-hat" viewBox="0 0 64 64" width="64" height="64" overflow="visible">
+          <SantaHat transform="translate(13 5) rotate(-24)" />
+        </svg>
+      </span>
+    </div>
+  )
+}
 
 /** A car whose driver cancelled: the deadline runs down, a new driver drops in, the tag turns green. */
 /** The driver and a passenger swap places: the passenger rises to the wheel, the driver drops into the seat. */

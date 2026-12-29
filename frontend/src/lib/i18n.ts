@@ -85,7 +85,7 @@ const en = {
     clear: 'Clear',
   },
 
-  theme: { label: 'Appearance', light: 'Light', dark: 'Dark', system: 'Auto' },
+  theme: { label: 'Appearance', light: 'Light', dark: 'Dark', system: 'Auto', holiday: 'Holiday decorations' },
 
   live: {
     label: { connecting: 'Connecting', live: 'Live', offline: 'Offline' } as Record<LiveStatus, string>,
@@ -2107,6 +2107,10 @@ const en = {
     done: 'Got it',
     step: (n: number, of: number) => `${n} of ${of}`,
     entries: {
+      holiday: {
+        title: 'Karpul put on its hat',
+        body: "The logo has a Santa hat, there are lights along the top and it snows a little when you open the app. No snow chains needed. It all comes down by itself after **Serbian New Year**, 14 January, and is back next **24 December**. More of a Grinch? **Holiday decorations** under **Settings** turns it off on this device, and we will not tell anyone.",
+      },
       activity: {
         title: 'Five taps to see everything',
         body: "Who did what, and did the notification ever arrive? Tap the **Karpul** name at the top of the menu (on a phone, the page's title) five times in a row and **Activity** opens: every change from the last 7 days, who made it, and every notification with what became of it, **delivered**, **muted** or **notifications off everywhere**. Tap a name to see only that person. Lines older than a week clean themselves up, so no digging through dusty logs. A secret handshake, like the cool apps have.",
@@ -2618,7 +2622,7 @@ const sr: Messages = {
     clear: 'Obriši',
   },
 
-  theme: { label: 'Izgled', light: 'Svetlo', dark: 'Tamno', system: 'Automatski' },
+  theme: { label: 'Izgled', light: 'Svetlo', dark: 'Tamno', system: 'Automatski', holiday: 'Praznični ukrasi' },
 
   live: {
     label: { connecting: 'Povezivanje', live: 'Uživo', offline: 'Van mreže' },
@@ -4585,6 +4589,10 @@ const sr: Messages = {
     done: 'Važi',
     step: (n, of) => `${n} od ${of}`,
     entries: {
+      holiday: {
+        title: 'Karpul je stavio kapu',
+        body: 'Logo nosi kapu Deda Mraza, na vrhu svetle lampice, a kad otvoriš aplikaciju, padne i malo snega. Lanci nisu obavezni. Sve se samo skida posle **srpske Nove godine**, 14. januara, i vraća se **24. decembra**. Više si Grinč? **Praznični ukrasi** u **Podešavanjima** gase sve na ovom uređaju, nikome nećemo reći.',
+      },
       activity: {
         title: 'Pet dodira i sve se vidi',
         body: 'Ko je šta uradio i da li je obaveštenje uopšte stiglo? Dodirni ime **Karpul** na vrhu menija (na telefonu naslov stranice) pet puta zaredom i otvara se **Aktivnost**: svaka izmena iz poslednjih 7 dana, ko ju je napravio, i svako obaveštenje sa ishodom, **stiglo**, **isključio/la ih je** ili **obaveštenja nigde uključena**. Dodirni ime da vidiš samo tu osobu. Redovi stariji od nedelju dana brišu se sami, pa nema kopanja po prašnjavim logovima. Tajni stisak ruke, kao u ozbiljnim aplikacijama.',
