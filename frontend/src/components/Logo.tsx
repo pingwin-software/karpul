@@ -1,8 +1,12 @@
 import { useId, type SVGProps } from 'react'
+import { useHoliday } from '../lib/holiday'
+import { SantaHat } from './holiday/SantaHat'
 
 interface LogoProps extends SVGProps<SVGSVGElement> {
   /** Rendered size in px (the mark is square). */
   size?: number
+  /** Never dressed up for the holidays (lib/holiday.ts). */
+  plain?: boolean
 }
 
 /**
@@ -11,12 +15,15 @@ interface LogoProps extends SVGProps<SVGSVGElement> {
  * soft light in its top corner, the way the newer Fluent app icons are lit.
  * The same drawing as public/favicon.svg and the app icons
  * (scripts/render-icons.mjs renders those); the ids are per instance because
- * the mark shows twice at once (the top bar and the drawer).
+ * the mark shows twice at once (the top bar and the drawer). Over the holidays
+ * it wears a Santa hat, which sticks out of its box and takes up no room.
  */
-export function Logo({ size = 22, ...rest }: LogoProps) {
+export function Logo({ size = 22, plain = false, ...rest }: LogoProps) {
   const id = useId()
+  const { on } = useHoliday()
+  const hat = on && !plain
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false" {...rest}>
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false" overflow={hat ? 'visible' : undefined} {...rest}>
       <defs>
         <linearGradient id={`${id}t`} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
           <stop stopColor="#3fd894" />
@@ -35,6 +42,7 @@ export function Logo({ size = 22, ...rest }: LogoProps) {
         <path d="M26.5 39.5H35" />
         <circle cx="20" cy="41" r="5" />
       </g>
+      {hat && <SantaHat transform="translate(13 5) rotate(-24)" />}
     </svg>
   )
 }

@@ -91,7 +91,7 @@ export function ProviderDesk({ accessKey }: { accessKey: string }) {
     <div className="auth desk">
       <div className="auth-card card">
         <h1 className="auth-title">
-          <Logo /> {desk?.provider ?? 'Karpul'}
+          <Logo plain /> {desk?.provider ?? 'Karpul'}
         </h1>
         {dead ? (
           <p className="error" role="alert">

@@ -8,6 +8,7 @@ import { Approvals } from './components/Approvals'
 import { GarageList } from './components/GarageList'
 import { GuestList } from './components/GuestList'
 import { AuthGate } from './components/AuthGate'
+import { Flurry, HolidayLights, Snowfall } from './components/holiday/Holiday'
 import { BusAdmin } from './components/BusAdmin'
 import { BusNews } from './components/BusNews'
 import { BusSheet } from './components/BusSheet'
@@ -741,6 +742,8 @@ function Board({ session }: { session: Session }) {
 
   return (
     <MeContext.Provider value={me}>
+      <HolidayLights />
+      <Flurry />
       <div className={wide ? 'app app-wide' : 'app'}>
         {wide && <Dock {...menu} />}
         <div className="workspace">
@@ -1023,7 +1026,7 @@ function Board({ session }: { session: Session }) {
           updateReady && (
             <button type="button" className="toast toast-update" onClick={() => show('update')}>
               <span className="update-toast-mark" aria-hidden="true">
-                <Logo size={38} />
+                <Logo size={38} plain />
               </span>
               <span className="update-toast-text">
                 <strong>{t.toasts.updateReady}</strong>
@@ -1060,6 +1063,16 @@ function readJoinCode(): string | null {
   return m ? m[1] : null
 }
 
+/** A signed-out screen, with the holidays' snow behind its card. */
+function Door({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <Snowfall />
+      {children}
+    </>
+  )
+}
+
 /**
  * The door. First, what this address is (lib/site.ts): the finder on
  * www.karpul.dev (components/Finder.tsx) has no board at all, and a firm's
@@ -1088,11 +1101,11 @@ export default function App() {
   const [joinCode] = useState(readJoinCode)
   const [providerKey] = useState(readProviderKey)
   if (!site) return null
-  if (site.kind === 'finder') return <FinderGate site={site} session={session} />
+  if (site.kind === 'finder') return <Door><FinderGate site={site} session={session} /></Door>
   if (handoverCode) return <Handover code={handoverCode} onDone={doneHandover} />
   if (providerKey) return <ProviderDesk accessKey={providerKey} />
-  if (resetToken) return <AuthGate resetToken={resetToken} onResetDone={doneResetting} />
-  if (!session) return <AuthGate joinCode={joinCode} />
+  if (resetToken) return <Door><AuthGate resetToken={resetToken} onResetDone={doneResetting} /></Door>
+  if (!session) return <Door><AuthGate joinCode={joinCode} /></Door>
   keepFor(session.user.id)
   return <Board key={session.user.id} session={session} />
 }

@@ -8,6 +8,7 @@ import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from './i
 import { Logo } from './Logo'
 import { LanguageSwitch, LOCALE_NAMES } from './LanguageSwitch'
 import { Popover } from './Popover'
+import { HolidayRow, HolidaySwitch } from './holiday/Holiday'
 import { ThemeSwitch } from './ThemeSwitch'
 import { LOCALES, setLocale, useLocale } from '../lib/locale'
 import { setTheme, THEMES, useTheme } from '../lib/theme'
@@ -344,10 +345,13 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
     )
 
   if (flat) {
-    const section = (title: string | null, items: Item[]) => (
+    const section = (title: string | null, items: Item[], extra?: ReactNode) => (
       <section className="you-section" aria-label={title ?? t.common.menu}>
         {title && <h2 className="you-title">{title}</h2>}
-        <div className="group">{items.map(renderItem)}</div>
+        <div className="group">
+          {items.map(renderItem)}
+          {extra}
+        </div>
       </section>
     )
     return (
@@ -360,7 +364,7 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
         <nav className="you-nav" aria-label={t.common.menu}>
           {section(null, daily)}
           {admin.length > 0 && section(t.sidebar.admin, admin)}
-          {section(t.sidebar.settings, [...settings, ...choices])}
+          {section(t.sidebar.settings, [...settings, ...choices], <HolidayRow />)}
           {section(t.sidebar.help, help)}
         </nav>
       </div>
@@ -399,6 +403,7 @@ function SidebarBody({ userName, handle, isAdmin, onAccount, onPeople, onPlaces,
           <div className="settings-card-items">{settings.map(renderItem)}</div>
           <div className="drawer-settings">
             <ThemeSwitch />
+            <HolidaySwitch />
             <LanguageSwitch />
           </div>
         </div>

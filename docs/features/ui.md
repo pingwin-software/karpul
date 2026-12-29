@@ -185,6 +185,12 @@ moves does so by transform and opacity on one curve with a soft start and no ove
   way to the pointer every frame (`--tx`, `--ty`, `--gx`, `--gy`, `--lit`), so it never snaps, and
   at rest it carries no transform. Reduced motion gets no tilt.
 
+**Holiday decorations** (`lib/holiday.ts`, `components/holiday/`, `styles/holiday.css`): from 24 December
+through 14 January by the device's clock, a Santa hat on `Logo` (not when it is `plain`: the bus
+provider's page, the update toast), lights along the top of the app, snow behind the sign-in card and one
+flurry per page load. No snow under reduced motion. The switch (`karpul.holiday`) is under *Settings* in
+season only: `HolidaySwitch` in the dock, `HolidayRow` on the *You* tab.
+
 **Theme.** Light, dark or the system's choice: `lib/theme.ts` is an external store like the
 locale, remembered as `karpul.theme`, and puts the choice on the root as `data-theme` and what is
 on screen as `data-resolved` (and the browser chrome's colour, `LIGHT_BAR` / `DARK_BAR`, the
